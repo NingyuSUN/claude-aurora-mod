@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 PREVIEW_URL = (ROOT / "preview.html").as_uri()
-DOCS = ROOT / "docs"
+DOCS = ROOT / "docs" / "v2"
 DOCS.mkdir(parents=True, exist_ok=True)
 
 PRESETS = [
