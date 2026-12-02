@@ -2,7 +2,9 @@
 /**
  * Builds the zero-install interactive Luxury Visual Studio (`preview.html`)
  * by bundling the exact TypeScript scene engine & presets from `mods/pokemon-aurora/hooks/`
- * via esbuild — guaranteeing 100% visual parity with the live Claude Desktop mod.
+ * via esbuild — showcasing Apple Liquid Glass, Braun Industrial, Retro Pixel,
+ * Obsidian Gold, Linear Prism, Kyoto Light, and optional Pokémon styles
+ * with Agy-Powertools style targeted Composer + Running-Task glows.
  */
 
 import { execFileSync } from 'node:child_process'
@@ -39,11 +41,11 @@ const bundledEngine = execFileSync(
 )
 
 const html = `<!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Claude Aurora Mod — Luxury Flowing-Light Theme Studio</title>
+  <title>Claude Aurora Mod — Targeted Task & Dialog Glow Studio</title>
   <style>
     :root {
       --surface0: #070a12;
@@ -53,17 +55,23 @@ const html = `<!doctype html>
       --text2: #c5d1ea;
       --text3: #8f9fbf;
       --accent: #60a5fa;
-      --accent2: #818cf8;
-      --glass-tint: 7, 10, 20;
-      --glass-opacity: 0.58;
-      --glass-blur: 18px;
-      --hairline: rgba(255, 255, 255, 0.09);
-      --spec-top: rgba(255, 255, 255, 0.14);
+      --accent2: #c084fc;
+      --wait: #f5c851;
+      --err: #f43f5e;
+      --glass-tint: 8, 11, 20;
+      --glass-opacity: 0.62;
+      --glass-blur: 20px;
+      --hairline: rgba(255, 255, 255, 0.08);
+      --spec-top: rgba(255, 255, 255, 0.13);
+      --radius-shell: 18px;
+      --radius-card: 12px;
     }
     body.light {
       --hairline: rgba(20, 15, 32, 0.09);
       --spec-top: rgba(255, 255, 255, 0.72);
     }
+    body.style-industrial { --radius-shell: 8px; --radius-card: 5px; }
+    body.style-pixel { --radius-shell: 4px; --radius-card: 2px; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%; height: 100%; overflow: hidden;
@@ -74,29 +82,23 @@ const html = `<!doctype html>
     .stage { position: fixed; inset: 0; }
     .stage svg { width: 100%; height: 100%; display: block; }
 
-    /* Luxury Liquid-Glass Claude Desktop Frame */
+    /* Claude Desktop Shell — stays calm unless Full-App Frame glow is turned on */
     .desktop-shell {
-      position: fixed; inset: 16px; border-radius: 18px;
+      position: fixed; inset: 16px; border-radius: var(--radius-shell);
       background: rgba(var(--glass-tint), var(--glass-opacity));
       backdrop-filter: blur(var(--glass-blur)) saturate(145%);
       -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(145%);
-      border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--hairline));
-      box-shadow:
-        inset 0 1px 0 var(--spec-top),
-        0 24px 64px rgba(0, 0, 0, 0.42),
-        0 0 0 1px rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--hairline);
+      box-shadow: inset 0 1px 0 var(--spec-top), 0 24px 64px rgba(0, 0, 0, 0.44);
       display: grid; grid-template-rows: 42px 1fr; overflow: hidden;
-      transition: opacity 0.28s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+      transition: opacity 0.28s ease, border-color 0.3s ease, border-radius 0.25s ease;
     }
-    body.waiting .desktop-shell { border-color: rgba(246, 200, 81, 0.48); }
-    body.error .desktop-shell { border-color: rgba(244, 63, 94, 0.56); }
+    body.zone-frame .desktop-shell { border-color: color-mix(in srgb, var(--accent) 42%, var(--hairline)); }
     body.no-glass .desktop-shell { opacity: 0; pointer-events: none; }
 
-    /* Minimal macOS / Desktop Titlebar */
     .titlebar {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 0 16px;
-      border-bottom: 1px solid var(--hairline);
+      padding: 0 16px; border-bottom: 1px solid var(--hairline);
       background: color-mix(in srgb, var(--surface1) 46%, transparent);
     }
     .traffic { display: flex; gap: 7px; align-items: center; }
@@ -104,228 +106,260 @@ const html = `<!doctype html>
     .t-r { background: #ff5f57; } .t-y { background: #febc2e; } .t-g { background: #28c840; }
     .title-pill {
       display: inline-flex; align-items: center; gap: 8px;
-      font-size: 12px; font-weight: 600; letter-spacing: 0.2px;
-      color: var(--text2); padding: 4px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; color: var(--text2);
+      padding: 4px 12px; border-radius: 999px;
       background: color-mix(in srgb, var(--text1) 5%, transparent);
       border: 1px solid var(--hairline);
     }
-    .live-dot {
-      width: 7px; height: 7px; border-radius: 50%;
-      background: var(--accent); box-shadow: 0 0 10px var(--accent);
-      transition: background 0.25s ease, box-shadow 0.25s ease;
-    }
-    body.waiting .live-dot { background: #f6c851; box-shadow: 0 0 12px #f6c851; }
-    body.error .live-dot { background: #f43f5e; box-shadow: 0 0 12px #f43f5e; }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    body.waiting .live-dot { background: var(--wait); box-shadow: 0 0 12px var(--wait); }
+    body.error .live-dot { background: var(--err); box-shadow: 0 0 12px var(--err); }
     .title-spacer { width: 52px; }
 
-    .workspace { display: grid; grid-template-columns: 214px 1fr; min-height: 0; }
+    .workspace { display: grid; grid-template-columns: 238px 1fr; min-height: 0; }
     .sidebar {
       border-right: 1px solid var(--hairline);
-      padding: 16px 12px; display: flex; flex-direction: column; gap: 6px;
-      background: color-mix(in srgb, var(--surface1) 38%, transparent);
+      padding: 14px 12px; display: flex; flex-direction: column; gap: 8px;
+      background: color-mix(in srgb, var(--surface1) 44%, transparent);
     }
-    .sb-section { font-size: 10px; font-weight: 700; letter-spacing: 0.9px; text-transform: uppercase; color: var(--text3); padding: 8px 10px 4px; }
-    .nav-item {
-      display: flex; align-items: center; gap: 9px;
-      font-size: 12.5px; font-weight: 500; padding: 8px 10px; border-radius: 10px;
-      color: var(--text2); transition: all 0.2s ease;
-    }
-    .nav-item.active {
-      background: color-mix(in srgb, var(--accent) 16%, transparent);
-      color: var(--text1);
-      border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
-    }
-    body.waiting .nav-item.active { background: rgba(246, 200, 81, 0.16); border-color: rgba(246, 200, 81, 0.42); }
-    body.error .nav-item.active { background: rgba(244, 63, 94, 0.16); border-color: rgba(244, 63, 94, 0.45); }
-    .sb-meta {
-      margin-top: auto; padding: 10px; border-radius: 11px;
-      background: color-mix(in srgb, var(--text1) 4%, transparent);
-      border: 1px solid var(--hairline);
-      font-size: 11px; color: var(--text3); line-height: 1.5;
-    }
-    .sb-meta strong { color: var(--text2); font-weight: 600; display: block; margin-bottom: 2px; }
+    .sb-section { font-size: 10px; font-weight: 700; letter-spacing: 0.9px; text-transform: uppercase; color: var(--text3); padding: 4px 6px 2px; display: flex; justify-content: space-between; }
 
-    /* Main Chat Area */
-    .main {
-      display: flex; flex-direction: column; justify-content: space-between;
-      padding: 24px 30px 22px; max-width: 680px; min-height: 0;
+    /* Task Cards: crystal-clear Running vs Waiting vs Idle visual separation! */
+    @keyframes beam-slide { 0% { transform: translateX(-110%); } 100% { transform: translateX(220%); } }
+    @keyframes dot-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+    .task-card {
+      position: relative; overflow: hidden;
+      padding: 9px 11px; border-radius: var(--radius-card);
+      border: 1px solid var(--hairline);
+      background: color-mix(in srgb, var(--text1) 3%, transparent);
+      display: flex; flex-direction: column; gap: 3px;
+      transition: all 0.25s ease;
     }
-    .chat { display: flex; flex-direction: column; gap: 16px; }
+    .task-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text1); }
+    .task-sub { font-size: 10.5px; color: var(--text3); display: flex; justify-content: space-between; }
+    .task-badge { font-size: 9.5px; font-weight: 700; letter-spacing: 0.5px; padding: 2px 6px; border-radius: 999px; }
+
+    /* RUNNING task card — glows brightly ONLY when tasks glow zone is enabled */
+    .task-card.is-running {
+      background: color-mix(in srgb, var(--accent) 11%, transparent);
+      border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+    }
+    .task-card.is-running .task-badge { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+    body.zone-tasks .task-card.is-running {
+      border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+      box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 26%, transparent), inset 2px 0 0 var(--accent);
+    }
+    body.zone-tasks .task-card.is-running::after {
+      content: ""; position: absolute; left: 0; bottom: 0; width: 48%; height: 2.5px;
+      background: linear-gradient(90deg, transparent, var(--accent), #ffffff, var(--accent2), transparent);
+      animation: beam-slide 2.4s linear infinite;
+    }
+    body.zone-tasks.style-pixel .task-card.is-running::after {
+      height: 3px; background: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 12px);
+      animation: beam-slide 2.0s steps(12) infinite;
+    }
+    body.zone-tasks .task-card.is-running .t-dot { animation: dot-pulse 1.3s ease-in-out infinite; }
+    body.error.zone-tasks .task-card.is-running {
+      border-color: rgba(244, 63, 94, 0.78);
+      box-shadow: 0 0 24px rgba(244, 63, 94, 0.3), inset 2px 0 0 #f43f5e;
+    }
+    body.error.zone-tasks .task-card.is-running::after {
+      background: linear-gradient(90deg, transparent, #f43f5e, #fecdd3, #f43f5e, transparent);
+      animation-duration: 1.2s;
+    }
+
+    /* WAITING task card — amber highlight for approval needed */
+    .task-card.is-waiting {
+      background: rgba(245, 200, 81, 0.08);
+      border-color: rgba(245, 200, 81, 0.28);
+    }
+    .task-card.is-waiting .task-badge { background: rgba(245, 200, 81, 0.2); color: var(--wait); }
+    body.zone-tasks .task-card.is-waiting {
+      border-color: rgba(245, 200, 81, 0.65);
+      box-shadow: 0 0 18px rgba(245, 200, 81, 0.2), inset 2px 0 0 var(--wait);
+    }
+    body.zone-tasks .task-card.is-waiting::after {
+      content: ""; position: absolute; left: 0; bottom: 0; width: 45%; height: 2px;
+      background: linear-gradient(90deg, transparent, #d98a2b, #fef3c7, #f5c851, transparent);
+      animation: beam-slide 3.0s ease-in-out infinite;
+    }
+
+    /* IDLE / DONE task cards — explicitly ZERO glow so user immediately distinguishes active vs idle */
+    .task-card.is-idle { opacity: 0.56; }
+    .task-card.is-idle .task-badge { background: color-mix(in srgb, var(--text1) 8%, transparent); color: var(--text3); }
+
+    .sb-meta {
+      margin-top: auto; padding: 10px; border-radius: var(--radius-card);
+      background: color-mix(in srgb, var(--text1) 3%, transparent);
+      border: 1px solid var(--hairline); font-size: 10.5px; color: var(--text3); line-height: 1.5;
+    }
+    .sb-meta strong { color: var(--text2); display: block; margin-bottom: 2px; }
+
+    /* Main Chat & Targeted Composer Glow */
+    .main { display: flex; flex-direction: column; justify-content: space-between; padding: 22px 28px 20px; max-width: 670px; min-height: 0; }
+    .chat { display: flex; flex-direction: column; gap: 14px; }
     .msg-user {
-      align-self: flex-end; max-width: 82%;
-      padding: 11px 16px; border-radius: 16px 16px 4px 16px;
-      font-size: 13.5px; line-height: 1.55; font-weight: 500;
-      background: color-mix(in srgb, var(--accent) 17%, transparent);
-      border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+      align-self: flex-end; max-width: 84%;
+      padding: 10px 15px; border-radius: 14px 14px 4px 14px;
+      font-size: 13px; line-height: 1.55; font-weight: 500;
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
     }
     .msg-ai {
-      display: flex; flex-direction: column; gap: 11px;
-      padding: 16px 18px; border-radius: 16px;
+      display: flex; flex-direction: column; gap: 10px;
+      padding: 15px 17px; border-radius: var(--radius-card);
       background: color-mix(in srgb, var(--surface1) 66%, transparent);
-      border: 1px solid var(--hairline);
-      box-shadow: inset 0 1px 0 var(--spec-top);
+      border: 1px solid var(--hairline); box-shadow: inset 0 1px 0 var(--spec-top);
     }
-    .ai-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text3); }
+    .ai-head { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--text3); }
     .ai-badge {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
       background: color-mix(in srgb, var(--accent) 16%, transparent);
       color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
     }
-    .ai-copy { font-size: 13.5px; line-height: 1.65; color: var(--text2); }
+    .ai-copy { font-size: 13px; line-height: 1.62; color: var(--text2); }
     .ai-copy strong { color: var(--text1); }
 
-    /* Sleek Syntax-Highlighted Code Diff Card */
     .code-card {
-      border-radius: 11px; overflow: hidden;
-      border: 1px solid var(--hairline);
-      background: color-mix(in srgb, var(--surface0) 78%, transparent);
-      font-family: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;
-      font-size: 11.5px; line-height: 1.65;
+      border-radius: 9px; overflow: hidden; border: 1px solid var(--hairline);
+      background: color-mix(in srgb, var(--surface0) 80%, transparent);
+      font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 11px; line-height: 1.65;
     }
-    .code-bar {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 6px 12px; border-bottom: 1px solid var(--hairline);
-      font-size: 11px; color: var(--text3);
-      background: color-mix(in srgb, var(--text1) 3%, transparent);
-    }
-    .code-diff-pill { color: #4dd698; font-weight: 600; }
-    .code-body { padding: 10px 12px; color: var(--text2); }
+    .code-bar { display: flex; justify-content: space-between; padding: 5px 11px; border-bottom: 1px solid var(--hairline); font-size: 10.5px; color: var(--text3); }
+    .code-body { padding: 9px 11px; color: var(--text2); }
     .c-kw { color: var(--accent2); } .c-fn { color: var(--accent); } .c-str { color: #4dd698; } .c-cm { color: var(--text3); }
-    .c-add { background: rgba(77, 214, 152, 0.11); display: block; margin: 0 -12px; padding: 0 12px; border-left: 2px solid #4dd698; }
+    .c-add { background: rgba(77, 214, 152, 0.11); display: block; margin: 0 -11px; padding: 0 11px; border-left: 2px solid #4dd698; }
 
-    /* Agy-Powertools Luminous Floating Composer */
+    /* Live AbovePrompt Task Strip right above composer */
+    .composer-stack { display: flex; flex-direction: column; gap: 7px; }
+    .above-prompt {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 6px 12px; border-radius: 10px; font-size: 11px;
+      background: color-mix(in srgb, var(--surface1) 74%, transparent);
+      border: 1px solid var(--hairline); color: var(--text2);
+      transition: opacity 0.2s ease;
+    }
+    body:not(.zone-tasks) .above-prompt { opacity: 0.45; }
+    .ap-pills { display: flex; gap: 10px; align-items: center; }
+    .ap-run { color: var(--accent); font-weight: 700; }
+    .ap-wait { color: var(--wait); font-weight: 700; }
+
+    /* Focused Dialog / Composer Box with Agy-Powertools Border Beam */
     .composer {
-      border-radius: 15px; padding: 12px 16px;
-      background: color-mix(in srgb, var(--surface1) 82%, transparent);
-      border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
-      box-shadow:
-        inset 0 1px 0 var(--spec-top),
-        0 0 28px color-mix(in srgb, var(--accent) 18%, transparent);
+      position: relative; overflow: hidden;
+      border-radius: var(--radius-card); padding: 13px 16px;
+      background: color-mix(in srgb, var(--surface1) 86%, transparent);
+      border: 1px solid var(--hairline);
       display: flex; justify-content: space-between; align-items: center; gap: 12px;
       transition: border-color 0.3s ease, box-shadow 0.3s ease;
     }
-    body.waiting .composer {
-      border-color: rgba(246, 200, 81, 0.68);
-      box-shadow: inset 0 1px 0 var(--spec-top), 0 0 32px rgba(246, 200, 81, 0.24);
+    body.zone-composer .composer {
+      border-color: color-mix(in srgb, var(--accent) 68%, transparent);
+      box-shadow: inset 0 1px 0 var(--spec-top), 0 0 28px color-mix(in srgb, var(--accent) 24%, transparent);
     }
-    body.error .composer {
-      border-color: rgba(244, 63, 94, 0.72);
-      box-shadow: inset 0 1px 0 var(--spec-top), 0 0 32px rgba(244, 63, 94, 0.26);
+    body.zone-composer .composer::before, body.zone-composer .composer::after {
+      content: ""; position: absolute; height: 2.5px; width: 42%; pointer-events: none;
+      background: linear-gradient(90deg, transparent, var(--accent), #ffffff, var(--accent2), transparent);
+    }
+    body.zone-composer .composer::before { top: 0; left: 0; animation: beam-slide 3.2s ease-in-out infinite; }
+    body.zone-composer .composer::after { bottom: 0; left: 0; animation: beam-slide 3.2s ease-in-out 1.6s infinite; }
+    body.zone-composer.style-pixel .composer::before, body.zone-composer.style-pixel .composer::after {
+      height: 3px; background: repeating-linear-gradient(90deg, var(--accent) 0 10px, transparent 10px 14px);
+      animation-timing-function: steps(14);
+    }
+    body.zone-composer.waiting .composer {
+      border-color: rgba(245, 200, 81, 0.78);
+      box-shadow: inset 0 1px 0 var(--spec-top), 0 0 32px rgba(245, 200, 81, 0.28);
+    }
+    body.zone-composer.waiting .composer::before, body.zone-composer.waiting .composer::after {
+      background: linear-gradient(90deg, transparent, #d98a2b, #fef3c7, #f5c851, transparent);
+    }
+    body.zone-composer.error .composer {
+      border-color: rgba(244, 63, 94, 0.82);
+      box-shadow: inset 0 1px 0 var(--spec-top), 0 0 32px rgba(244, 63, 94, 0.3);
+    }
+    body.zone-composer.error .composer::before, body.zone-composer.error .composer::after {
+      background: linear-gradient(90deg, transparent, #f43f5e, #fecdd3, #f43f5e, transparent);
+      animation-duration: 1.5s;
     }
     .composer-text { font-size: 12.5px; color: var(--text2); }
     .composer-chip {
-      font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
-      background: color-mix(in srgb, var(--accent) 18%, transparent);
-      color: var(--accent); white-space: nowrap;
+      font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+      background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); white-space: nowrap;
     }
 
-    /* Luxury Floating Studio Inspector (Apple / Raycast Style) */
+    /* Floating Studio Inspector */
     .studio {
       position: fixed; top: 24px; right: 24px; z-index: 30;
-      width: 344px; max-height: calc(100vh - 48px); overflow-y: auto;
-      padding: 13px 14px; border-radius: 16px;
-      display: flex; flex-direction: column; gap: 9px;
-      background: rgba(9, 13, 24, 0.86); color: #f4f7ff;
+      width: 348px; max-height: calc(100vh - 48px); overflow-y: auto;
+      padding: 12px 13px; border-radius: 16px;
+      display: flex; flex-direction: column; gap: 8px;
+      background: rgba(9, 12, 22, 0.88); color: #f4f7ff;
       border: 1px solid rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(26px) saturate(165%);
-      -webkit-backdrop-filter: blur(26px) saturate(165%);
+      backdrop-filter: blur(26px) saturate(165%); -webkit-backdrop-filter: blur(26px) saturate(165%);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 60px rgba(0, 0, 0, 0.55);
       transition: transform 0.24s ease;
     }
     .studio::-webkit-scrollbar { width: 4px; }
     .studio::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 4px; }
-    body.studio-collapsed .studio { transform: translateX(calc(100% + 34px)); }
+    body.studio-collapsed .studio { transform: translateX(calc(100% + 36px)); }
     .studio-fab { position: fixed; top: 24px; right: 24px; z-index: 29; display: none; }
     body.studio-collapsed .studio-fab { display: inline-flex; }
 
     .st-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.08); }
-    .st-title { font-size: 12.5px; font-weight: 700; letter-spacing: 0.2px; color: #f8fafc; display: flex; align-items: center; gap: 6px; }
-    .st-title-dot { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg, #60a5fa, #c084fc); box-shadow: 0 0 10px rgba(96,165,250,0.7); }
+    .st-title { font-size: 12.5px; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 6px; }
+    .st-title-dot { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg, #60a5fa, #ff7847); }
     .st-head-btns { display: flex; gap: 5px; }
 
-    .sec { display: flex; flex-direction: column; gap: 5px; }
-    .sec-hd { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.75px; color: #8c9bb8; display: flex; justify-content: space-between; align-items: center; }
+    .sec { display: flex; flex-direction: column; gap: 4px; }
+    .sec-hd { font-size: 9.8px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: #8c9bb8; display: flex; justify-content: space-between; align-items: center; }
 
-    /* Visual Preset Cards with Gradient Orbs */
-    .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
     .preset-card {
-      cursor: pointer; display: flex; align-items: center; gap: 8px;
-      padding: 7px 9px; border-radius: 10px; text-align: left;
+      cursor: pointer; display: flex; align-items: center; gap: 7px;
+      padding: 6px 8px; border-radius: 9px; text-align: left;
       background: rgba(255, 255, 255, 0.04); color: #dce5f7;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      font-size: 11.5px; font-weight: 600; transition: all 0.16s ease;
+      border: 1px solid rgba(255, 255, 255, 0.08); font-size: 11px; font-weight: 600; transition: all 0.15s ease;
     }
-    .preset-card:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); }
+    .preset-card:hover { background: rgba(255, 255, 255, 0.08); }
     .preset-card.active {
-      background: rgba(96, 165, 250, 0.16); color: #ffffff;
-      border-color: rgba(96, 165, 250, 0.65);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 0 14px rgba(96,165,250,0.18);
+      background: rgba(96, 165, 250, 0.18); color: #ffffff; border-color: rgba(96, 165, 250, 0.7);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.16);
     }
-    .p-orb { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.3); }
+    .p-orb { width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.3); }
 
-    /* Sleek Segmented Controls */
     .seg {
       display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px;
-      padding: 3px; border-radius: 10px;
-      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 3px; border-radius: 9px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07);
     }
     .seg-btn {
-      cursor: pointer; border: none; border-radius: 7px; padding: 5px 4px;
-      font-size: 10.5px; font-weight: 600; background: transparent; color: #9aa8c4;
-      transition: all 0.15s ease; white-space: nowrap;
+      cursor: pointer; border: none; border-radius: 6px; padding: 4.5px 3px;
+      font-size: 10px; font-weight: 600; background: transparent; color: #9aa8c4; transition: all 0.15s ease; white-space: nowrap;
     }
     .seg-btn:hover { color: #e2e8f0; }
-    .seg-btn.active { background: rgba(255, 255, 255, 0.14); color: #ffffff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.15); }
-    .seg-btn.wait.active { background: rgba(246, 200, 81, 0.26); color: #fef08a; }
-    .seg-btn.err.active { background: rgba(244, 63, 94, 0.3); color: #ffe4e6; }
+    .seg-btn.active { background: rgba(255, 255, 255, 0.15); color: #ffffff; }
+    .seg-btn.wait.active { background: rgba(245, 200, 81, 0.28); color: #fef08a; }
+    .seg-btn.err.active { background: rgba(244, 63, 94, 0.32); color: #ffe4e6; }
 
     .btn {
       cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
-      padding: 5px 9px; font-size: 11px; font-weight: 600;
+      padding: 5px 8px; font-size: 10.5px; font-weight: 600;
       background: rgba(255, 255, 255, 0.06); color: #e2e8f0; transition: all 0.15s ease;
     }
-    .btn:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.24); }
-    .btn.primary {
-      background: linear-gradient(135deg, #60a5fa, #818cf8); color: #060914; border: none;
-      padding: 7px 11px; font-weight: 700; box-shadow: 0 4px 16px rgba(96, 165, 250, 0.32);
-    }
-
-    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-    input[type="range"] {
-      -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
-      border-radius: 999px; background: rgba(255,255,255,0.14); outline: none;
-    }
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%;
-      background: #ffffff; border: 2px solid #60a5fa; cursor: pointer;
-    }
+    .btn.primary { background: linear-gradient(135deg, #60a5fa, #818cf8); color: #060914; border: none; padding: 6.5px 10px; font-weight: 700; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 999px; background: rgba(255,255,255,0.14); }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #ffffff; border: 2px solid #60a5fa; cursor: pointer; }
     .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
-    .sw { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9.5px; color: #9aa8c4; }
-    .sw input[type="color"] {
-      width: 100%; height: 22px; border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 7px; background: transparent; cursor: pointer; padding: 1px;
-    }
-
-    .imp-row { display: flex; gap: 5px; }
-    .imp-input {
-      flex: 1; background: rgba(255,255,255,0.05); color: #f1f5f9;
-      border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
-      padding: 5px 8px; font-size: 11px; outline: none;
-    }
+    .sw { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 9px; color: #9aa8c4; }
+    .sw input[type="color"] { width: 100%; height: 20px; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; background: transparent; cursor: pointer; padding: 1px; }
     .cmd-out {
-      font-family: ui-monospace, Menlo, monospace; font-size: 10px;
-      background: rgba(4, 7, 16, 0.78); color: #93c5fd; padding: 6px 8px; border-radius: 8px;
-      border: 1px solid rgba(96, 165, 250, 0.22); word-break: break-all; max-height: 44px; overflow-y: auto;
+      font-family: ui-monospace, Menlo, monospace; font-size: 9.8px;
+      background: rgba(4, 7, 16, 0.78); color: #93c5fd; padding: 5px 7px; border-radius: 7px;
+      border: 1px solid rgba(96, 165, 250, 0.22); word-break: break-all; max-height: 38px; overflow-y: auto;
     }
-    .toast { font-size: 10.5px; color: #4dd698; min-height: 14px; }
-    @media (max-width: 1120px) {
-      .workspace { grid-template-columns: 170px 1fr; }
-      .main { padding: 16px 20px; padding-right: 364px; max-width: none; }
-      body.studio-collapsed .main { padding-right: 22px; }
-    }
+    .toast { font-size: 10px; color: #4dd698; min-height: 13px; }
   </style>
 </head>
 <body>
@@ -334,47 +368,75 @@ const html = `<!doctype html>
   <div class="desktop-shell">
     <header class="titlebar">
       <div class="traffic"><span class="t-r"></span><span class="t-y"></span><span class="t-g"></span></div>
-      <div class="title-pill"><span class="live-dot"></span><span id="brand-name">Celestial Volt · Pokémon</span></div>
+      <div class="title-pill"><span class="live-dot"></span><span id="brand-name">Apple Liquid Glass</span></div>
       <div class="title-spacer"></div>
     </header>
     <div class="workspace">
       <aside class="sidebar">
-        <div class="sb-section">Session</div>
-        <div class="nav-item active" id="status-pill">⚡ Working · 极光流转</div>
-        <div class="nav-item">◇ /aurora 面板</div>
-        <div class="nav-item">✦ create-aurora-theme</div>
-        <div class="sb-section">Workspace</div>
-        <div class="nav-item">hooks/scene/sky.ts</div>
-        <div class="nav-item">hooks/scene/beams.ts</div>
+        <div class="sb-section"><span>Active Tasks</span><span style="color:var(--accent)">2 live</span></div>
+
+        <div class="task-card is-running">
+          <div class="task-top"><span><span class="t-dot" style="color:var(--accent)">●</span> Refactor Auth API</span><span class="task-badge">RUN</span></div>
+          <div class="task-sub"><span>Bash · pytest</span><span>14s</span></div>
+        </div>
+
+        <div class="task-card is-waiting">
+          <div class="task-top"><span><span style="color:var(--wait)">◐</span> Deploy Staging</span><span class="task-badge">WAIT</span></div>
+          <div class="task-sub"><span>Needs approval</span><span>git push</span></div>
+        </div>
+
+        <div class="sb-section" style="margin-top:6px"><span>Idle / Finished</span><span>quiet</span></div>
+
+        <div class="task-card is-idle">
+          <div class="task-top"><span>○ Docs Cleanup</span><span class="task-badge">IDLE</span></div>
+          <div class="task-sub"><span>No glow · calm</span><span>3m ago</span></div>
+        </div>
+
+        <div class="task-card is-idle">
+          <div class="task-top"><span>✓ Unit Tests</span><span class="task-badge">DONE</span></div>
+          <div class="task-sub"><span>21/21 passing</span><span>8m ago</span></div>
+        </div>
+
         <div class="sb-meta">
-          <strong>Claude Aurora Mod</strong>
-          官方 Function Hooks · 零脚本<br />WCAG AA 零告警 · 跨平台支持
+          <strong>Targeted Task Glow</strong>
+          Only active tasks &amp; the dialog box glow — idle threads stay quiet.
         </div>
       </aside>
+
       <main class="main">
         <div class="chat">
-          <div class="msg-user">/aurora — 切换高级流光主题，自由混搭图层</div>
+          <div class="msg-user">/aurora — switch styles &amp; target only running tasks + dialog box</div>
           <div class="msg-ai">
             <div class="ai-head">
-              <span>Claude Code · Desktop Backdrop</span>
-              <span class="ai-badge" id="scene-badge">✦ 7-Layer Studio · 0 Warnings</span>
+              <span>Claude Code · Desktop Mod</span>
+              <span class="ai-badge" id="zone-badge">Zone: composer-tasks</span>
             </div>
             <div class="ai-copy">
-              已启用 <strong>Claude Aurora Mod</strong>：支持<strong>黑金月蚀、星穹电光、紫晶霓虹、极境翡翠、熔金绯阳、樱雪瓷白</strong> 6 套电影级配色，并可将宝可梦能量核心与动漫剪影作为独立图层自由开关。
+              <strong>Claude Aurora Mod</strong> illuminates only what matters: your active <strong>Dialog Box</strong> and <strong>Running / Waiting Tasks</strong>. Pick from <strong>Apple Liquid Glass</strong>, <strong>Braun Industrial</strong>, <strong>Retro Pixel</strong>, <strong>Obsidian Gold</strong>, <strong>Linear Prism</strong>, <strong>Kyoto Light</strong>, or the optional <strong>Pokémon</strong> pack.
             </div>
             <div class="code-card">
-              <div class="code-bar"><span>hooks/register.tsx</span><span class="code-diff-pill">+20/20 tests passing</span></div>
+              <div class="code-bar"><span>hooks/register.tsx</span><span style="color:#4dd698;font-weight:600">21/21 tests passing</span></div>
               <div class="code-body">
-                <div><span class="c-cm">// Live Desktop Backdrop + AbovePrompt Studio Strip</span></div>
-                <div class="c-add"><span class="c-kw">await</span> $.<span class="c-fn">theme</span>.<span class="c-fn">set</span>({ colors, backdrop: { scene: <span class="c-str">'pokemon-aurora'</span>, glass } })</div>
-                <div><span class="c-kw">return</span> &lt;<span class="c-fn">Svg</span> source={<span class="c-fn">sceneFor</span>(signal, config)} isInteractive /&gt;</div>
+                <div><span class="c-cm">// Track running subagents &amp; target glow strictly to active zones</span></div>
+                <div class="c-add"><span class="c-kw">on</span>(<span class="c-str">'agent.spawn'</span>, ($) =&gt; <span class="c-fn">upsertTask</span>($, id, { status: <span class="c-str">'running'</span> }))</div>
+                <div><span class="c-fn">beams</span>(ctx, config.beamStyle, config.glowZone) <span class="c-cm">// composer-tasks</span></div>
               </div>
             </div>
           </div>
         </div>
-        <div class="composer">
-          <span class="composer-text" id="composer-hint">输入 /aurora 打开悬浮切换条，或在右侧调色台自由混搭后一键同步…</span>
-          <span class="composer-chip" id="composer-chip">Aurora · 18px Glass</span>
+
+        <div class="composer-stack">
+          <div class="above-prompt">
+            <div class="ap-pills">
+              <span class="ap-run" id="ap-run-label">● Refactor Auth API [RUNNING · Bash]</span>
+              <span class="ap-wait">◐ Deploy Staging [WAITING]</span>
+            </div>
+            <span style="color:var(--text3)">/aurora</span>
+          </div>
+          <div class="composer">
+            <span class="composer-text" id="composer-hint">Dialog glow tracks active state — idle stays calm…</span>
+            <span class="composer-chip" id="composer-chip">liquid · composer-tasks</span>
+          </div>
         </div>
       </main>
     </div>
@@ -386,77 +448,72 @@ const html = `<!doctype html>
     <div class="st-head">
       <div class="st-title"><span class="st-title-dot"></span>Claude Aurora Studio</div>
       <div class="st-head-btns">
-        <button id="btn-glass" class="btn">◫ 毛玻璃</button>
+        <button id="btn-glass" class="btn">◫ Glass</button>
         <button id="btn-collapse" class="btn">✕</button>
       </div>
     </div>
 
     <div class="sec">
-      <div class="sec-hd"><span>Presets · 主题预设 (Dark / Light)</span></div>
+      <div class="sec-hd"><span>Style Presets · 7 Curated Looks</span></div>
       <div class="preset-grid" id="preset-grid"></div>
     </div>
 
     <div class="sec">
-      <div class="sec-hd"><span>Reactive State · 四态实时预览</span><span id="reactive-toggle" style="cursor:pointer;color:#60a5fa">联动: 开</span></div>
+      <div class="sec-hd"><span>Glow Target · Selectable Zones</span></div>
+      <div class="seg" id="seg-zone">
+        <button class="seg-btn" data-val="composer-tasks">Dialog+Tasks</button>
+        <button class="seg-btn" data-val="composer">Dialog</button>
+        <button class="seg-btn" data-val="tasks">Tasks</button>
+        <button class="seg-btn" data-val="frame">Frame</button>
+        <button class="seg-btn" data-val="all">All</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-hd"><span>Task State Preview</span><span id="reactive-toggle" style="cursor:pointer;color:#60a5fa">Reactive: On</span></div>
       <div class="seg" id="mode-seg">
-        <button class="seg-btn active" data-mode="working">⚡ Working</button>
+        <button class="seg-btn active" data-mode="working">⚡ Run</button>
         <button class="seg-btn" data-mode="tool">⚙ Tool</button>
-        <button class="seg-btn wait" data-mode="waiting">★ Waiting</button>
+        <button class="seg-btn wait" data-mode="waiting">★ Wait</button>
         <button class="seg-btn err" data-mode="error">▲ Error</button>
       </div>
     </div>
 
     <div class="sec">
-      <div class="sec-hd"><span>Flowing Beams · 流光边框</span></div>
+      <div class="sec-hd"><span>Beam Engine</span></div>
       <div class="seg" id="seg-beam">
+        <button class="seg-btn" data-val="liquid">Liquid</button>
+        <button class="seg-btn" data-val="industrial">Indust.</button>
+        <button class="seg-btn" data-val="pixel">Pixel</button>
         <button class="seg-btn" data-val="aurora">Aurora</button>
-        <button class="seg-btn" data-val="pulse">Pulse</button>
-        <button class="seg-btn" data-val="cyber">Cyber</button>
         <button class="seg-btn" data-val="minimal">Minimal</button>
-        <button class="seg-btn" data-val="off">Off</button>
       </div>
     </div>
 
     <div class="sec">
-      <div class="sec-hd"><span>Atmosphere · 天空氛围</span></div>
-      <div class="seg" id="seg-sky">
-        <button class="seg-btn" data-val="aurora">Silk</button>
-        <button class="seg-btn" data-val="starfall">Comet</button>
-        <button class="seg-btn" data-val="cybergrid">Cyber</button>
-        <button class="seg-btn" data-val="calm">Eclipse</button>
-      </div>
-    </div>
-
-    <div class="sec">
-      <div class="sec-hd"><span>Energy Core · 精灵球核心（可选）</span></div>
-      <div class="seg" id="seg-core">
-        <button class="seg-btn" data-val="none">None</button>
-        <button class="seg-btn" data-val="pokeball">Poké</button>
-        <button class="seg-btn" data-val="masterball">Master</button>
-        <button class="seg-btn" data-val="greatball">Great</button>
-        <button class="seg-btn" data-val="ultraball">Ultra</button>
-      </div>
-    </div>
-
-    <div class="sec">
-      <div class="sec-hd"><span>Companion · 动漫伙伴（可选）</span></div>
-      <div class="seg" id="seg-companion">
-        <button class="seg-btn" data-val="none">None</button>
-        <button class="seg-btn" data-val="pikachu">Pikachu</button>
-        <button class="seg-btn" data-val="umbreon">Umbreon</button>
-        <button class="seg-btn" data-val="gengar">Gengar</button>
-        <button class="seg-btn" data-val="eevee">Eevee</button>
+      <div class="sec-hd"><span>Optional Anime Pack (Core / Buddy)</span></div>
+      <div class="row2">
+        <div class="seg" id="seg-core">
+          <button class="seg-btn" data-val="none">Off</button>
+          <button class="seg-btn" data-val="pokeball">Poké</button>
+          <button class="seg-btn" data-val="masterball">Master</button>
+        </div>
+        <div class="seg" id="seg-companion">
+          <button class="seg-btn" data-val="none">Off</button>
+          <button class="seg-btn" data-val="pikachu">Pika</button>
+          <button class="seg-btn" data-val="umbreon">Umb</button>
+        </div>
       </div>
     </div>
 
     <div class="row2">
       <div class="sec">
-        <div class="sec-hd"><span>Blur</span><span id="lbl-blur">18px</span></div>
-        <input id="rng-blur" type="range" min="0" max="32" step="1" value="18" />
+        <div class="sec-hd"><span>Blur</span><span id="lbl-blur">20px</span></div>
+        <input id="rng-blur" type="range" min="0" max="32" step="1" value="20" />
       </div>
       <div class="sec">
-        <div class="sec-hd"><span>Glass</span><span id="lbl-op">58%</span></div>
-        <input id="rng-op" type="range" min="20" max="88" step="2" value="58" />
+        <div class="sec-hd"><span>Glass</span><span id="lbl-op">62%</span></div>
+        <input id="rng-op" type="range" min="20" max="88" step="2" value="62" />
       </div>
     </div>
 
@@ -465,21 +522,17 @@ const html = `<!doctype html>
       <div class="swatches">
         <label class="sw">Accent<input id="col-accent" type="color" value="#60a5fa" /></label>
         <label class="sw">Beam 1<input id="col-b1" type="color" value="#60a5fa" /></label>
-        <label class="sw">Beam 2<input id="col-b2" type="color" value="#818cf8" /></label>
-        <label class="sw">Wait<input id="col-wait" type="color" value="#f6c851" /></label>
-        <label class="sw">Tint<input id="col-tint" type="color" value="#070a14" /></label>
+        <label class="sw">Beam 2<input id="col-b2" type="color" value="#c084fc" /></label>
+        <label class="sw">Wait<input id="col-wait" type="color" value="#f5c851" /></label>
+        <label class="sw">Tint<input id="col-tint" type="color" value="#080b14" /></label>
       </div>
     </div>
 
     <div class="sec">
-      <div class="imp-row">
-        <input id="imp-box" class="imp-input" type="text" placeholder="粘贴 /aurora import ... 或 JSON" />
-        <button id="btn-import" class="btn">导入</button>
-      </div>
       <div class="cmd-out" id="cmd-out"></div>
       <div class="row2">
-        <button id="btn-copy" class="btn primary">⧉ 复制 /aurora 命令</button>
-        <button id="btn-download" class="btn">↓ 导出 .json</button>
+        <button id="btn-copy" class="btn primary">⧉ Copy /aurora</button>
+        <button id="btn-download" class="btn">↓ Export .json</button>
       </div>
       <div class="toast" id="toast"></div>
     </div>
@@ -497,7 +550,7 @@ ${bundledEngine}
     let burstCounter = 250025;
 
     function hexToRgbTuple(hex) {
-      const h = (hex || '#070a14').replace('#', '');
+      const h = (hex || '#080b14').replace('#', '');
       return parseInt(h.slice(0,2),16) + ', ' + parseInt(h.slice(2,4),16) + ', ' + parseInt(h.slice(4,6),16);
     }
 
@@ -525,6 +578,8 @@ ${bundledEngine}
       root.setProperty('--glass-blur', cfg.glassBlur + 'px');
 
       document.body.classList.toggle('light', resolved.mode === 'light');
+      document.body.classList.toggle('style-industrial', cfg.atmosphere === 'industrial' || cfg.beamStyle === 'industrial');
+      document.body.classList.toggle('style-pixel', cfg.atmosphere === 'pixel' || cfg.beamStyle === 'pixel');
       document.getElementById('brand-name').textContent = resolved.label;
       document.getElementById('col-accent').value = accent;
       document.getElementById('col-b1').value = cc.beamPrimary || sc.beamA;
@@ -540,8 +595,13 @@ ${bundledEngine}
     function renderAll() {
       applyCssVars(state);
       const effMode = state.reactive ? previewMode : 'working';
+      const z = state.glowZone || 'composer-tasks';
       document.body.classList.toggle('waiting', effMode === 'waiting');
       document.body.classList.toggle('error', effMode === 'error');
+      document.body.classList.toggle('zone-composer', z === 'composer-tasks' || z === 'composer' || z === 'all');
+      document.body.classList.toggle('zone-tasks', z === 'composer-tasks' || z === 'tasks' || z === 'all');
+      document.body.classList.toggle('zone-frame', z === 'frame' || z === 'all');
+
       document.getElementById('stage').innerHTML = buildScene({
         mode: effMode,
         burst: effMode === 'waiting' || effMode === 'error' ? burstCounter : undefined,
@@ -549,22 +609,23 @@ ${bundledEngine}
         customThemes,
       });
 
-      const labels = {
-        working: '⚡ Working · 极光流转',
-        tool: '⚙ Tool Surge · 超频加速',
-        waiting: '★ Waiting · 琥珀金星芒',
-        error: '▲ Error · 绯红警示',
+      const runLabels = {
+        working: '● Refactor Auth API [RUNNING · Bash]',
+        tool: '⚙ Refactor Auth API [OVERDRIVE · pytest]',
+        waiting: '★ Refactor Auth API [WAITING APPROVAL]',
+        error: '▲ Refactor Auth API [ERROR · exit 1]',
       };
-      document.getElementById('status-pill').textContent = labels[effMode];
-      document.getElementById('composer-chip').textContent = state.beamStyle + ' · ' + state.glassBlur + 'px Glass';
-      document.getElementById('reactive-toggle').textContent = state.reactive ? '联动: 开' : '联动: 关';
+      document.getElementById('ap-run-label').textContent = runLabels[effMode];
+      document.getElementById('zone-badge').textContent = 'Zone: ' + z;
+      document.getElementById('composer-chip').textContent = state.beamStyle + ' · ' + z;
+      document.getElementById('reactive-toggle').textContent = state.reactive ? 'Reactive: On' : 'Reactive: Off';
       document.getElementById('lbl-blur').textContent = state.glassBlur + 'px';
       document.getElementById('lbl-op').textContent = Math.round(state.glassOpacity * 100) + '%';
       document.getElementById('rng-blur').value = String(state.glassBlur);
       document.getElementById('rng-op').value = String(Math.round(state.glassOpacity * 100));
 
+      syncSeg('seg-zone', z);
       syncSeg('seg-beam', state.beamStyle);
-      syncSeg('seg-sky', state.atmosphere);
       syncSeg('seg-core', state.core);
       syncSeg('seg-companion', state.companion);
 
@@ -573,12 +634,9 @@ ${bundledEngine}
 
       const exportObj = { ...state };
       if (!exportObj.customColors || Object.keys(exportObj.customColors).length === 0) delete exportObj.customColors;
-      const cmd = '/aurora import ' + JSON.stringify(exportObj);
-      document.getElementById('cmd-out').textContent = cmd;
-      try { history.replaceState(null, '', '#cfg=' + encodeURIComponent(JSON.stringify(exportObj))); } catch {}
+      document.getElementById('cmd-out').textContent = '/aurora import ' + JSON.stringify(exportObj);
     }
 
-    // Build preset cards with luminous 2-tone gradient orbs
     const grid = document.getElementById('preset-grid');
     BUILTIN_PRESETS.forEach(p => {
       const btn = document.createElement('button');
@@ -591,10 +649,7 @@ ${bundledEngine}
       txt.textContent = p.shortLabel.replace(/^[^A-Za-z0-9]+/, '') + (p.mode === 'light' ? ' ☀' : '');
       btn.appendChild(orb);
       btn.appendChild(txt);
-      btn.onclick = () => {
-        state = configForPreset(p.id, customThemes, state.reactive);
-        renderAll();
-      };
+      btn.onclick = () => { state = configForPreset(p.id, customThemes, state.reactive); renderAll(); };
       grid.appendChild(btn);
     });
 
@@ -603,8 +658,8 @@ ${bundledEngine}
         b.onclick = () => { state[field] = b.dataset.val; renderAll(); };
       });
     }
+    bindSeg('seg-zone', 'glowZone');
     bindSeg('seg-beam', 'beamStyle');
-    bindSeg('seg-sky', 'atmosphere');
     bindSeg('seg-core', 'core');
     bindSeg('seg-companion', 'companion');
 
@@ -623,10 +678,7 @@ ${bundledEngine}
     document.getElementById('rng-blur').oninput = e => { state.glassBlur = Number(e.target.value); renderAll(); };
     document.getElementById('rng-op').oninput = e => { state.glassOpacity = Number(e.target.value) / 100; renderAll(); };
 
-    function setCustomColor(key, val) {
-      state.customColors = { ...(state.customColors || {}), [key]: val };
-      renderAll();
-    }
+    function setCustomColor(key, val) { state.customColors = { ...(state.customColors || {}), [key]: val }; renderAll(); }
     document.getElementById('col-accent').oninput = e => setCustomColor('accent', e.target.value);
     document.getElementById('col-b1').oninput = e => setCustomColor('beamPrimary', e.target.value);
     document.getElementById('col-b2').oninput = e => setCustomColor('beamSecondary', e.target.value);
@@ -637,68 +689,27 @@ ${bundledEngine}
     function flashToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
-      setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 2800);
+      setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 2600);
     }
-
-    document.getElementById('btn-import').onclick = () => {
-      const raw = document.getElementById('imp-box').value.trim().replace(/^\\/aurora\\s+import\\s+/i, '');
-      if (!raw) return;
-      try {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed.id === 'string' && parsed.config) {
-          customThemes[parsed.id] = parsed;
-          state = configForPreset(parsed.id, customThemes, state.reactive);
-          flashToast('✓ 已导入主题: ' + (parsed.label || parsed.id));
-        } else if (parsed && typeof parsed === 'object') {
-          state = { ...state, ...parsed };
-          flashToast('✓ 已应用导入配置');
-        }
-        renderAll();
-      } catch {
-        flashToast('× 无效 JSON 格式');
-      }
-    };
 
     document.getElementById('btn-copy').onclick = async () => {
       const cmd = document.getElementById('cmd-out').textContent;
-      try { await navigator.clipboard.writeText(cmd); flashToast('✓ 已复制，直接粘贴到 Claude Desktop 即可生效'); }
-      catch { flashToast('请手动复制上方命令'); }
+      try { await navigator.clipboard.writeText(cmd); flashToast('✓ Copied — paste into Claude Desktop'); }
+      catch { flashToast('Copy command from box above'); }
     };
 
     document.getElementById('btn-download').onclick = () => {
       const resolved = resolveThemePreset(state.preset, customThemes);
       const id = 'custom-' + state.preset.slice(0, 12);
-      const payload = {
-        id,
-        label: resolved.label + ' Remix',
-        description: 'Exported from Claude Aurora Studio',
-        basePreset: resolved.base.id,
-        mode: resolved.mode,
-        config: {
-          beamStyle: state.beamStyle,
-          core: state.core,
-          companion: state.companion,
-          atmosphere: state.atmosphere,
-          glassBlur: state.glassBlur,
-          glassOpacity: state.glassOpacity,
-          speed: state.speed,
-          reactive: state.reactive,
-          ...(state.customColors ? { customColors: state.customColors } : {}),
-        },
-      };
+      const payload = { id, label: resolved.label + ' Remix', basePreset: resolved.base.id, mode: resolved.mode, config: { ...state } };
+      delete payload.config.preset;
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = id + '.json';
       a.click();
-      flashToast('✓ 已导出 ' + id + '.json');
+      flashToast('✓ Exported ' + id + '.json');
     };
-
-    // Hydrate from URL hash if present
-    try {
-      const m = location.hash.match(/cfg=([^&]+)/);
-      if (m) { state = { ...state, ...JSON.parse(decodeURIComponent(m[1])) }; }
-    } catch {}
 
     renderAll();
   </script>
@@ -708,4 +719,4 @@ ${bundledEngine}
 
 const out = resolve(ROOT, 'preview.html')
 writeFileSync(out, html, 'utf8')
-console.log(`Generated Luxury Studio preview.html (${html.length} bytes, zero-drift esbuild bundle)`)
+console.log(`Generated v2.0 Targeted Task & Dialog Glow Studio at ${out} (${html.length} bytes)`)

@@ -1,51 +1,366 @@
-// Modular 7-dimension ThemeConfig schema, validation, cycle helpers, JSON import/export,
-// and strict sanitizer for user-provided custom SVG layers.
+// Configuration schema, defaults, validation, sanitization, and option mutation helpers.
 
 import type {
   AtmosphereStyle,
   BeamStyle,
+  ColorScheme,
   CompanionStyle,
   CoreStyle,
-  CustomPaletteOverrides,
+  CustomColorOverrides,
   CustomThemeDef,
+  GlowZone,
   SpeedMode,
   ThemeConfig,
 } from '../types'
 
-export const BEAM_STYLES: readonly BeamStyle[] = ['aurora', 'pulse', 'cyber', 'minimal', 'off'] as const
-export const CORE_STYLES: readonly CoreStyle[] = ['pokeball', 'masterball', 'greatball', 'ultraball', 'none'] as const
-export const COMPANION_STYLES: readonly CompanionStyle[] = ['pikachu', 'umbreon', 'gengar', 'eevee', 'none'] as const
-export const ATMOSPHERE_STYLES: readonly AtmosphereStyle[] = ['aurora', 'starfall', 'cybergrid', 'calm'] as const
-export const SPEED_MODES: readonly SpeedMode[] = ['calm', 'normal', 'hyper', 'still'] as const
-
-export const GLASS_STEPS: readonly { label: string; blur: number; opacity: number }[] = [
-  { label: 'Clear', blur: 6, opacity: 0.42 },
-  { label: 'Balanced', blur: 16, opacity: 0.6 },
-  { label: 'Frosted', blur: 24, opacity: 0.74 },
-  { label: 'Pure Glass', blur: 0, opacity: 0.34 },
-] as const
+export const GLOW_ZONES: readonly GlowZone[] = ['composer-tasks', 'composer', 'tasks', 'frame', 'all', 'off']
+export const BEAM_STYLES: readonly BeamStyle[] = ['liquid', 'industrial', 'pixel', 'aurora', 'pulse', 'cyber', 'minimal', 'off']
+export const CORE_STYLES: readonly CoreStyle[] = ['none', 'pokeball', 'masterball', 'greatball', 'ultraball']
+export const COMPANION_STYLES: readonly CompanionStyle[] = ['none', 'pikachu', 'umbreon', 'gengar', 'eevee']
+export const ATMOSPHERE_STYLES: readonly AtmosphereStyle[] = ['apple', 'industrial', 'pixel', 'calm', 'cybergrid', 'aurora', 'starfall']
+export const SPEED_MODES: readonly SpeedMode[] = ['calm', 'normal', 'hyper', 'still']
 
 export const DEFAULT_CONFIG: ThemeConfig = {
-  preset: 'pikachu-aurora',
-  beamStyle: 'aurora',
-  core: 'pokeball',
-  companion: 'pikachu',
-  atmosphere: 'aurora',
-  glassBlur: 16,
-  glassOpacity: 0.6,
+  preset: 'apple-glass',
+  glowZone: 'composer-tasks',
+  beamStyle: 'liquid',
+  core: 'none',
+  companion: 'none',
+  atmosphere: 'apple',
+  glassBlur: 20,
+  glassOpacity: 0.62,
   speed: 'normal',
   reactive: true,
 }
 
-export const HEX_RE = /^#[0-9a-fA-F]{6}$/
+const HEX_RE = /^#[0-9a-fA-F]{6}$/
 export const THEME_ID_RE = /^[a-z][a-z0-9-]{0,31}$/
+const ID_RE = THEME_ID_RE
 
-export function isHex(v: unknown): v is string {
-  return typeof v === 'string' && HEX_RE.test(v.trim())
+export function exportConfigJson(cfg: ThemeConfig): string {
+  const out: Record<string, unknown> = { ...cfg }
+  if (!cfg.customColors || Object.keys(cfg.customColors).length === 0) delete out.customColors
+  return JSON.stringify(out)
 }
 
-export function clamp(n: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, n))
+export function isHex6(value: unknown): value is string {
+  return typeof value === 'string' && HEX_RE.test(value.trim())
+}
+
+export function normalizeHex(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const s = value.trim()
+  if (HEX_RE.test(s)) return s.toLowerCase()
+  if (/^[0-9a-fA-F]{6}$/.test(s)) return `#${s.toLowerCase()}`
+  return undefined
+}
+
+export function clampBlur(value: unknown, fallback = DEFAULT_CONFIG.glassBlur): number {
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n)) return fallback
+  return Math.round(Math.min(32, Math.max(0, n)))
+}
+
+export function clampOpacity(value: unknown, fallback = DEFAULT_CONFIG.glassOpacity): number {
+  let n = typeof value === 'number' ? value : Number(String(value ?? '').replace(/%$/, ''))
+  if (!Number.isFinite(n)) return fallback
+  if (n > 1 && n <= 100) n = n / 100
+  return Math.round(Math.min(0.88, Math.max(0.2, n)) * 100) / 100
+}
+
+export function speedFactor(speed: SpeedMode): number {
+  switch (speed) {
+    case 'calm':
+      return 0.55
+    case 'hyper':
+      return 1.85
+    case 'still':
+      return 0
+    default:
+      return 1
+  }
+}
+
+export function pickEnum<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback
+}
+
+function sanitizeCustomColors(raw: unknown): CustomColorOverrides | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const obj = raw as Record<string, unknown>
+  const out: CustomColorOverrides = {}
+  const keys: (keyof CustomColorOverrides)[] = ['accent', 'beamPrimary', 'beamSecondary', 'waitingColor', 'surface', 'tint']
+  for (const k of keys) {
+    const hex = normalizeHex(obj[k])
+    if (hex) out[k] = hex
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+export function normalizeConfig(raw: unknown, fallback: ThemeConfig = DEFAULT_CONFIG): ThemeConfig {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...fallback }
+  const obj = raw as Record<string, unknown>
+  const preset = typeof obj.preset === 'string' && ID_RE.test(obj.preset.trim()) ? obj.preset.trim() : fallback.preset
+  const customColors = sanitizeCustomColors(obj.customColors)
+  return {
+    preset,
+    glowZone: pickEnum(obj.glowZone, GLOW_ZONES, fallback.glowZone),
+    beamStyle: pickEnum(obj.beamStyle, BEAM_STYLES, fallback.beamStyle),
+    core: pickEnum(obj.core, CORE_STYLES, fallback.core),
+    companion: pickEnum(obj.companion, COMPANION_STYLES, fallback.companion),
+    atmosphere: pickEnum(obj.atmosphere, ATMOSPHERE_STYLES, fallback.atmosphere),
+    glassBlur: clampBlur(obj.glassBlur, fallback.glassBlur),
+    glassOpacity: clampOpacity(obj.glassOpacity, fallback.glassOpacity),
+    speed: pickEnum(obj.speed, SPEED_MODES, fallback.speed),
+    reactive: typeof obj.reactive === 'boolean' ? obj.reactive : fallback.reactive,
+    ...(customColors ? { customColors } : {}),
+  }
+}
+
+const ALLOWED_SVG_TAGS = new Set([
+  'g', 'path', 'circle', 'ellipse', 'rect', 'polygon', 'polyline', 'line', 'defs', 'lineargradient', 'radialgradient', 'stop',
+])
+
+export function sanitizeCustomSvg(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  let s = raw.trim()
+  if (!s || s.length > 16384) return undefined
+
+  for (let pass = 0; pass < 4; pass++) {
+    const prev = s
+    s = s
+      .replace(/<!--[\s\S]*?-->/g, '')
+      .replace(/<\s*(script|style|foreignObject|iframe|object|embed|clipPath|filter|a|image|use|animate|animateTransform|animateMotion|set)\b[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
+      .replace(/<\s*\/?\s*(script|style|foreignObject|iframe|object|embed|clipPath|filter|a|image|use|animate|animateTransform|animateMotion|set)\b[^>]*\/?\s*>/gi, '')
+    if (s === prev) break
+  }
+
+  s = s
+    .replace(/<\s*\/?\s*svg\b[^>]*>/gi, '')
+    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s+(?:style|class|filter)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s+(?:xlink:)?href\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s+vector-effect\s*=\s*(?:"[^"]*"|'[^']*')/gi, '')
+    .replace(/\s+clip-path\s*=\s*(?:"[^"]*"|'[^']*')/gi, '')
+    .replace(/<\s*rect\b[^>]*?(?:width\s*=\s*(?:"(?:1600|\d+%)"|'(?:1600|\d+%)')[^>]*?height\s*=\s*(?:"(?:1000|\d+%)"|'(?:1000|\d+%)')|height\s*=\s*(?:"(?:1000|\d+%)"|'(?:1000|\d+%)')[^>]*?width\s*=\s*(?:"(?:1600|\d+%)"|'(?:1600|\d+%)'))[^>]*\/?\s*>/gi, '')
+
+  if (/\b(?:javascript|data|vbscript)\s*:/i.test(s) || /url\s*\(\s*['"]?\s*(?:https?:|\/\/)/i.test(s)) return undefined
+
+  const openCount = (s.match(/</g) || []).length
+  const closeCount = (s.match(/>/g) || []).length
+  if (openCount === 0 || openCount !== closeCount) return undefined
+
+  for (const m of s.matchAll(/<\s*\/?\s*([a-zA-Z][\w:-]*)\b([^>]*)>/g)) {
+    const tag = m[1]!.toLowerCase()
+    const attrs = m[2] || ''
+    if (!ALLOWED_SVG_TAGS.has(tag)) return undefined
+    const wMatch = /\bwidth\s*=\s*(?:"([^"]+)"|'([^']+)')/i.exec(attrs)
+    const hMatch = /\bheight\s*=\s*(?:"([^"]+)"|'([^']+)')/i.exec(attrs)
+    const wVal = wMatch?.[1] ?? wMatch?.[2] ?? ''
+    const hVal = hMatch?.[1] ?? hMatch?.[2] ?? ''
+    if (wVal.includes('%') || hVal.includes('%')) return undefined
+    const wNum = Number(wVal)
+    const hNum = Number(hVal)
+    if (Number.isFinite(wNum) && Number.isFinite(hNum) && wNum >= 1600 && hNum >= 1000) return undefined
+  }
+
+  s = s.trim()
+  return s.length > 0 ? s : undefined
+}
+
+export function parseCustomThemeDef(raw: unknown, fallbackId?: string): CustomThemeDef | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const obj = raw as Record<string, unknown>
+  const idRaw = typeof obj.id === 'string' ? obj.id.trim().toLowerCase() : fallbackId?.trim().toLowerCase()
+  if (!idRaw || !ID_RE.test(idRaw)) return undefined
+  const label = typeof obj.label === 'string' && obj.label.trim().length > 0 ? obj.label.trim().slice(0, 48) : idRaw
+  const mode: ColorScheme | undefined = obj.mode === 'light' || obj.mode === 'dark' ? obj.mode : undefined
+
+  const pickHexRecord = (src: unknown, keys: readonly string[]): Record<string, string> | undefined => {
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return undefined
+    const rec = src as Record<string, unknown>
+    const out: Record<string, string> = {}
+    for (const k of keys) {
+      const h = normalizeHex(rec[k])
+      if (h) out[k] = h
+    }
+    return Object.keys(out).length > 0 ? out : undefined
+  }
+
+  const roles = pickHexRecord(obj.roles, ['accent', 'danger', 'success', 'warning', 'pro'])
+  const surfaces = pickHexRecord(obj.surfaces, ['surface-0', 'surface-1', 'surface-2', 'surface-3', 'text-primary', 'text-secondary', 'text-muted'])
+  const sceneColors = pickHexRecord(obj.sceneColors, ['skyCenter', 'skyMid', 'skyEdge', 'beamA', 'beamB', 'beamC', 'beamD', 'waitMain', 'waitHot'])
+
+  let config: Partial<Omit<ThemeConfig, 'preset'>> | undefined
+  if (obj.config && typeof obj.config === 'object' && !Array.isArray(obj.config)) {
+    const c = obj.config as Record<string, unknown>
+    const out: Partial<Omit<ThemeConfig, 'preset'>> = {}
+    if (typeof c.glowZone === 'string' && (GLOW_ZONES as readonly string[]).includes(c.glowZone)) out.glowZone = c.glowZone as GlowZone
+    if (typeof c.beamStyle === 'string' && (BEAM_STYLES as readonly string[]).includes(c.beamStyle)) out.beamStyle = c.beamStyle as BeamStyle
+    if (typeof c.core === 'string' && (CORE_STYLES as readonly string[]).includes(c.core)) out.core = c.core as CoreStyle
+    if (typeof c.companion === 'string' && (COMPANION_STYLES as readonly string[]).includes(c.companion)) out.companion = c.companion as CompanionStyle
+    if (typeof c.atmosphere === 'string' && (ATMOSPHERE_STYLES as readonly string[]).includes(c.atmosphere)) out.atmosphere = c.atmosphere as AtmosphereStyle
+    if (c.glassBlur !== undefined) out.glassBlur = clampBlur(c.glassBlur)
+    if (c.glassOpacity !== undefined) out.glassOpacity = clampOpacity(c.glassOpacity)
+    if (typeof c.speed === 'string' && (SPEED_MODES as readonly string[]).includes(c.speed)) out.speed = c.speed as SpeedMode
+    if (typeof c.reactive === 'boolean') out.reactive = c.reactive
+    const cc = sanitizeCustomColors(c.customColors)
+    if (cc) out.customColors = cc
+    if (Object.keys(out).length > 0) config = out
+  }
+
+  const customSvg = sanitizeCustomSvg(obj.customSvg)
+
+  return {
+    id: idRaw,
+    label,
+    ...(typeof obj.description === 'string' && obj.description.trim() ? { description: obj.description.trim().slice(0, 140) } : {}),
+    ...(typeof obj.basePreset === 'string' && ID_RE.test(obj.basePreset.trim()) ? { basePreset: obj.basePreset.trim() } : {}),
+    ...(mode ? { mode } : {}),
+    ...(roles ? { roles } : {}),
+    ...(surfaces ? { surfaces } : {}),
+    ...(sceneColors ? { sceneColors } : {}),
+    ...(config ? { config } : {}),
+    ...(customSvg ? { customSvg } : {}),
+  }
+}
+
+export function isCustomThemeDefPayload(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false
+  const obj = raw as Record<string, unknown>
+  return (
+    typeof obj.id === 'string' &&
+    ID_RE.test(obj.id.trim().toLowerCase()) &&
+    (obj.config !== undefined ||
+      obj.roles !== undefined ||
+      obj.surfaces !== undefined ||
+      obj.sceneColors !== undefined ||
+      obj.customSvg !== undefined ||
+      obj.basePreset !== undefined)
+  )
+}
+
+export function applySetting(
+  current: ThemeConfig,
+  rawKey: string,
+  rawValue: string,
+): { ok: boolean; config: ThemeConfig; message: string } {
+  const key = rawKey.trim().toLowerCase()
+  const val = rawValue.trim()
+  const low = val.toLowerCase()
+
+  if (key === 'zone' || key === 'glow' || key === 'glowzone' || key === 'target' || key === 'scope') {
+    const mapped =
+      low === 'dialog' || low === 'input' || low === 'prompt'
+        ? 'composer'
+        : low === 'dialog+tasks' || low === 'composer+tasks' || low === 'both' || low === 'focus'
+          ? 'composer-tasks'
+          : low === 'task' || low === 'agents' || low === 'running'
+            ? 'tasks'
+            : low === 'app' || low === 'full' || low === 'window'
+              ? 'all'
+              : low
+    if (!(GLOW_ZONES as readonly string[]).includes(mapped)) {
+      return { ok: false, config: current, message: `Unknown glow zone "${val}". Choose: ${GLOW_ZONES.join(', ')}` }
+    }
+    return { ok: true, config: { ...current, glowZone: mapped as GlowZone }, message: `Glow zone -> ${mapped}` }
+  }
+
+  if (key === 'beam' || key === 'beamstyle' || key === 'beams') {
+    if (!(BEAM_STYLES as readonly string[]).includes(low)) {
+      return { ok: false, config: current, message: `Unknown beam style "${val}". Choose: ${BEAM_STYLES.join(', ')}` }
+    }
+    return { ok: true, config: { ...current, beamStyle: low as BeamStyle }, message: `Beam style -> ${low}` }
+  }
+
+  if (key === 'core' || key === 'ball') {
+    if (!(CORE_STYLES as readonly string[]).includes(low)) {
+      return { ok: false, config: current, message: `Unknown core "${val}". Choose: ${CORE_STYLES.join(', ')}` }
+    }
+    return { ok: true, config: { ...current, core: low as CoreStyle }, message: `Energy core -> ${low}` }
+  }
+
+  if (key === 'companion' || key === 'buddy' || key === 'pet') {
+    if (!(COMPANION_STYLES as readonly string[]).includes(low)) {
+      return { ok: false, config: current, message: `Unknown companion "${val}". Choose: ${COMPANION_STYLES.join(', ')}` }
+    }
+    return { ok: true, config: { ...current, companion: low as CompanionStyle }, message: `Companion -> ${low}` }
+  }
+
+  if (key === 'atmosphere' || key === 'sky' || key === 'bg' || key === 'style') {
+    if (!(ATMOSPHERE_STYLES as readonly string[]).includes(low)) {
+      return { ok: false, config: current, message: `Unknown sky atmosphere "${val}". Choose: ${ATMOSPHERE_STYLES.join(', ')}` }
+    }
+    return { ok: true, config: { ...current, atmosphere: low as AtmosphereStyle }, message: `Atmosphere -> ${low}` }
+  }
+
+  if (key === 'blur' || key === 'glassblur') {
+    const n = Number(val.replace(/px$/i, ''))
+    if (!Number.isFinite(n)) return { ok: false, config: current, message: `Blur must be a number between 0 and 32 (got "${val}").` }
+    const blur = clampBlur(n)
+    return { ok: true, config: { ...current, glassBlur: blur }, message: `Glass blur -> ${blur}px` }
+  }
+
+  if (key === 'opacity' || key === 'glassopacity' || key === 'glass') {
+    const n = Number(val.replace(/%$/, ''))
+    if (!Number.isFinite(n)) return { ok: false, config: current, message: `Opacity must be 0.20–0.88 or 20%–88% (got "${val}").` }
+    const opacity = clampOpacity(n)
+    return { ok: true, config: { ...current, glassOpacity: opacity }, message: `Glass opacity -> ${Math.round(opacity * 100)}%` }
+  }
+
+  if (key === 'speed' || key === 'motion') {
+    if (!(SPEED_MODES as readonly string[]).includes(low)) {
+      return { ok: false, config: current, message: `Unknown speed "${val}". Choose: ${SPEED_MODES.join(', ')}` }
+    }
+    return { ok: true, config: { ...current, speed: low as SpeedMode }, message: `Animation speed -> ${low}` }
+  }
+
+  if (key === 'reactive' || key === 'react') {
+    if (!['on', 'off', 'true', 'false', '1', '0'].includes(low)) {
+      return { ok: false, config: current, message: `Reactive must be on/off (got "${val}").` }
+    }
+    const reactive = low === 'on' || low === 'true' || low === '1'
+    return { ok: true, config: { ...current, reactive }, message: `Reactive state animations -> ${reactive ? 'on' : 'off'}` }
+  }
+
+  const colorMap: Record<string, keyof CustomColorOverrides> = {
+    accent: 'accent',
+    beamprimary: 'beamPrimary',
+    beam1: 'beamPrimary',
+    beamsecondary: 'beamSecondary',
+    beam2: 'beamSecondary',
+    waiting: 'waitingColor',
+    waitingcolor: 'waitingColor',
+    wait: 'waitingColor',
+    surface: 'surface',
+    tint: 'tint',
+    glasstint: 'tint',
+  }
+
+  const colorKey = colorMap[key]
+  if (colorKey) {
+    if (low === 'clear' || low === 'reset' || low === 'default' || low === 'none') {
+      const nextColors = { ...(current.customColors ?? {}) }
+      delete nextColors[colorKey]
+      const next: ThemeConfig = { ...current }
+      if (Object.keys(nextColors).length > 0) next.customColors = nextColors
+      else delete next.customColors
+      return { ok: true, config: next, message: `Cleared custom color "${colorKey}"` }
+    }
+    const hex = normalizeHex(val)
+    if (!hex) return { ok: false, config: current, message: `Color "${colorKey}" expects a 6-digit hex like #38bdf8 (or "clear").` }
+    return {
+      ok: true,
+      config: { ...current, customColors: { ...(current.customColors ?? {}), [colorKey]: hex } },
+      message: `Custom ${colorKey} -> ${hex}`,
+    }
+  }
+
+  return {
+    ok: false,
+    config: current,
+    message: `Unknown setting "${rawKey}". Valid keys: zone, beam, sky, core, companion, blur, opacity, speed, reactive, accent, beam1, beam2, wait, surface, tint`,
+  }
 }
 
 export function cycleValue<T>(list: readonly T[], current: T): T {
@@ -53,390 +368,14 @@ export function cycleValue<T>(list: readonly T[], current: T): T {
   return list[(idx + 1) % list.length]!
 }
 
-export function speedFactor(speed: SpeedMode): number {
-  switch (speed) {
-    case 'calm':
-      return 1.65
-    case 'normal':
-      return 1.0
-    case 'hyper':
-      return 0.6
-    case 'still':
-      return 0
-  }
-}
+export const GLASS_STEPS: readonly { blur: number; opacity: number; tag: string }[] = [
+  { blur: 10, opacity: 0.44, tag: 'Clear' },
+  { blur: 16, opacity: 0.56, tag: 'Balanced' },
+  { blur: 20, opacity: 0.62, tag: 'Frosted' },
+  { blur: 24, opacity: 0.74, tag: 'Deep' },
+]
 
-export function normalizeCustomColors(raw: unknown): CustomPaletteOverrides | undefined {
-  if (!raw || typeof raw !== 'object') return undefined
-  const src = raw as Record<string, unknown>
-  const out: CustomPaletteOverrides = {}
-  const keys: (keyof CustomPaletteOverrides)[] = [
-    'accent',
-    'beamPrimary',
-    'beamSecondary',
-    'waitingColor',
-    'surface',
-    'tint',
-  ]
-  for (const k of keys) {
-    const val = src[k]
-    if (isHex(val)) out[k] = val.trim().toLowerCase()
-  }
-  return Object.keys(out).length > 0 ? out : undefined
-}
-
-export function normalizeConfig(raw: unknown, fallback: ThemeConfig = DEFAULT_CONFIG): ThemeConfig {
-  if (!raw || typeof raw !== 'object') return { ...fallback }
-  const obj = raw as Record<string, unknown>
-  const preset =
-    typeof obj.preset === 'string' && THEME_ID_RE.test(obj.preset.trim().toLowerCase())
-      ? obj.preset.trim().toLowerCase()
-      : fallback.preset
-  const beamStyle = BEAM_STYLES.includes(obj.beamStyle as BeamStyle)
-    ? (obj.beamStyle as BeamStyle)
-    : fallback.beamStyle
-  const core = CORE_STYLES.includes(obj.core as CoreStyle) ? (obj.core as CoreStyle) : fallback.core
-  const companion = COMPANION_STYLES.includes(obj.companion as CompanionStyle)
-    ? (obj.companion as CompanionStyle)
-    : fallback.companion
-  const atmosphere = ATMOSPHERE_STYLES.includes(obj.atmosphere as AtmosphereStyle)
-    ? (obj.atmosphere as AtmosphereStyle)
-    : fallback.atmosphere
-  const speed = SPEED_MODES.includes(obj.speed as SpeedMode) ? (obj.speed as SpeedMode) : fallback.speed
-  const glassBlur =
-    typeof obj.glassBlur === 'number' && Number.isFinite(obj.glassBlur)
-      ? Math.round(clamp(obj.glassBlur, 0, 32))
-      : fallback.glassBlur
-  const glassOpacity =
-    typeof obj.glassOpacity === 'number' && Number.isFinite(obj.glassOpacity)
-      ? Number(clamp(obj.glassOpacity, 0.2, 0.88).toFixed(2))
-      : fallback.glassOpacity
-  const reactive = typeof obj.reactive === 'boolean' ? obj.reactive : fallback.reactive
-  const customColors =
-    obj.customColors === null
-      ? undefined
-      : normalizeCustomColors(obj.customColors) ?? (obj.customColors === undefined ? fallback.customColors : undefined)
-
-  return {
-    preset,
-    beamStyle,
-    core,
-    companion,
-    atmosphere,
-    glassBlur,
-    glassOpacity,
-    speed,
-    reactive,
-    ...(customColors ? { customColors } : {}),
-  }
-}
-
-/**
- * Strictly sanitizes user-provided SVG fragments from ~/.claude/aurora-themes/*.json or
- * /aurora import so custom artwork can never inject scripts, SMIL animations, stylesheets,
- * event handlers, external URLs, class collisions, or full-size rects.
- */
-export function sanitizeCustomSvg(raw: unknown): string | undefined {
-  if (typeof raw !== 'string') return undefined
-  const trimmed = raw.trim()
-  if (trimmed.length === 0 || trimmed.length > 32768) return undefined
-
-  let clean = trimmed
-  // Iteratively strip dangerous paired & unpaired tags to defeat nested-tag bypasses like <scr<script></script>ipt>
-  const pairedDanger =
-    /<(script|style|foreignObject|iframe|object|embed|clipPath|filter|animate|animateTransform|animateMotion|set|mpath|a)\b[\s\S]*?<\/\1\s*>/gi
-  const singleDanger =
-    /<\/?(?:svg|script|style|foreignObject|iframe|object|embed|clipPath|filter|animate|animateTransform|animateMotion|set|mpath|use|image|a)\b[^>]*>/gi
-  for (let pass = 0; pass < 4; pass++) {
-    const next = clean
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(pairedDanger, '')
-      .replace(singleDanger, '')
-    if (next === clean) break
-    clean = next
-  }
-
-  // Strip dangerous or sanitizer-banned attributes (both single- and double-quoted)
-  clean = clean
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\bstyle\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\bclass\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\bclip-path\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\bvector-effect\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\bfilter\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(
-      /\b(?:xlink:)?href\s*=\s*(?:"\s*(?:https?:|javascript:|vbscript:|data:|\/\/)[^"]*"|'\s*(?:https?:|javascript:|vbscript:|data:|\/\/)[^']*'|[^\s>]+)/gi,
-      '',
-    )
-    // Reject full-size rects (single or double quotes, percentage or >=1600 width / >=1000 height)
-    .replace(
-      /<rect\b[^>]*(?:width\s*=\s*(?:"(?:100%|1[6-9]\d\d(?:\.\d+)?|[2-9]\d{3}(?:\.\d+)?)"|'(?:100%|1[6-9]\d\d(?:\.\d+)?|[2-9]\d{3}(?:\.\d+)?)')|height\s*=\s*(?:"(?:100%|1\d{3}(?:\.\d+)?|[2-9]\d{3}(?:\.\d+)?)"|'(?:100%|1\d{3}(?:\.\d+)?|[2-9]\d{3}(?:\.\d+)?)'))[^>]*\/?>/gi,
-      '',
-    )
-    .trim()
-
-  // Must contain at least one safe vector element tag and balanced angle brackets
-  if (!/<(?:g|path|circle|ellipse|rect|polygon|polyline|line|text)\b/i.test(clean)) return undefined
-  const opens = (clean.match(/</g) ?? []).length
-  const closes = (clean.match(/>/g) ?? []).length
-  if (opens === 0 || opens !== closes) return undefined
-
-  return clean
-}
-
-/** Detects whether a parsed JSON object is a full CustomThemeDef (vs a flat ThemeConfig). */
-export function isCustomThemeDefPayload(raw: unknown): boolean {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false
-  const obj = raw as Record<string, unknown>
-  if (typeof obj.id !== 'string' || !THEME_ID_RE.test(obj.id.trim().toLowerCase())) return false
-  return Boolean(
-    obj.config ||
-      obj.roles ||
-      obj.surfaces ||
-      obj.sceneColors ||
-      obj.customSvg ||
-      obj.basePreset ||
-      obj.mode,
-  )
-}
-
-export function parseCustomThemeDef(raw: unknown, fallbackId?: string): CustomThemeDef | undefined {
-  if (!raw || typeof raw !== 'object') return undefined
-  const obj = raw as Record<string, unknown>
-  const rawId = typeof obj.id === 'string' ? obj.id : fallbackId
-  if (!rawId) return undefined
-  const id = rawId.trim().toLowerCase()
-  if (!THEME_ID_RE.test(id)) return undefined
-  const label =
-    typeof obj.label === 'string' && obj.label.trim().length > 0
-      ? obj.label.trim().slice(0, 48)
-      : id
-  const mode = obj.mode === 'light' || obj.mode === 'dark' ? obj.mode : undefined
-  const basePreset =
-    typeof obj.basePreset === 'string' && THEME_ID_RE.test(obj.basePreset.trim().toLowerCase())
-      ? obj.basePreset.trim().toLowerCase()
-      : undefined
-
-  let roles: CustomThemeDef['roles']
-  if (obj.roles && typeof obj.roles === 'object') {
-    const r = obj.roles as Record<string, unknown>
-    const clean: NonNullable<CustomThemeDef['roles']> = {}
-    for (const k of ['accent', 'danger', 'success', 'warning', 'pro'] as const) {
-      if (isHex(r[k])) clean[k] = r[k].trim().toLowerCase()
-    }
-    if (Object.keys(clean).length > 0) roles = clean
-  }
-
-  let surfaces: CustomThemeDef['surfaces']
-  if (obj.surfaces && typeof obj.surfaces === 'object') {
-    const s = obj.surfaces as Record<string, unknown>
-    if (isHex(s['surface-0']) && isHex(s['text-primary'])) {
-      surfaces = {
-        'surface-0': s['surface-0'].trim().toLowerCase(),
-        'text-primary': s['text-primary'].trim().toLowerCase(),
-        ...(isHex(s['surface-1']) ? { 'surface-1': s['surface-1'].trim().toLowerCase() } : {}),
-        ...(isHex(s['surface-2']) ? { 'surface-2': s['surface-2'].trim().toLowerCase() } : {}),
-        ...(isHex(s['surface-3']) ? { 'surface-3': s['surface-3'].trim().toLowerCase() } : {}),
-        ...(isHex(s['text-secondary']) ? { 'text-secondary': s['text-secondary'].trim().toLowerCase() } : {}),
-        ...(isHex(s['text-muted']) ? { 'text-muted': s['text-muted'].trim().toLowerCase() } : {}),
-      }
-    }
-  }
-
-  let sceneColors: CustomThemeDef['sceneColors']
-  if (obj.sceneColors && typeof obj.sceneColors === 'object') {
-    const sc = obj.sceneColors as Record<string, unknown>
-    const clean: NonNullable<CustomThemeDef['sceneColors']> = {}
-    for (const k of [
-      'skyCenter',
-      'skyMid',
-      'skyEdge',
-      'beamA',
-      'beamB',
-      'beamC',
-      'beamD',
-      'waitMain',
-      'waitHot',
-    ] as const) {
-      if (isHex(sc[k])) clean[k] = sc[k].trim().toLowerCase()
-    }
-    if (Object.keys(clean).length > 0) sceneColors = clean
-  }
-
-  const partialCfg: Partial<ThemeConfig> = {}
-  const cfgSrc = (obj.config && typeof obj.config === 'object' ? obj.config : obj) as Record<string, unknown>
-  if (BEAM_STYLES.includes(cfgSrc.beamStyle as BeamStyle)) partialCfg.beamStyle = cfgSrc.beamStyle as BeamStyle
-  if (CORE_STYLES.includes(cfgSrc.core as CoreStyle)) partialCfg.core = cfgSrc.core as CoreStyle
-  if (COMPANION_STYLES.includes(cfgSrc.companion as CompanionStyle))
-    partialCfg.companion = cfgSrc.companion as CompanionStyle
-  if (ATMOSPHERE_STYLES.includes(cfgSrc.atmosphere as AtmosphereStyle))
-    partialCfg.atmosphere = cfgSrc.atmosphere as AtmosphereStyle
-  if (SPEED_MODES.includes(cfgSrc.speed as SpeedMode)) partialCfg.speed = cfgSrc.speed as SpeedMode
-  if (typeof cfgSrc.glassBlur === 'number' && Number.isFinite(cfgSrc.glassBlur))
-    partialCfg.glassBlur = Math.round(clamp(cfgSrc.glassBlur, 0, 32))
-  if (typeof cfgSrc.glassOpacity === 'number' && Number.isFinite(cfgSrc.glassOpacity))
-    partialCfg.glassOpacity = Number(clamp(cfgSrc.glassOpacity, 0.2, 0.88).toFixed(2))
-  if (typeof cfgSrc.reactive === 'boolean') partialCfg.reactive = cfgSrc.reactive
-  const cc = normalizeCustomColors(cfgSrc.customColors)
-  if (cc) partialCfg.customColors = cc
-
-  const customSvg = sanitizeCustomSvg(obj.customSvg)
-
-  return {
-    id,
-    label,
-    ...(typeof obj.description === 'string' ? { description: obj.description.trim().slice(0, 140) } : {}),
-    ...(basePreset ? { basePreset } : {}),
-    ...(mode ? { mode } : {}),
-    ...(roles ? { roles } : {}),
-    ...(surfaces ? { surfaces } : {}),
-    ...(sceneColors ? { sceneColors } : {}),
-    ...(Object.keys(partialCfg).length > 0 ? { config: partialCfg } : {}),
-    ...(customSvg ? { customSvg } : {}),
-  }
-}
-
-export interface SetResult {
-  ok: boolean
-  config: ThemeConfig
-  message: string
-}
-
-/** Applies a single `/aurora set <key> <value>` mutation cleanly with helpful errors. */
-export function applySetting(config: ThemeConfig, rawKey: string, rawValue: string): SetResult {
-  const key = rawKey.trim().toLowerCase()
-  const val = rawValue.trim().toLowerCase()
-
-  switch (key) {
-    case 'beam':
-    case 'beamstyle':
-    case 'beams':
-      if (!BEAM_STYLES.includes(val as BeamStyle)) {
-        return { ok: false, config, message: `Invalid beam style "${rawValue}". Options: ${BEAM_STYLES.join(', ')}` }
-      }
-      return { ok: true, config: { ...config, beamStyle: val as BeamStyle }, message: `Beam style -> ${val}` }
-
-    case 'core':
-    case 'ball':
-    case 'emblem':
-      if (!CORE_STYLES.includes(val as CoreStyle)) {
-        return { ok: false, config, message: `Invalid core "${rawValue}". Options: ${CORE_STYLES.join(', ')}` }
-      }
-      return { ok: true, config: { ...config, core: val as CoreStyle }, message: `Energy core -> ${val}` }
-
-    case 'companion':
-    case 'buddy':
-    case 'pokemon':
-      if (!COMPANION_STYLES.includes(val as CompanionStyle)) {
-        return {
-          ok: false,
-          config,
-          message: `Invalid companion "${rawValue}". Options: ${COMPANION_STYLES.join(', ')}`,
-        }
-      }
-      return { ok: true, config: { ...config, companion: val as CompanionStyle }, message: `Companion -> ${val}` }
-
-    case 'sky':
-    case 'atmosphere':
-    case 'bg':
-      if (!ATMOSPHERE_STYLES.includes(val as AtmosphereStyle)) {
-        return {
-          ok: false,
-          config,
-          message: `Invalid sky atmosphere "${rawValue}". Options: ${ATMOSPHERE_STYLES.join(', ')}`,
-        }
-      }
-      return {
-        ok: true,
-        config: { ...config, atmosphere: val as AtmosphereStyle },
-        message: `Atmosphere -> ${val}`,
-      }
-
-    case 'speed':
-    case 'motion':
-      if (!SPEED_MODES.includes(val as SpeedMode)) {
-        return { ok: false, config, message: `Invalid speed "${rawValue}". Options: ${SPEED_MODES.join(', ')}` }
-      }
-      return { ok: true, config: { ...config, speed: val as SpeedMode }, message: `Animation speed -> ${val}` }
-
-    case 'blur':
-    case 'glassblur': {
-      const n = Number(val)
-      if (!Number.isFinite(n)) return { ok: false, config, message: 'blur must be a number from 0 to 32.' }
-      const clamped = Math.round(clamp(n, 0, 32))
-      return { ok: true, config: { ...config, glassBlur: clamped }, message: `Glass blur -> ${clamped}px` }
-    }
-
-    case 'opacity':
-    case 'glassopacity': {
-      const parsed = val.endsWith('%') ? Number(val.slice(0, -1)) / 100 : Number(val)
-      if (!Number.isFinite(parsed)) return { ok: false, config, message: 'opacity must be 0.20–0.88 (or 20%–88%).' }
-      const clamped = Number(clamp(parsed > 1 ? parsed / 100 : parsed, 0.2, 0.88).toFixed(2))
-      return {
-        ok: true,
-        config: { ...config, glassOpacity: clamped },
-        message: `Glass opacity -> ${Math.round(clamped * 100)}%`,
-      }
-    }
-
-    case 'reactive': {
-      if (val !== 'on' && val !== 'off' && val !== 'true' && val !== 'false') {
-        return { ok: false, config, message: 'reactive must be on/off (or true/false).' }
-      }
-      const next = val === 'on' || val === 'true'
-      return { ok: true, config: { ...config, reactive: next }, message: `Reactive state effects -> ${next ? 'on' : 'off'}` }
-    }
-
-    case 'accent':
-    case 'beamprimary':
-    case 'beamsecondary':
-    case 'waitingcolor':
-    case 'surface':
-    case 'tint': {
-      const fieldMap: Record<string, keyof CustomPaletteOverrides> = {
-        accent: 'accent',
-        beamprimary: 'beamPrimary',
-        beamsecondary: 'beamSecondary',
-        waitingcolor: 'waitingColor',
-        surface: 'surface',
-        tint: 'tint',
-      }
-      const field = fieldMap[key]!
-      if (val === 'clear' || val === 'default' || val === 'none') {
-        const nextCustom = { ...(config.customColors ?? {}) }
-        delete nextCustom[field]
-        return {
-          ok: true,
-          config: {
-            ...config,
-            customColors: Object.keys(nextCustom).length > 0 ? nextCustom : undefined,
-          },
-          message: `Cleared custom ${field}`,
-        }
-      }
-      if (!isHex(rawValue)) {
-        return { ok: false, config, message: `${field} must be a 6-digit hex color (e.g. #38bdf8) or "clear".` }
-      }
-      return {
-        ok: true,
-        config: {
-          ...config,
-          customColors: { ...(config.customColors ?? {}), [field]: rawValue.trim().toLowerCase() },
-        },
-        message: `Custom ${field} -> ${rawValue.trim().toLowerCase()}`,
-      }
-    }
-
-    default:
-      return {
-        ok: false,
-        config,
-        message:
-          `Unknown setting "${rawKey}". Available keys: beam, core, companion, sky, speed, blur, opacity, reactive, accent, beamPrimary, beamSecondary, waitingColor, surface, tint.`,
-      }
-  }
-}
-
-export function exportConfigJson(config: ThemeConfig): string {
-  return JSON.stringify(config)
+export function nextGlassStep(current: ThemeConfig): { blur: number; opacity: number; tag: string } {
+  const idx = GLASS_STEPS.findIndex(s => Math.abs(s.blur - current.glassBlur) <= 2 && Math.abs(s.opacity - current.glassOpacity) <= 0.05)
+  return GLASS_STEPS[(idx + 1) % GLASS_STEPS.length]!
 }

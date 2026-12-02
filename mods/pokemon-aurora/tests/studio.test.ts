@@ -100,9 +100,9 @@ function assertValidDesktopSvg(svg: string, label: string) {
   }
 }
 
-test('all 6 built-in presets (Dark + Light) pass makeColors with zero contrast problems', () => {
+test('all 7 built-in presets (Dark + Light) pass makeColors with zero contrast problems', () => {
   const audit = auditBuiltinPresets()
-  expect(audit.length).toBe(6)
+  expect(audit.length).toBe(7)
   for (const row of audit) {
     expect([row.id, row.unpaintable]).toEqual([row.id, undefined])
     expect([row.id, row.problems]).toEqual([row.id, []])
@@ -290,19 +290,19 @@ test('end-to-end: /aurora commands, AbovePrompt Studio buttons, store persistenc
   expect(setBuddy.text).toContain('Companion -> gengar')
   expect(await readSvg()).toContain('gen-body')
 
-  // Test reactive error preview
+  // Test reactive error preview (Kyoto Washi error color #e11d48 on targeted composer/task beams)
   const testErr = await $.command.run({ command: 'aurora', args: 'test error' } as any)
   expect(testErr.text).toContain('error')
-  expect(await readSvg()).toContain('pb-err-a')
+  expect(await readSvg()).toContain('#e11d48')
 
   // Export & import round-trip
   const exp = await $.command.run({ command: 'aurora', args: 'export' } as any)
   expect(exp.text).toContain('/aurora import ')
   const imp = await $.command.run({
     command: 'aurora',
-    args: 'import {"preset":"umbreon-moonlight","beamStyle":"minimal","core":"ultraball","companion":"umbreon","glassBlur":20,"glassOpacity":0.5}',
+    args: 'import {"preset":"obsidian-eclipse","beamStyle":"minimal","core":"ultraball","companion":"umbreon","glassBlur":20,"glassOpacity":0.5}',
   } as any)
-  expect(imp.text).toContain('umbreon-moonlight')
+  expect(imp.text).toContain('obsidian-eclipse')
   expect(themeCalls[themeCalls.length - 1].backdrop.glass.blur).toBe(20)
 
   // Save current mix to ~/.claude/aurora-themes/my-mix.json
@@ -322,11 +322,11 @@ test('end-to-end: /aurora commands, AbovePrompt Studio buttons, store persistenc
     viewport: { columns: 120, rows: 30 },
     props: {},
   } as any)
-  const gengarBtn = (await strip.find({ key: 'preset-gengar-neon' })) as any
-  expect(gengarBtn).toBeTruthy()
-  expect(gengarBtn.props.label).toBe('◆ Amethyst')
-  await (strip as any).press(gengarBtn)
-  expect(store.get('theme-config-v1').preset).toBe('gengar-neon')
+  const linearBtn = (await strip.find({ key: 'preset-linear-cyber' })) as any
+  expect(linearBtn).toBeTruthy()
+  expect(linearBtn.props.label).toBe('◆ Linear')
+  await (strip as any).press(linearBtn)
+  expect(store.get('theme-config-v1').preset).toBe('linear-cyber')
 
   // Cycle beam style via AbovePrompt button
   const beamBtn = (await strip.find({ key: 'cyc-beam' })) as any
@@ -334,22 +334,28 @@ test('end-to-end: /aurora commands, AbovePrompt Studio buttons, store persistenc
   await (strip as any).press(beamBtn)
   expect(store.get('theme-config-v1').beamStyle).toBe('minimal')
 
+  // Cycle glow zone via AbovePrompt button
+  const zoneBtn = (await strip.find({ key: 'cyc-zone' })) as any
+  expect(zoneBtn).toBeTruthy()
+  await (strip as any).press(zoneBtn)
+  expect(store.get('theme-config-v1').glowZone).toBe('composer')
+
   // Close Studio Strip via ✕ button
   const closeBtn = (await strip.find({ key: 'studio-close' })) as any
   expect(closeBtn).toBeTruthy()
   await (strip as any).press(closeBtn)
 
-  // Reset back to default
+  // Reset back to default (Apple Liquid Glass)
   const resetRes = await $.command.run({ command: 'aurora', args: 'reset' } as any)
   expect(resetRes.text).toContain('Reset')
-  expect(store.get('theme-config-v1').preset).toBe('pikachu-aurora')
+  expect(store.get('theme-config-v1').preset).toBe('apple-glass')
 
-  // Verify reactive=off suppresses waiting/error visual bursts
+  // Verify reactive=off suppresses waiting/error crimson beam switch
   await $.command.run({ command: 'aurora', args: 'set reactive off' } as any)
   await $.command.run({ command: 'aurora', args: 'test error' } as any)
-  expect(await readSvg()).not.toContain('pb-err-a')
+  expect(await readSvg()).not.toContain('#f43f5e')
   await $.command.run({ command: 'aurora', args: 'set reactive on' } as any)
-  expect(await readSvg()).toContain('pb-err-a')
+  expect(await readSvg()).toContain('#f43f5e')
 })
 
 test('tool error and aborted turn trigger crimson error pulse without breaking tool execution', async ($, on) => {
@@ -373,13 +379,13 @@ test('tool error and aborted turn trigger crimson error pulse without breaking t
   await $.turn.start({ turnId: 't-err', prompt: 'run' } as any)
   const toolRes = await $.tool.call({ tool: 'Bash', command: 'false' } as any)
   expect((toolRes as any).result.isError).toBe(true)
-  expect(await readSvg()).toContain('pb-err-a')
+  expect(await readSvg()).toContain('#f43f5e')
 
   // Next turn resets back to working, aborted turn triggers error again
   await $.turn.start({ turnId: 't-abort', prompt: 'stop' } as any)
-  expect(await readSvg()).not.toContain('pb-err-a')
+  expect(await readSvg()).not.toContain('#f43f5e')
   await $.turn.complete({ turnId: 't-abort', answer: '', durationMs: 5, isAborted: true, usage: null } as any)
-  expect(await readSvg()).toContain('pb-err-a')
+  expect(await readSvg()).toContain('#f43f5e')
 })
 
 test('regression: lucario-aura contrast, custom surface, custom light theme, SVG sanitizer hardening, cache invalidation, and asking->toolStarted', () => {
@@ -477,8 +483,12 @@ test('regression: lucario-aura contrast, custom surface, custom light theme, SVG
   expect(sanitizeCustomSvg('<circle class="pb-body" cx="1200" cy="200" r="10"/>')).not.toContain('class=')
 
   // 7. findPresetId handles friendly aliases and rejects single-letter / substring typos
-  expect(findPresetId('light', {})).toBe('sylveon-pastel')
-  expect(findPresetId('dark', {})).toBe('pikachu-aurora')
+  expect(findPresetId('light', {})).toBe('kyoto-paper')
+  expect(findPresetId('dark', {})).toBe('apple-glass')
+  expect(findPresetId('apple', {})).toBe('apple-glass')
+  expect(findPresetId('industrial', {})).toBe('braun-industrial')
+  expect(findPresetId('pixel', {})).toBe('pixel-craft')
+  expect(findPresetId('pokemon', {})).toBe('pokemon-volt')
   expect(findPresetId('a', {})).toBe(undefined)
   expect(findPresetId('stat', {})).toBe(undefined)
 })
@@ -567,6 +577,70 @@ test('regression: /aurora import CustomThemeDef, /aurora save preserves custom f
   expect(delBuiltin.text).toContain('cannot be deleted')
   const delActive = await $.command.run({ command: 'aurora', args: 'delete lucario-aura' } as any)
   expect(delActive.text).toContain('switched back to default')
-  expect(store.get('theme-config-v1').preset).toBe('pikachu-aurora')
+  expect(store.get('theme-config-v1').preset).toBe('apple-glass')
   expect(store.get('custom-themes-v1')['lucario-aura']).toBe(undefined)
+})
+
+test('selectable glowZone targets only chosen regions and live task tracker distinguishes running vs done subagents', async ($, on) => {
+  on('command.register', () => ({ value: {} as any }))
+  on('theme.set', () => ({ value: { isDrawn: true } as any }))
+  on('ui.invalidate', () => ({ value: undefined }))
+  on('session.start', () => ({ cwd: '/work' }))
+  on('agent.spawn', () => ({ agentId: 'sub-1', model: 'sonnet' } as any))
+  on('turn.complete', () => ({ text: '' }))
+
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  const backdrop = await $.ui.mount({
+    plugin: 'pokemon-aurora',
+    component: 'Backdrop',
+    requestId: 'bg-zone',
+    surface: 'desktop',
+    viewport: { columns: 100, rows: 30 },
+    props: { scene: 'pokemon-aurora', plugin: 'pokemon-aurora', glass: false },
+  } as any)
+  const readSvg = async () => ((await backdrop.find({ type: 'Svg' })) as any).props.source as string
+
+  // Default composer-tasks: composer + task rail glow, NO full-window frame beam
+  const defSvg = await readSvg()
+  expect(defSvg).toContain('class="cmp-top"')
+  expect(defSvg).toContain('class="tsk-sweep"')
+  expect(defSvg).not.toContain('class="b-top"')
+
+  // Switch to composer-only: task rail turns off
+  await $.command.run({ command: 'aurora', args: 'set zone composer' } as any)
+  const cmpOnly = await readSvg()
+  expect(cmpOnly).toContain('class="cmp-top"')
+  expect(cmpOnly).not.toContain('class="tsk-sweep"')
+
+  // Switch to tasks-only: composer beam turns off
+  await $.command.run({ command: 'aurora', args: 'set zone tasks' } as any)
+  const tskOnly = await readSvg()
+  expect(tskOnly).not.toContain('class="cmp-top"')
+  expect(tskOnly).toContain('class="tsk-sweep"')
+
+  // Switch to all: composer + tasks + full frame all active
+  await $.command.run({ command: 'aurora', args: 'set zone all' } as any)
+  const allSvg = await readSvg()
+  expect(allSvg).toContain('class="cmp-top"')
+  expect(allSvg).toContain('class="tsk-sweep"')
+  expect(allSvg).toContain('class="b-top"')
+
+  // Spawn a background subagent and verify AbovePrompt renders its live RUNNING badge
+  await ($.agent as any).spawn({ description: 'Audit API auth', subagentType: 'general' })
+  const strip = await $.ui.mount({
+    plugin: 'pokemon-aurora',
+    component: 'AbovePrompt',
+    requestId: 'ap-tasks',
+    surface: 'desktop',
+    viewport: { columns: 100, rows: 24 },
+    props: {},
+  } as any)
+  const runningText = JSON.stringify(await strip.find({ type: 'Text' }))
+  expect(runningText).toContain('Audit API auth')
+  expect(runningText).toContain('RUNNING')
+
+  // Complete the subagent and verify status switches to DONE
+  await $.turn.complete({ agentId: 'sub-1', turnId: 't-sub', answer: 'done', durationMs: 5, isAborted: false, usage: null } as any)
+  const doneText = JSON.stringify(await strip.find({ type: 'Text' }))
+  expect(doneText).toContain('DONE')
 })

@@ -37,8 +37,8 @@ function buildPaletteFor(
     Record<'surface-1' | 'surface-2' | 'surface-3' | 'text-secondary' | 'text-muted', string>
   > = custom?.surfaces
     ? {
-        'surface-0': custom.surfaces['surface-0'],
-        'text-primary': custom.surfaces['text-primary'],
+        'surface-0': custom.surfaces['surface-0'] ?? uiBase.ui.anchors['surface-0'],
+        'text-primary': custom.surfaces['text-primary'] ?? uiBase.ui.anchors['text-primary'],
         ...(custom.surfaces['surface-1'] ? { 'surface-1': custom.surfaces['surface-1'] } : {}),
         ...(custom.surfaces['surface-2'] ? { 'surface-2': custom.surfaces['surface-2'] } : {}),
         ...(custom.surfaces['surface-3'] ? { 'surface-3': custom.surfaces['surface-3'] } : {}),

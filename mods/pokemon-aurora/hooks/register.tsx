@@ -5,7 +5,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { CustomThemeDef, Signal, ThemeConfig } from '../types'
+import type { CustomThemeDef, Signal, ThemeConfig, TrackedTask } from '../types'
 import {
   applySetting,
   ATMOSPHERE_STYLES,
@@ -16,6 +16,7 @@ import {
   DEFAULT_CONFIG,
   exportConfigJson,
   GLASS_STEPS,
+  GLOW_ZONES,
   isCustomThemeDefPayload,
   normalizeConfig,
   parseCustomThemeDef,
@@ -23,43 +24,56 @@ import {
   THEME_ID_RE,
 } from './config.js'
 import { buildLook, SCENE_NAME } from './look.js'
-import { BUILTIN_PRESETS, configForPreset, PRESET_MAP, resolveThemePreset } from './presets.js'
+import { BUILTIN_PRESETS, configForPreset, LEGACY_PRESET_MAP, PRESET_MAP, resolveThemePreset } from './presets.js'
 import { altFor, sceneFor } from './scene/index.js'
 import { INITIAL, transition, type SignalEvent } from './state.js'
 
 const ASK_DELAY_MS = 1500
+const DONE_SHOW_MS = 20_000
 const STORE_KEY = 'theme-config-v1'
 const CUSTOM_THEMES_STORE_KEY = 'custom-themes-v1'
 const PREVIEW_CYCLE = ['working', 'tool', 'waiting', 'error'] as const
 
 const PRESET_ALIASES: Readonly<Record<string, string>> = {
-  pika: 'pikachu-aurora',
-  pikachu: 'pikachu-aurora',
-  celestial: 'pikachu-aurora',
-  dark: 'pikachu-aurora',
-  aurora: 'pikachu-aurora',
-  gengar: 'gengar-neon',
-  amethyst: 'gengar-neon',
-  neon: 'gengar-neon',
-  ghost: 'gengar-neon',
-  rayquaza: 'rayquaza-emerald',
-  nordic: 'rayquaza-emerald',
-  emerald: 'rayquaza-emerald',
-  jade: 'rayquaza-emerald',
-  charizard: 'charizard-ember',
-  crimson: 'charizard-ember',
-  ember: 'charizard-ember',
-  fire: 'charizard-ember',
-  umbreon: 'umbreon-moonlight',
-  minimal: 'umbreon-moonlight',
-  luxury: 'umbreon-moonlight',
-  moon: 'umbreon-moonlight',
-  eclipse: 'umbreon-moonlight',
-  sylveon: 'sylveon-pastel',
-  light: 'sylveon-pastel',
-  sakura: 'sylveon-pastel',
-  pastel: 'sylveon-pastel',
-  day: 'sylveon-pastel',
+  apple: 'apple-glass',
+  mac: 'apple-glass',
+  liquid: 'apple-glass',
+  glass: 'apple-glass',
+  dark: 'apple-glass',
+  braun: 'braun-industrial',
+  industrial: 'braun-industrial',
+  te: 'braun-industrial',
+  metal: 'braun-industrial',
+  charizard: 'braun-industrial',
+  ember: 'braun-industrial',
+  pixel: 'pixel-craft',
+  retro: 'pixel-craft',
+  '8bit': 'pixel-craft',
+  obsidian: 'obsidian-eclipse',
+  eclipse: 'obsidian-eclipse',
+  minimal: 'obsidian-eclipse',
+  luxury: 'obsidian-eclipse',
+  moon: 'obsidian-eclipse',
+  umbreon: 'obsidian-eclipse',
+  linear: 'linear-cyber',
+  cyber: 'linear-cyber',
+  amethyst: 'linear-cyber',
+  neon: 'linear-cyber',
+  gengar: 'linear-cyber',
+  kyoto: 'kyoto-paper',
+  washi: 'kyoto-paper',
+  paper: 'kyoto-paper',
+  sakura: 'kyoto-paper',
+  sylveon: 'kyoto-paper',
+  light: 'kyoto-paper',
+  day: 'kyoto-paper',
+  pokemon: 'pokemon-volt',
+  pika: 'pokemon-volt',
+  pikachu: 'pokemon-volt',
+  celestial: 'pokemon-volt',
+  aurora: 'pokemon-volt',
+  rayquaza: 'apple-glass',
+  jade: 'apple-glass',
 }
 
 const seed = () => Math.floor(Math.random() * 2 ** 31)
@@ -71,6 +85,7 @@ const customThemesAtom = atom(
   { plugin: 'pokemon-aurora', key: 'customThemes' } as const,
   {} as Record<string, CustomThemeDef>,
 )
+const tasksAtom = atom({ plugin: 'pokemon-aurora', key: 'tasks' } as const, [] as TrackedTask[])
 
 type Engine = Parameters<typeof read>[0]
 
@@ -216,31 +231,59 @@ function formatSummary(cfg: ThemeConfig, customThemes: Record<string, CustomThem
         customIds.map(id => `  - ${id}: ${customThemes[id]!.label}`).join('\n')
       : `\nUser custom themes: none yet (run /aurora save <id>, /aurora import <theme-json>, or add ~/.claude/aurora-themes/*.json)`
   return [
-    `Pokémon Aurora Studio — Active: ${label} (${cfg.preset}, ${mode})`,
-    `Layers: beam=${cfg.beamStyle} | core=${cfg.core} | companion=${cfg.companion} | sky=${cfg.atmosphere} | speed=${cfg.speed} | glass=${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}% | reactive=${cfg.reactive ? 'on' : 'off'}`,
+    `Claude Aurora Mod — Active: ${label} (${cfg.preset}, ${mode})`,
+    `Glow zone: ${cfg.glowZone} | Layers: beam=${cfg.beamStyle} | sky=${cfg.atmosphere} | core=${cfg.core} | companion=${cfg.companion} | speed=${cfg.speed} | glass=${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}% | reactive=${cfg.reactive ? 'on' : 'off'}`,
     cfg.customColors ? `Custom colors: ${JSON.stringify(cfg.customColors)}` : '',
     '',
-    'Built-in presets:',
+    'Built-in styles:',
     builtList,
     customSection,
     '',
     'Commands:',
     '  /aurora                  Toggle interactive Studio Strip above prompt',
-    '  /aurora <preset>         Switch preset (pikachu, gengar, rayquaza, charizard, umbreon, sylveon/light, or custom id)',
-    '  /aurora set <key> <val>  Mix any layer: beam, core, companion, sky, speed, blur, opacity, reactive, accent, beamPrimary, beamSecondary, waitingColor, surface, tint',
+    '  /aurora <preset>         Switch style (apple, industrial, pixel, obsidian, linear, kyoto/light, pokemon, or custom id)',
+    '  /aurora set <key> <val>  Mix any layer: zone, beam, sky, core, companion, speed, blur, opacity, reactive, accent, beam1, beam2, wait, surface, tint',
     '  /aurora save <id> [name] Save current mix (persisted automatically + written to ~/.claude/aurora-themes/<id>.json)',
     '  /aurora delete <id>      Remove a saved custom theme',
     '  /aurora reload           Hot-reload ~/.claude/aurora-themes/*.json',
     '  /aurora test <mode>      Preview reactive state: working | tool | waiting | error',
     '  /aurora export           Export portable JSON config to share',
     '  /aurora import <json>    Import shared ThemeConfig OR full CustomThemeDef JSON',
-    '  /aurora reset            Reset to default Pokémon Aurora',
+    '  /aurora reset            Reset to default Apple Liquid Glass',
   ]
     .filter(Boolean)
     .join('\n')
 }
 
-function nextGlassStep(cfg: ThemeConfig): { blur: number; opacity: number; label: string } {
+async function upsertTask(engine: Engine, id: string, patch: Partial<TrackedTask> & { label?: string; kind?: 'main' | 'agent' }) {
+  await update(engine, tasksAtom, list => {
+    const now = Date.now()
+    const existing = list.find(t => t.id === id)
+    const merged: Record<string, unknown> = existing
+      ? { ...existing, ...patch }
+      : {
+          id,
+          label: patch.label ?? (id === 'main' ? 'Main Dialog' : id),
+          kind: patch.kind ?? (id === 'main' ? 'main' : 'agent'),
+          status: patch.status ?? 'running',
+          tools: patch.tools ?? 0,
+          startedAt: patch.startedAt ?? now,
+          ...(patch.tool !== undefined ? { tool: patch.tool } : {}),
+          ...(patch.endedAt !== undefined ? { endedAt: patch.endedAt } : {}),
+        }
+    // Claude Code $.state.set requires strict JSON data with zero undefined properties
+    for (const k of Object.keys(merged)) {
+      if (merged[k] === undefined) delete merged[k]
+    }
+    return [merged as unknown as TrackedTask, ...list.filter(t => t.id !== id)].slice(0, 12)
+  })
+}
+
+function visibleTasks(list: readonly TrackedTask[], now = Date.now()): TrackedTask[] {
+  return list.filter(t => t.status === 'running' || t.status === 'waiting' || t.status === 'error' || (t.endedAt !== undefined && now - t.endedAt < DONE_SHOW_MS))
+}
+
+function nextGlassStep(cfg: ThemeConfig): { blur: number; opacity: number; tag: string } {
   const idx = GLASS_STEPS.findIndex(s => s.blur === cfg.glassBlur && Math.abs(s.opacity - cfg.glassOpacity) < 0.03)
   return GLASS_STEPS[(idx + 1) % GLASS_STEPS.length]!
 }
@@ -272,17 +315,36 @@ export const register: Register = on => {
     return next(e)
   })
 
+  on('agent.spawn', async ($, e, next) => {
+    const r = await next(e)
+    try {
+      const id = (r as any)?.agentId
+      if (typeof id === 'string' && id) {
+        const rawLabel = String((e as any).description || (e as any).name || (e as any).subagentType || 'Subagent').trim()
+        await upsertTask($, id, { label: rawLabel.slice(0, 32), kind: 'agent', status: 'running', tools: 0, startedAt: Date.now() })
+      }
+    } catch {}
+    return r
+  })
+
   on('turn.start', async ($, e, next) => {
-    if (e.agentId === undefined) await send($, { type: 'turnStarted' }).catch(() => {})
+    if (e.agentId === undefined) {
+      await send($, { type: 'turnStarted' }).catch(() => {})
+      await upsertTask($, 'main', { label: 'Main Dialog', kind: 'main', status: 'running', startedAt: Date.now(), endedAt: undefined }).catch(() => {})
+    }
     return next(e)
   })
 
   on('turn.complete', async ($, e, next) => {
+    const failed = Boolean(e.isAborted || (e as any).reason === 'error' || (e as any).reason === 'aborted')
     if (e.agentId === undefined) {
       const ev: SignalEvent = e.isAborted
         ? { type: 'turnAborted', seed: seed() }
         : { type: 'turnEnded', seed: seed() }
       await send($, ev).catch(() => {})
+      await upsertTask($, 'main', { status: failed ? 'error' : 'done', tool: undefined, endedAt: Date.now() }).catch(() => {})
+    } else {
+      await upsertTask($, e.agentId, { status: failed ? 'error' : 'done', tool: undefined, endedAt: Date.now() }).catch(() => {})
     }
     return next(e)
   })
@@ -297,6 +359,7 @@ export const register: Register = on => {
         await send($, { type: 'askRaised', askId }).catch(() => {})
         $.clock.after(ASK_DELAY_MS, () => {
           send($, { type: 'askUnanswered', askId, seed: seed() }).catch(() => {})
+          upsertTask($, 'main', { status: 'waiting', tool: String(e.tool ?? 'Approval') }).catch(() => {})
         })
       }
     } catch {
@@ -306,18 +369,34 @@ export const register: Register = on => {
   })
 
   on('tool.call', async ($, e, next) => {
-    if (e.agentId !== undefined || next.origin.plugin !== 'engine') return next(e)
+    if (next.origin.plugin !== 'engine') return next(e)
+    const toolName = String(e.tool ?? 'Tool')
+    if (e.agentId !== undefined) {
+      await update($, tasksAtom, list =>
+        list.map(t => (t.id === e.agentId ? { ...t, status: 'running', tool: toolName, tools: t.tools + 1 } : t)),
+      ).catch(() => {})
+      return next(e)
+    }
     const question = e.tool === 'AskUserQuestion'
     if (question) {
       await send($, { type: 'questionOpened', seed: seed() }).catch(() => {})
+      await upsertTask($, 'main', { status: 'waiting', tool: 'Question' }).catch(() => {})
     } else {
-      await send($, { type: 'toolStarted', tool: String(e.tool ?? 'Tool') }).catch(() => {})
+      await send($, { type: 'toolStarted', tool: toolName }).catch(() => {})
+      await update($, tasksAtom, list => {
+        const cur = list.find(t => t.id === 'main')
+        const nextMain: TrackedTask = cur
+          ? { ...cur, status: 'running', tool: toolName, tools: cur.tools + 1, endedAt: undefined }
+          : { id: 'main', label: 'Main Dialog', kind: 'main', status: 'running', tool: toolName, tools: 1, startedAt: Date.now() }
+        return [nextMain, ...list.filter(t => t.id !== 'main')].slice(0, 12)
+      }).catch(() => {})
     }
     let result: Awaited<ReturnType<typeof next>>
     try {
       result = await next(e)
     } catch (err) {
       await send($, { type: 'toolFailed', seed: seed() }).catch(() => {})
+      await upsertTask($, 'main', { status: 'error', tool: toolName }).catch(() => {})
       throw err
     }
     const isErr = Boolean((result as any)?.isError || (result as any)?.result?.isError)
@@ -329,6 +408,7 @@ export const register: Register = on => {
           ? { type: 'toolFailed', seed: seed() }
           : { type: 'toolRan' },
     ).catch(() => {})
+    await upsertTask($, 'main', { status: isErr ? 'error' : 'running', tool: isErr ? toolName : undefined }).catch(() => {})
     return result
   })
 
@@ -475,7 +555,7 @@ export const register: Register = on => {
           text: 'Usage: /aurora save <id> [label] — id must start with a-z and use only lowercase letters, digits, hyphens.',
         }
       }
-      if (PRESET_MAP.has(id)) {
+      if (PRESET_MAP.has(id) || Boolean(LEGACY_PRESET_MAP[id])) {
         return {
           text: `"${id}" is a built-in preset name and cannot be overwritten. Choose a custom id such as "my-${id.split('-')[0]}".`,
         }
@@ -492,7 +572,18 @@ export const register: Register = on => {
         ...(prevCustom?.roles ? { roles: prevCustom.roles } : {}),
         ...(prevCustom?.surfaces ? { surfaces: prevCustom.surfaces } : {}),
         ...(prevCustom?.sceneColors ? { sceneColors: prevCustom.sceneColors } : {}),
-        config: { ...currentCfg, preset: id },
+        config: {
+          glowZone: currentCfg.glowZone,
+          beamStyle: currentCfg.beamStyle,
+          core: currentCfg.core,
+          companion: currentCfg.companion,
+          atmosphere: currentCfg.atmosphere,
+          glassBlur: currentCfg.glassBlur,
+          glassOpacity: currentCfg.glassOpacity,
+          speed: currentCfg.speed,
+          reactive: currentCfg.reactive,
+          ...(currentCfg.customColors ? { customColors: currentCfg.customColors } : {}),
+        },
         ...(prevCustom?.customSvg ? { customSvg: prevCustom.customSvg } : {}),
       }
 
@@ -520,7 +611,7 @@ export const register: Register = on => {
     if (sub === 'delete' || sub === 'rm' || sub === 'remove') {
       const id = (parts[1] ?? '').trim().toLowerCase()
       if (!id) return { text: 'Usage: /aurora delete <custom-theme-id>' }
-      if (PRESET_MAP.has(id)) {
+      if (PRESET_MAP.has(id) || Boolean(LEGACY_PRESET_MAP[id])) {
         return { text: `"${id}" is a built-in preset and cannot be deleted.` }
       }
       if (!customThemes[id]) {
@@ -555,20 +646,44 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const open = await read($, studioOpenAtom)
-    if (!open) return next(e)
+    const [open, cfg, customThemes, sig, allTasks] = await Promise.all([
+      read($, studioOpenAtom),
+      read($, configAtom),
+      read($, customThemesAtom),
+      read($, signal),
+      read($, tasksAtom),
+    ])
 
-    const cfg = await read($, configAtom)
-    const customThemes = await read($, customThemesAtom)
-    const sig = await read($, signal)
+    const showTaskBar = cfg.glowZone === 'composer-tasks' || cfg.glowZone === 'tasks' || cfg.glowZone === 'all'
+    const liveTasks = showTaskBar ? visibleTasks(allTasks) : []
+    if (!open && liveTasks.length === 0) return next(e)
+
     const { Box, Text, Button } = $.ui.resolve(e)
+
+    const taskStatusBar =
+      liveTasks.length > 0 ? (
+        <Box flexDirection="column" paddingX={1}>
+          {liveTasks.slice(0, 3).map(t => {
+            const color = t.status === 'waiting' ? 'yellow' : t.status === 'error' ? 'red' : t.status === 'done' ? 'green' : 'cyan'
+            const glyph = t.status === 'waiting' ? '◐' : t.status === 'error' ? '✕' : t.status === 'done' ? '✓' : '●'
+            const tag = t.status === 'waiting' ? 'WAITING' : t.status === 'error' ? 'ERROR' : t.status === 'done' ? 'DONE' : 'RUNNING'
+            return (
+              <Text wrap="truncate-end">
+                <Text color={color} bold>{`${glyph} ${t.label}`}</Text>
+                <Text dimColor>{`  [${tag}]${t.tool ? ` · ${t.tool}` : ''}${t.tools > 0 ? ` · ${t.tools} tools` : ''}`}</Text>
+              </Text>
+            )
+          })}
+        </Box>
+      ) : null
+
+    if (!open) return taskStatusBar ?? next(e)
 
     const { label, mode } = resolveThemePreset(cfg.preset, customThemes)
     const customAll = Object.values(customThemes)
-    const presetsRow1 = BUILTIN_PRESETS.slice(0, 3)
-    const presetsRow2 = BUILTIN_PRESETS.slice(3, 6)
+    const presetsRow1 = BUILTIN_PRESETS.slice(0, 4)
+    const presetsRow2 = BUILTIN_PRESETS.slice(4, 7)
 
-    // Always read fresh state inside handlers to prevent stale-closure overwrites on rapid clicks
     const selectPreset = async (id: string) => {
       const [freshCfg, freshCustom] = await Promise.all([read($, configAtom), read($, customThemesAtom)])
       const nextCfg = configForPreset(id, freshCustom, freshCfg.reactive)
@@ -585,8 +700,9 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" gap={1} paddingX={1}>
+        {taskStatusBar}
         <Box flexDirection="row" gap={1}>
-          <Text bold>✦ Aurora Studio</Text>
+          <Text bold>✦ Claude Aurora</Text>
           <Text dimColor>{`${label} (${mode})`}</Text>
           <Button
             key="studio-reset"
@@ -660,10 +776,24 @@ export const register: Register = on => {
         )}
         <Box flexDirection="row" gap={1}>
           <Button
+            key="cyc-zone"
+            label={`Zone:${cfg.glowZone}`}
+            onPress={() => {
+              updateLayer(cur => ({ glowZone: cycleValue(GLOW_ZONES, cur.glowZone) })).catch(() => {})
+            }}
+          />
+          <Button
             key="cyc-beam"
             label={`Beam:${cfg.beamStyle}`}
             onPress={() => {
               updateLayer(cur => ({ beamStyle: cycleValue(BEAM_STYLES, cur.beamStyle) })).catch(() => {})
+            }}
+          />
+          <Button
+            key="cyc-sky"
+            label={`Style:${cfg.atmosphere}`}
+            onPress={() => {
+              updateLayer(cur => ({ atmosphere: cycleValue(ATMOSPHERE_STYLES, cur.atmosphere) })).catch(() => {})
             }}
           />
           <Button
@@ -673,6 +803,8 @@ export const register: Register = on => {
               updateLayer(cur => ({ core: cycleValue(CORE_STYLES, cur.core) })).catch(() => {})
             }}
           />
+        </Box>
+        <Box flexDirection="row" gap={1}>
           <Button
             key="cyc-companion"
             label={`Buddy:${cfg.companion}`}
@@ -680,15 +812,6 @@ export const register: Register = on => {
               updateLayer(cur => ({ companion: cycleValue(COMPANION_STYLES, cur.companion) })).catch(() => {})
             }}
           />
-          <Button
-            key="cyc-sky"
-            label={`Sky:${cfg.atmosphere}`}
-            onPress={() => {
-              updateLayer(cur => ({ atmosphere: cycleValue(ATMOSPHERE_STYLES, cur.atmosphere) })).catch(() => {})
-            }}
-          />
-        </Box>
-        <Box flexDirection="row" gap={1}>
           <Button
             key="cyc-glass"
             label={`Glass:${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}%`}
@@ -704,13 +827,6 @@ export const register: Register = on => {
             label={`Speed:${cfg.speed}`}
             onPress={() => {
               updateLayer(cur => ({ speed: cycleValue(SPEED_MODES, cur.speed) })).catch(() => {})
-            }}
-          />
-          <Button
-            key="tog-reactive"
-            label={`React:${cfg.reactive ? 'on' : 'off'}`}
-            onPress={() => {
-              updateLayer(cur => ({ reactive: !cur.reactive })).catch(() => {})
             }}
           />
           <Button

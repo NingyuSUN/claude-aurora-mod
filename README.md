@@ -1,8 +1,8 @@
 <div align="center">
   <img src="mods/pokemon-aurora/.claude-plugin/icon.png" width="84" height="84" alt="Claude Aurora Mod Icon" />
   <h1>Claude Aurora Mod</h1>
-  <p><strong>Dynamic Flowing-Light &amp; Luxury Theme Studio Mod for Claude Desktop</strong></p>
-  <p>Agy-Powertools inspired liquid-prism border beams · 6 Dark &amp; Light themes (Obsidian Eclipse, Nordic Jade, Amethyst Cyber, Crimson Sol, Sakura Light &amp; optional Pokémon pack) · 7 independently mixable layers · 4-state live reactivity · <code>/aurora</code> visual switcher strip · AI theme creator</p>
+  <p><strong>Targeted Dialog &amp; Running-Task Glow + Multi-Style Theme Mod for Claude Desktop</strong></p>
+  <p>Agy-Powertools style selectable glow zones (<strong>Composer Dialog Box</strong> &amp; <strong>Running / Waiting Tasks</strong> — not a noisy full-app wash) · <strong>7 distinct design styles</strong> (Apple Liquid Glass · Braun Industrial · Retro Pixel · Obsidian Eclipse · Linear Prism · Kyoto Washi Light · optional Pokémon pack) · Live subagent task bar · <code>/aurora</code> visual switcher strip</p>
   <p>
     <strong>English</strong> | <a href="README_ZH.md">简体中文</a>
   </p>
@@ -10,41 +10,51 @@
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
-    <img src="https://img.shields.io/badge/Tests-20%2F20%20Passing-10b981?style=flat-square" alt="Tests" />
+    <img src="https://img.shields.io/badge/Tests-21%2F21%20Passing-10b981?style=flat-square" alt="Tests" />
   </p>
 </div>
 
 <p align="center">
-  <a href="docs/v2/demo.mp4">
-    <img src="docs/v2/demo.gif" alt="Claude Aurora Mod — Live Theme Switching, 4-State Reactivity & Luxury Studio Demo" width="100%" />
+  <a href="docs/v3/demo.mp4">
+    <img src="docs/v3/demo.gif" alt="Claude Aurora Mod — Apple Liquid Glass, Braun Industrial, Retro Pixel, Targeted Dialog & Running-Task Glow Demo" width="100%" />
   </a>
   <br />
-  <sub>Live theme switching, 4-state reactive border beams, and modular layer mixing (click to view the <a href="docs/v2/demo.mp4">1120p HD MP4</a>)</sub>
+  <sub>Switching Apple Liquid Glass, Braun Industrial, Retro Pixel, Obsidian Gold, Kyoto Light &amp; optional Pokémon — with targeted Composer &amp; Running-Task glow zones (click for the <a href="docs/v3/demo.mp4">1120p HD MP4</a>)</sub>
 </p>
 
 ---
 
-## 6 Curated Themes (Minimalist Luxury, Cyber, Sakura Light & Optional Pokémon)
+## Targeted Glow Zones — Know Instantly Which Tasks Are Running
 
-Built 100% on **official Claude Code Function Hooks & the `Backdrop` API** — zero `<script>`, pure hardware-accelerated CSS, WCAG AA contrast verified with zero warnings, and full `prefers-reduced-motion` support. **Energy cores and anime/Pokémon companions are independent optional layers** that can be toggled off anytime for pure minimalist luxury aesthetics:
+Unlike full-screen glow themes that light up the entire window indiscriminately, **Claude Aurora Mod** follows the `agy-powertools` philosophy: **illuminate only the active zones that demand attention**, so you can tell at a glance which tasks are actively running, which are waiting for approval, and which are idle/finished.
+
+<p align="center">
+  <img src="docs/v3/glow-zones.gif" alt="Selectable Glow Zones: Dialog+Tasks, Dialog Only, Tasks Only, Waiting Amber & Error Shock" width="90%" />
+</p>
+
+| Glow Zone (`glowZone`) | What Glows | Best For |
+| --- | --- | --- |
+| **`composer-tasks`** *(Default)* | Active **Composer Dialog Box** + live **Running / Waiting Task Bar** | Everyday multitasking — crisp signal, calm workspace |
+| **`composer`** | Active **Dialog Box** border beam only | Minimal distraction while typing & streaming |
+| **`tasks`** | **Running / Waiting Task** indicators only | Monitoring parallel background subagents at a glance |
+| **`frame`** | Subtle perimeter window edge | Ambient status awareness |
+| **`all`** | Dialog Box + Running Tasks + subtle outer frame | Full showcase / multi-monitor visibility |
+| **`off`** | Zero glow beams (clean static palette & frosted glass) | Maximum focus / battery saver |
+
+- **Live Multi-Task & Subagent Tracking (`agent.spawn`)**: Automatically displays an `AbovePrompt` status bar distinguishing **● RUNNING** (active style beam), **★ WAITING** (amber-gold approval pulse), **▲ ERROR** (crimson shock), and calm **IDLE / DONE** threads.
+
+---
+
+## 7 Curated Design Styles (Minimalist, Industrial, Pixel, Light & Optional Pokémon)
+
+Built 100% on **official Claude Code Function Hooks & the `Backdrop` API** — zero `<script>`, pure hardware-accelerated CSS, WCAG AA contrast verified with 0 warnings, and full `prefers-reduced-motion` support. **Pokémon / anime overlays are completely off by default** in every minimalist/design style and available strictly as an optional pack:
 
 | | | |
 | :---: | :---: | :---: |
-| <img src="docs/v2/umbreon-moonlight.gif" alt="Obsidian Eclipse" width="100%" /><br />**☾ Obsidian Eclipse** *(Luxury Dark)*<br /><sub>Burnished gold eclipse · Mirror lake · Minimalist sheen</sub> | <img src="docs/v2/pikachu-aurora.gif" alt="Celestial Volt" width="100%" /><br />**⚡ Celestial Volt** *(Pokémon Edition)*<br /><sub>Silk aurora · Glass Poké Ball · Pikachu silhouette</sub> | <img src="docs/v2/gengar-neon.gif" alt="Obsidian Amethyst" width="100%" /><br />**◆ Obsidian Amethyst** *(Cyber Dark)*<br /><sub>Neon prism horizon · Master Ball · Gengar</sub> |
-| <img src="docs/v2/rayquaza-emerald.gif" alt="Nordic Jade Aurora" width="100%" /><br />**✦ Nordic Jade** *(Stratosphere Dark)*<br /><sub>Emerald northern lights · Twin-tail comets · Ultra Ball</sub> | <img src="docs/v2/charizard-ember.gif" alt="Crimson Sol" width="100%" /><br />**▲ Crimson Sol** *(Volcanic Dark)*<br /><sub>Smoked obsidian · Copper-gold dual pulse · Great Ball</sub> | <img src="docs/v2/sylveon-pastel.gif" alt="Sakura Alabaster Light" width="100%" /><br />**❀ Sakura Alabaster** *(**Light Mode ☀**)*<br /><sub>Porcelain pearl · Drifting sakura petals · Eevee ribbons</sub> |
+| <img src="docs/v3/apple-glass.gif" alt="Apple Liquid Glass" width="100%" /><br />**◉ Apple Liquid Glass** *(Default · Minimal)*<br /><sub>Cupertino titanium glass · Siri-prism liquid beam</sub> | <img src="docs/v3/braun-industrial.gif" alt="Braun Industrial" width="100%" /><br />**▣ Braun Industrial** *(Hardware · TE)*<br /><sub>Machined matte charcoal · Drafting ticks · Safety-orange LED</sub> | <img src="docs/v3/pixel-craft.gif" alt="Retro Pixel Craft" width="100%" /><br />**▦ Retro Pixel Craft** *(8-Bit · Crisp)*<br /><sub>Crisp pixel skyline · Stepped emerald pixel-block runner</sub> |
+| <img src="docs/v3/obsidian-eclipse.gif" alt="Obsidian Eclipse" width="100%" /><br />**☾ Obsidian Eclipse** *(Luxury Dark)*<br /><sub>Burnished gold solar eclipse · Subtle obsidian sheen</sub> | <img src="docs/v3/kyoto-paper.gif" alt="Kyoto Washi Light" width="100%" /><br />**❀ Kyoto Washi Light** *(**Light Mode ☀**)*<br /><sub>Daylight porcelain alabaster · Drifting sakura silk</sub> | <img src="docs/v3/pokemon-volt.gif" alt="Pokémon Celestial (Optional Pack)" width="100%" /><br />**⚡ Pokémon Celestial** *(Optional Anime Pack)*<br /><sub>Silk aurora · Optional Poké Ball core &amp; Pikachu companion</sub> |
 
----
-
-## 4-State Live Reactive Engine (`working` / `tool` / `waiting` / `error`)
-
-<p align="center">
-  <img src="docs/v2/states-reactive.gif" alt="4-State Reactive Showcase: Working, Tool Surge, Waiting Amber Pulse, Error Crimson Shock" width="88%" />
-</p>
-
-- **⚡ Working**: 3-layer liquid-prism border beams glide smoothly clockwise around the viewport alongside a soft lower composer sweep.
-- **⚙ Tool Surge**: Beams and celestial rings automatically overdrive during tool calls and shell commands.
-- **★ Waiting (Done / Permission Needed)**: Border beams shift to **champagne-amber gold pulse** to catch your eye (and when a Poké Ball core is enabled, triggers the classic capture wobble with a golden 3-star burst).
-- **▲ Error (Failed / Aborted)**: Triggers an immediate crimson shock wave before smoothly recovering on the next turn.
+> Plus **◆ Linear Prism (`linear-cyber`)** built right in — precision violet/indigo cyber grid with a dual-rail developer glow!
 
 ---
 
@@ -52,10 +62,11 @@ Built 100% on **official Claude Code Function Hooks & the `Backdrop` API** — z
 
 | Dimension | Traditional Theme Mods (e.g. `claude-desktop-themes`) | **Claude Aurora Mod** |
 | --- | --- | --- |
+| **Glow Precision** | Whole-window styling with no task-level signal | **Selectable Glow Zones (`composer-tasks`, `composer`, `tasks`, `frame`, `all`, `off`)** + live **Running / Waiting / Error / Idle** subagent tracker |
+| **Visual Variety** | Single aesthetic or static CSS skins | **7 distinct handcrafted worlds**: Apple Liquid Glass, Braun Industrial, Retro Pixel, Obsidian Gold, Linear Prism, Kyoto Washi Light, plus optional Pokémon pack |
 | **Architecture & OS** | Unofficial extension + CSS injection; no Linux support | **100% official Claude Code Function Hooks & `Backdrop` API** — works natively on **macOS, Windows & Linux** (`--strict --profile directory` 0 warnings) |
-| **Customization Freedom** | Mostly monolithic whole-theme switching | **7 independently mixable layers**: 6 presets × 5 beam styles × 4 skies × 5 optional cores × 5 optional companions × glass blur/opacity × 4 speeds + custom Hex colors + sanitized `customSvg` |
-| **Ease of Use & Sharing** | Manual config edits or memorizing flags | **Dual Visual Studios**: in-app `/aurora` **AbovePrompt switcher strip** + zero-install browser studio (`preview.html`) with **one-click `/aurora import ...` copy** & `.json` export |
-| **Extensibility** | Static theme files | Hot-reload `~/.claude/aurora-themes/*.json` via `/aurora reload` (no restart) + `/aurora save <id>` + bundled **`create-aurora-theme` AI skill** |
+| **Modular Freedom** | Monolithic whole-theme switches | **8 independently mixable layers**: 7 presets × 6 glow zones × 8 beam styles × 7 atmospheres × optional anime cores/companions × glass blur/opacity × custom Hex colors + sanitized `customSvg` |
+| **Ease of Use & AI** | Manual config edits or restarts | In-app `/aurora` **AbovePrompt switcher strip** + browser studio ([`preview.html`](preview.html)) with **one-click `/aurora import ...`** + `/aurora reload` hot-reload + bundled **`create-aurora-theme` AI skill** |
 
 ---
 
@@ -68,7 +79,7 @@ Built 100% on **official Claude Code Function Hooks & the `Backdrop` API** — z
 1. Open **Claude Desktop** → **Settings → Plugins**
 2. Click **Add → Add marketplace**
 3. Enter: `https://github.com/NingyuSUN/claude-aurora-mod.git`
-4. Install **`pokemon-aurora`**, restart Claude Desktop, and send a message in the Code tab!
+4. Install **`pokemon-aurora`**, restart Claude Desktop, and start a session in the Code tab!
 
 ### Option 2: Claude Code CLI
 
@@ -92,8 +103,9 @@ Every change is automatically persisted via `$.store` across restarts:
 
 | Command | Description |
 | --- | --- |
-| `/aurora` | Toggle the interactive **Aurora Studio** switcher strip right above your prompt |
-| `/aurora <preset>` | Switch instantly (`eclipse` / `minimal` / `celestial` / `pikachu` / `amethyst` / `jade` / `crimson` / `sakura` / `light` / `dark` or any custom ID) |
+| `/aurora` | Toggle the interactive **Aurora Studio** switcher strip right above your prompt (switch presets, cycle **Zone**, beam, glass, speed) |
+| `/aurora <style>` | Switch instantly (`apple` / `industrial` / `braun` / `pixel` / `obsidian` / `linear` / `kyoto` / `light` / `pokemon` or any custom ID) |
+| `/aurora set zone <zone>` | Choose exact glow target: `composer-tasks` · `composer` · `tasks` · `frame` · `all` · `off` |
 | `/aurora set <key> <value>` | Fine-tune any single layer without resetting the rest |
 | `/aurora save <id> [label]` | Save your current mix to plugin Store and `~/.claude/aurora-themes/<id>.json` |
 | `/aurora delete <id>` | Delete a saved custom theme (aliases: `rm`, `remove`) |
@@ -106,10 +118,11 @@ Every change is automatically persisted via `$.store` across restarts:
 <details>
 <summary><strong>All <code>/aurora set</code> parameters</strong></summary>
 
-- **`beam`**: `aurora` | `pulse` | `cyber` | `minimal` | `off`
-- **`sky`**: `aurora` (silk northern lights) | `starfall` (comets) | `cybergrid` (horizon grid) | `calm` (solar eclipse)
-- **`core`**: `none` (minimalist) | `pokeball` | `masterball` | `greatball` | `ultraball`
-- **`companion`**: `none` (minimalist) | `pikachu` | `umbreon` | `gengar` | `eevee`
+- **`zone`** *(alias: `glow`, `glowZone`, `target`)*: `composer-tasks` | `composer` | `tasks` | `frame` | `all` | `off`
+- **`beam`**: `liquid` (Apple Siri prism) | `industrial` (Braun stepped LED) | `pixel` (8-bit stepped runner) | `aurora` | `pulse` | `cyber` | `minimal` | `off`
+- **`sky`** *(atmosphere)*: `apple` | `industrial` | `pixel` | `calm` | `cybergrid` | `aurora` | `starfall`
+- **`core`** *(optional)*: `none` | `pokeball` | `masterball` | `greatball` | `ultraball`
+- **`companion`** *(optional)*: `none` | `pikachu` | `umbreon` | `gengar` | `eevee`
 - **`speed`**: `calm` | `normal` | `hyper` | `still` (zero-motion power saver)
 - **`blur`**: `0`–`32` (frosted glass blur in px)
 - **`opacity`**: `0.20`–`0.88` or `20%`–`88%` (glass overlay opacity)
@@ -122,8 +135,8 @@ Every change is automatically persisted via `$.store` across restarts:
 
 ## AI Theme Creator & Zero-Install Browser Studio
 
-1. **Ask Claude to design a theme (`create-aurora-theme` skill)**: Simply tell Claude *"make me a Kyoto midnight sakura theme"* or *"create a Cyberpunk Lucario theme"*. Claude generates a contrast-safe JSON theme (optionally with a sanitized vector `customSvg` overlay), writes it to `~/.claude/aurora-themes/`, and activates it via `/aurora reload` — no restart needed.
-2. **Browser Visual Studio ([`preview.html`](preview.html))**: Open `preview.html` locally in any browser to mix all 7 layers with sliders and color pickers, preview all 4 states, then click **Copy `/aurora` Command** to paste directly into Claude Desktop or export `.json` to share.
+1. **Ask Claude to design a theme (`create-aurora-theme` skill)**: Simply tell Claude *"make me a Dieter Rams matte silver industrial theme"* or *"create a cozy cyberpunk pixel night theme"*. Claude generates a contrast-safe JSON theme (optionally with a sanitized vector `customSvg` overlay), writes it to `~/.claude/aurora-themes/`, and activates it via `/aurora reload` — no restart needed.
+2. **Browser Visual Studio ([`preview.html`](preview.html))**: Open `preview.html` locally in any browser to test all 7 styles, toggle **Glow Targets (`Dialog+Tasks` / `Dialog` / `Tasks` / `Frame` / `All`)**, preview live running vs waiting vs idle tasks, tweak colors/glass sliders, then click **Copy `/aurora`** to paste directly into Claude Desktop or export `.json`.
 
 ---
 
@@ -141,4 +154,4 @@ uvx --with playwright python3 scripts/record-showcase.py
 
 ## License
 
-[MIT](LICENSE) — Community mod, not affiliated with Anthropic or The Pokémon Company.
+[MIT](LICENSE) — Community mod, not affiliated with Anthropic, Apple, Braun, or The Pokémon Company.

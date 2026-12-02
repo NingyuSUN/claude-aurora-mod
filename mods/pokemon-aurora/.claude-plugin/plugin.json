@@ -1,7 +1,7 @@
 {
   "name": "pokemon-aurora",
-  "version": "1.1.0",
-  "description": "Claude Aurora Mod — Luxury dynamic flowing-light & anime Theme Studio for Claude Desktop with 6 Dark/Light presets, optional Pokémon energy cores & companions, 7 mixable layers, 4-state live reactivity, /aurora visual switcher strip, custom JSON/SVG hot-reload & AI theme creator skill.",
+  "version": "2.0.0",
+  "description": "Claude Aurora Mod — Targeted dialog & running-task glow and 7-style Theme Studio for Claude Desktop (Apple Liquid Glass, Braun Industrial, Retro Pixel, Obsidian Eclipse, Linear Prism, Kyoto Light & optional Pokémon pack), with selectable glow zones, live subagent status bar, 8 mixable layers, /aurora switcher strip, JSON/SVG hot-reload & AI theme creator.",
   "license": "MIT",
   "author": {
     "name": "NingyuSUN",

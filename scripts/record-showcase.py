@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record HD showcase MP4 and optimized animated GIFs for README from preview.html."""
+"""Record v3 HD showcase MP4 and optimized animated GIFs into docs/v3/ from preview.html."""
 
 from pathlib import Path
 import shutil
@@ -9,16 +9,16 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 PREVIEW_URL = (ROOT / "preview.html").as_uri()
-DOCS = ROOT / "docs" / "v2"
+DOCS = ROOT / "docs" / "v3"
 DOCS.mkdir(parents=True, exist_ok=True)
 
-PRESETS = [
-    "pikachu-aurora",
-    "gengar-neon",
-    "rayquaza-emerald",
-    "charizard-ember",
-    "umbreon-moonlight",
-    "sylveon-pastel",
+FEATURED_PRESETS = [
+    "apple-glass",
+    "braun-industrial",
+    "pixel-craft",
+    "obsidian-eclipse",
+    "kyoto-paper",
+    "pokemon-volt",
 ]
 
 
@@ -39,20 +39,20 @@ def webm_to_mp4(src: Path, dst: Path, width: int, height: int) -> None:
     ])
 
 
-def webm_to_gif(src: Path, dst: Path, width: int, fps: int, trim_start: float = 0.25) -> None:
+def webm_to_gif(src: Path, dst: Path, width: int, fps: int, max_colors: int = 128, trim_start: float = 0.25) -> None:
     palette = src.with_suffix(".palette.png")
     vf_base = f"fps={fps},scale={width}:-1:flags=lanczos"
     run_ffmpeg([
         "-ss", f"{trim_start:.2f}",
         "-i", str(src),
-        "-vf", f"{vf_base},palettegen=max_colors=256:stats_mode=diff",
+        "-vf", f"{vf_base},palettegen=max_colors={max_colors}:stats_mode=diff",
         str(palette),
     ])
     run_ffmpeg([
         "-ss", f"{trim_start:.2f}",
         "-i", str(src),
         "-i", str(palette),
-        "-lavfi", f"{vf_base}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle",
+        "-lavfi", f"{vf_base}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
         str(dst),
     ])
     palette.unlink(missing_ok=True)
@@ -69,36 +69,30 @@ def record_hero(p, tmp: Path) -> None:
     )
     page = ctx.new_page()
     page.goto(PREVIEW_URL)
-    page.wait_for_timeout(1900)
-
-    # 1) Cycle through 4 reactive states on Pikachu Aurora
-    page.click('button[data-mode="tool"]')
-    page.wait_for_timeout(1500)
-    page.click('button[data-mode="waiting"]')
-    page.wait_for_timeout(2400)
-    page.click('button[data-mode="error"]')
-    page.wait_for_timeout(1500)
-    page.click('button[data-mode="working"]')
-    page.wait_for_timeout(800)
-
-    # 2) Switch presets live (Eclipse -> Amethyst -> Jade -> Light Sakura -> Celestial)
-    page.click('button[data-preset="umbreon-moonlight"]')
-    page.wait_for_timeout(1600)
-    page.click('button[data-preset="gengar-neon"]')
-    page.wait_for_timeout(1600)
-    page.click('button[data-preset="rayquaza-emerald"]')
-    page.wait_for_timeout(1500)
-    page.click('button[data-preset="sylveon-pastel"]')
     page.wait_for_timeout(1800)
-    page.click('button[data-preset="pikachu-aurora"]')
-    page.wait_for_timeout(800)
 
-    # 3) Live mix-and-match + toggle glass off to reveal full anime scene
-    page.click('#seg-core button[data-val="masterball"]')
-    page.wait_for_timeout(700)
-    page.click("#btn-glass")
-    page.click("#btn-collapse")
-    page.wait_for_timeout(2100)
+    # 1) Showcase design diversity: Apple Glass -> Braun Industrial -> Retro Pixel -> Obsidian -> Kyoto Light -> Pokémon
+    for pid, wait_ms in [
+        ("braun-industrial", 1800),
+        ("pixel-craft", 1800),
+        ("obsidian-eclipse", 1400),
+        ("kyoto-paper", 1600),
+        ("pokemon-volt", 1600),
+        ("apple-glass", 900),
+    ]:
+        page.click(f'button[data-preset="{pid}"]')
+        page.wait_for_timeout(wait_ms)
+
+    # 2) Showcase selectable Glow Zones (Dialog+Tasks -> Dialog Only -> Tasks Only -> All)
+    for zone, wait_ms in [("composer", 1200), ("tasks", 1200), ("composer-tasks", 900)]:
+        page.click(f'#seg-zone button[data-val="{zone}"]')
+        page.wait_for_timeout(wait_ms)
+
+    # 3) Showcase reactive Waiting (Amber) & Error (Crimson) states
+    page.click('button[data-mode="waiting"]')
+    page.wait_for_timeout(1600)
+    page.click('button[data-mode="error"]')
+    page.wait_for_timeout(1200)
 
     video = page.video
     ctx.close()
@@ -106,59 +100,41 @@ def record_hero(p, tmp: Path) -> None:
 
     webm = Path(video.path())
     webm_to_mp4(webm, DOCS / "demo.mp4", 1120, 718)
-    webm_to_gif(webm, DOCS / "demo.gif", 720, fps=9, trim_start=0.3)
+    webm_to_gif(webm, DOCS / "demo.gif", 700, fps=8, max_colors=128, trim_start=0.3)
     print(f"Hero saved: demo.mp4 ({(DOCS/'demo.mp4').stat().st_size//1024}KB), demo.gif ({(DOCS/'demo.gif').stat().st_size//1024}KB)")
 
 
-def record_states(p, tmp: Path) -> None:
-    vdir = tmp / "states"
+def record_zones(p, tmp: Path) -> None:
+    vdir = tmp / "zones"
     vdir.mkdir(parents=True, exist_ok=True)
     browser = p.chromium.launch()
     ctx = browser.new_context(
-        viewport={"width": 1120, "height": 700},
+        viewport={"width": 1160, "height": 740},
         record_video_dir=str(vdir),
-        record_video_size={"width": 1120, "height": 700},
+        record_video_size={"width": 1160, "height": 740},
     )
     page = ctx.new_page()
     page.goto(PREVIEW_URL)
     page.wait_for_timeout(400)
-    # Hide frosted glass & studio drawer, inject a crisp corner state badge for clarity
-    page.click("#btn-glass")
     page.click("#btn-collapse")
-    page.evaluate("""() => {
-      document.querySelector('#btn-expand').style.display = 'none';
-      const badge = document.createElement('div');
-      badge.id = 'demo-badge';
-      badge.style.cssText = 'position:fixed;top:24px;left:28px;z-index:99;padding:8px 16px;border-radius:999px;font:700 15px/1.2 -apple-system,sans-serif;background:rgba(8,12,24,0.82);color:#67e8f9;border:1.5px solid rgba(56,189,248,0.65);box-shadow:0 0 20px rgba(56,189,248,0.28);';
-      badge.textContent = '⚡ Working · Aurora Flowing Beams';
-      document.body.appendChild(badge);
-    }""")
-    page.wait_for_timeout(2000)
+    page.evaluate("document.querySelector('#btn-expand').style.display='none'")
+    page.wait_for_timeout(1600)
 
-    for mode, text, color, border in [
-        ("tool", "⚙ Tool Surge · Overdrive Speed", "#a855f7", "rgba(168,85,247,0.75)"),
-        ("waiting", "★ Waiting · Amber Pulse & Capture Burst", "#fde047", "rgba(250,204,21,0.8)"),
-        ("error", "▲ Error · Crimson Shock Pulse", "#fda4af", "rgba(244,63,94,0.8)"),
-    ]:
-        page.evaluate(
-            """([m, t, c, b]) => {
-              document.querySelector(`button[data-mode="${m}"]`).click();
-              const el = document.getElementById('demo-badge');
-              el.textContent = t;
-              el.style.color = c;
-              el.style.borderColor = b;
-            }""",
-            [mode, text, color, border],
-        )
-        page.wait_for_timeout(2200 if mode == "waiting" else 1800)
+    for zone in ["composer", "tasks", "all", "composer-tasks"]:
+        page.evaluate(f'document.querySelector(\'#seg-zone button[data-val="{zone}"]\').click()')
+        page.wait_for_timeout(1700)
+
+    for mode in ["waiting", "error"]:
+        page.evaluate(f'document.querySelector(\'button[data-mode="{mode}"]\').click()')
+        page.wait_for_timeout(1600)
 
     video = page.video
     ctx.close()
     browser.close()
 
     webm = Path(video.path())
-    webm_to_gif(webm, DOCS / "states-reactive.gif", 680, fps=9, trim_start=0.5)
-    print(f"States saved: states-reactive.gif ({(DOCS/'states-reactive.gif').stat().st_size//1024}KB)")
+    webm_to_gif(webm, DOCS / "glow-zones.gif", 680, fps=9, max_colors=128, trim_start=0.45)
+    print(f"Zones saved: glow-zones.gif ({(DOCS/'glow-zones.gif').stat().st_size//1024}KB)")
 
 
 def record_preset(p, tmp: Path, preset_id: str) -> None:
@@ -166,18 +142,17 @@ def record_preset(p, tmp: Path, preset_id: str) -> None:
     vdir.mkdir(parents=True, exist_ok=True)
     browser = p.chromium.launch()
     ctx = browser.new_context(
-        viewport={"width": 960, "height": 600},
+        viewport={"width": 1080, "height": 680},
         record_video_dir=str(vdir),
-        record_video_size={"width": 960, "height": 600},
+        record_video_size={"width": 1080, "height": 680},
     )
     page = ctx.new_page()
     page.goto(PREVIEW_URL)
-    page.wait_for_timeout(250)
+    page.wait_for_timeout(200)
     page.click(f'button[data-preset="{preset_id}"]')
-    page.click("#btn-glass")
     page.click("#btn-collapse")
     page.evaluate("document.querySelector('#btn-expand').style.display='none'")
-    page.wait_for_timeout(3400)
+    page.wait_for_timeout(3000)
 
     video = page.video
     ctx.close()
@@ -185,17 +160,17 @@ def record_preset(p, tmp: Path, preset_id: str) -> None:
 
     webm = Path(video.path())
     out = DOCS / f"{preset_id}.gif"
-    webm_to_gif(webm, out, 480, fps=11, trim_start=0.5)
+    webm_to_gif(webm, out, 480, fps=10, max_colors=128, trim_start=0.45)
     print(f"Preset saved: {out.name} ({out.stat().st_size//1024}KB)")
 
 
 def main() -> None:
-    tmp = Path(tempfile.mkdtemp(prefix="aurora-rec-"))
+    tmp = Path(tempfile.mkdtemp(prefix="aurora-v3-"))
     try:
         with sync_playwright() as p:
             record_hero(p, tmp)
-            record_states(p, tmp)
-            for preset in PRESETS:
+            record_zones(p, tmp)
+            for preset in FEATURED_PRESETS:
                 record_preset(p, tmp, preset)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

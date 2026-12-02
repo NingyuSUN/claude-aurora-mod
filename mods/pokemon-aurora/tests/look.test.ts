@@ -12,7 +12,8 @@ const BACKDROP = {
   props: { scene: 'pokemon-aurora', plugin: 'pokemon-aurora', glass: false },
 } as any
 
-const WAITING_MARKER = 'class="pb-ping-a"'
+// Default Apple Liquid Glass shifts its targeted composer & task glow to amber (#f5c851) when waiting.
+const WAITING_MARKER = '#f5c851'
 
 async function mountScene($: any, on: any) {
   on('turn.start', ($: unknown, e: { turnId: string }) => ({ turnId: e.turnId }))
@@ -121,7 +122,9 @@ test('backdrop draws working and waiting scenes under 128KB without scripts', as
   expect(working).not.toContain('<script')
   expect(working).not.toContain(WAITING_MARKER)
   expect(waiting).toContain(WAITING_MARKER)
-  expect(waiting).toContain('class="pk-spark ')
+  expect(working).toContain('class="cmp-top"')
+  expect(working).toContain('class="tsk-sweep"')
+  expect(working).not.toContain('class="b-top"')
 })
 
 test('AskUserQuestion mid-turn switches to waiting until answered', async ($, on) => {
