@@ -1,7 +1,7 @@
 {
   "name": "pokemon-aurora",
-  "version": "1.0.0",
-  "description": "Agy-Powertools style dynamic flowing-light Theme Studio for Claude Desktop — 6 Dark/Light Anime & Pokémon presets, 7 independently mixable layers, 4-state live reactivity, /aurora visual switcher strip, custom JSON/SVG themes, and AI theme generator skill.",
+  "version": "1.1.0",
+  "description": "Claude Aurora Mod — Luxury dynamic flowing-light & anime Theme Studio for Claude Desktop with 6 Dark/Light presets, optional Pokémon energy cores & companions, 7 mixable layers, 4-state live reactivity, /aurora visual switcher strip, custom JSON/SVG hot-reload & AI theme creator skill.",
   "license": "MIT",
   "author": {
     "name": "NingyuSUN",

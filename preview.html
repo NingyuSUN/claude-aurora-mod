@@ -3,858 +3,598 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Pokémon Aurora Studio — Interactive Claude Desktop Theme Builder</title>
+  <title>Claude Aurora Mod — Luxury Flowing-Light Theme Studio</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --accent: #38bdf8;
-      --surface0: #080b15;
-      --surface1: #0e1321;
-      --text1: #f2f6ff;
-      --text2: #c2d0ea;
-      --glass-tint: 8, 12, 24;
-      --glass-blur: 16px;
-      --glass-opacity: 0.60;
+      --surface0: #070a12;
+      --surface1: #0d121f;
+      --surface2: #121828;
+      --text1: #f4f7ff;
+      --text2: #c5d1ea;
+      --text3: #8f9fbf;
+      --accent: #60a5fa;
+      --accent2: #818cf8;
+      --glass-tint: 7, 10, 20;
+      --glass-opacity: 0.58;
+      --glass-blur: 18px;
+      --hairline: rgba(255, 255, 255, 0.09);
+      --spec-top: rgba(255, 255, 255, 0.14);
     }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: var(--surface0); color: var(--text1); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body.light {
+      --hairline: rgba(20, 15, 32, 0.09);
+      --spec-top: rgba(255, 255, 255, 0.72);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: var(--surface0); color: var(--text1);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
     .stage { position: fixed; inset: 0; }
     .stage svg { width: 100%; height: 100%; display: block; }
-    .glass {
-      position: fixed; inset: 14px; border-radius: 16px;
+
+    /* Luxury Liquid-Glass Claude Desktop Frame */
+    .desktop-shell {
+      position: fixed; inset: 16px; border-radius: 18px;
       background: rgba(var(--glass-tint), var(--glass-opacity));
-      backdrop-filter: blur(var(--glass-blur)); -webkit-backdrop-filter: blur(var(--glass-blur));
+      backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+      -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+      border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--hairline));
+      box-shadow:
+        inset 0 1px 0 var(--spec-top),
+        0 24px 64px rgba(0, 0, 0, 0.42),
+        0 0 0 1px rgba(0, 0, 0, 0.25);
+      display: grid; grid-template-rows: 42px 1fr; overflow: hidden;
+      transition: opacity 0.28s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+    body.waiting .desktop-shell { border-color: rgba(246, 200, 81, 0.48); }
+    body.error .desktop-shell { border-color: rgba(244, 63, 94, 0.56); }
+    body.no-glass .desktop-shell { opacity: 0; pointer-events: none; }
+
+    /* Minimal macOS / Desktop Titlebar */
+    .titlebar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid var(--hairline);
+      background: color-mix(in srgb, var(--surface1) 46%, transparent);
+    }
+    .traffic { display: flex; gap: 7px; align-items: center; }
+    .traffic span { width: 10px; height: 10px; border-radius: 50%; opacity: 0.78; }
+    .t-r { background: #ff5f57; } .t-y { background: #febc2e; } .t-g { background: #28c840; }
+    .title-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 600; letter-spacing: 0.2px;
+      color: var(--text2); padding: 4px 12px; border-radius: 999px;
+      background: color-mix(in srgb, var(--text1) 5%, transparent);
+      border: 1px solid var(--hairline);
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 10px var(--accent);
+      transition: background 0.25s ease, box-shadow 0.25s ease;
+    }
+    body.waiting .live-dot { background: #f6c851; box-shadow: 0 0 12px #f6c851; }
+    body.error .live-dot { background: #f43f5e; box-shadow: 0 0 12px #f43f5e; }
+    .title-spacer { width: 52px; }
+
+    .workspace { display: grid; grid-template-columns: 214px 1fr; min-height: 0; }
+    .sidebar {
+      border-right: 1px solid var(--hairline);
+      padding: 16px 12px; display: flex; flex-direction: column; gap: 6px;
+      background: color-mix(in srgb, var(--surface1) 38%, transparent);
+    }
+    .sb-section { font-size: 10px; font-weight: 700; letter-spacing: 0.9px; text-transform: uppercase; color: var(--text3); padding: 8px 10px 4px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 9px;
+      font-size: 12.5px; font-weight: 500; padding: 8px 10px; border-radius: 10px;
+      color: var(--text2); transition: all 0.2s ease;
+    }
+    .nav-item.active {
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      color: var(--text1);
       border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
-      display: grid; grid-template-columns: 230px 1fr; overflow: hidden;
-      transition: opacity 0.25s ease, border-color 0.3s ease;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
     }
-    body.waiting .glass { border-color: rgba(250, 204, 21, 0.55); }
-    body.error .glass { border-color: rgba(244, 63, 94, 0.6); }
-    body.no-glass .glass { opacity: 0; pointer-events: none; }
-    .sidebar { border-right: 1px solid color-mix(in srgb, var(--text1) 12%, transparent); padding: 18px 14px; display: flex; flex-direction: column; gap: 10px; background: color-mix(in srgb, var(--surface1) 52%, transparent); }
-    .brand { font-size: 13px; font-weight: 700; letter-spacing: 0.3px; color: var(--accent); display: flex; align-items: center; gap: 8px; }
-    body.waiting .brand { color: #f59e0b; }
-    body.error .brand { color: #f43f5e; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 10px currentColor; }
-    .nav-item { font-size: 12.5px; padding: 8px 10px; border-radius: 8px; color: var(--text2); background: color-mix(in srgb, var(--text1) 5%, transparent); }
-    .nav-item.active { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text1); border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent); }
-    .main { display: flex; flex-direction: column; justify-content: space-between; padding: 26px 32px; max-width: 720px; }
-    .chat { display: flex; flex-direction: column; gap: 14px; }
-    .msg { padding: 14px 16px; border-radius: 12px; font-size: 13.5px; line-height: 1.6; }
-    .msg.user { background: color-mix(in srgb, var(--accent) 16%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); align-self: flex-end; max-width: 84%; }
-    .msg.ai { background: color-mix(in srgb, var(--surface1) 70%, transparent); border: 1px solid color-mix(in srgb, var(--text1) 12%, transparent); }
+    body.waiting .nav-item.active { background: rgba(246, 200, 81, 0.16); border-color: rgba(246, 200, 81, 0.42); }
+    body.error .nav-item.active { background: rgba(244, 63, 94, 0.16); border-color: rgba(244, 63, 94, 0.45); }
+    .sb-meta {
+      margin-top: auto; padding: 10px; border-radius: 11px;
+      background: color-mix(in srgb, var(--text1) 4%, transparent);
+      border: 1px solid var(--hairline);
+      font-size: 11px; color: var(--text3); line-height: 1.5;
+    }
+    .sb-meta strong { color: var(--text2); font-weight: 600; display: block; margin-bottom: 2px; }
+
+    /* Main Chat Area */
+    .main {
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 24px 30px 22px; max-width: 680px; min-height: 0;
+    }
+    .chat { display: flex; flex-direction: column; gap: 16px; }
+    .msg-user {
+      align-self: flex-end; max-width: 82%;
+      padding: 11px 16px; border-radius: 16px 16px 4px 16px;
+      font-size: 13.5px; line-height: 1.55; font-weight: 500;
+      background: color-mix(in srgb, var(--accent) 17%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+    .msg-ai {
+      display: flex; flex-direction: column; gap: 11px;
+      padding: 16px 18px; border-radius: 16px;
+      background: color-mix(in srgb, var(--surface1) 66%, transparent);
+      border: 1px solid var(--hairline);
+      box-shadow: inset 0 1px 0 var(--spec-top);
+    }
+    .ai-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text3); }
+    .ai-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    }
+    .ai-copy { font-size: 13.5px; line-height: 1.65; color: var(--text2); }
+    .ai-copy strong { color: var(--text1); }
+
+    /* Sleek Syntax-Highlighted Code Diff Card */
+    .code-card {
+      border-radius: 11px; overflow: hidden;
+      border: 1px solid var(--hairline);
+      background: color-mix(in srgb, var(--surface0) 78%, transparent);
+      font-family: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;
+      font-size: 11.5px; line-height: 1.65;
+    }
+    .code-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 12px; border-bottom: 1px solid var(--hairline);
+      font-size: 11px; color: var(--text3);
+      background: color-mix(in srgb, var(--text1) 3%, transparent);
+    }
+    .code-diff-pill { color: #4dd698; font-weight: 600; }
+    .code-body { padding: 10px 12px; color: var(--text2); }
+    .c-kw { color: var(--accent2); } .c-fn { color: var(--accent); } .c-str { color: #4dd698; } .c-cm { color: var(--text3); }
+    .c-add { background: rgba(77, 214, 152, 0.11); display: block; margin: 0 -12px; padding: 0 12px; border-left: 2px solid #4dd698; }
+
+    /* Agy-Powertools Luminous Floating Composer */
     .composer {
-      border-radius: 14px; padding: 12px 16px; background: color-mix(in srgb, var(--surface1) 82%, transparent);
-      border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
-      box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 16%, transparent);
-      font-size: 12.5px; color: var(--text2); display: flex; justify-content: space-between; align-items: center;
+      border-radius: 15px; padding: 12px 16px;
+      background: color-mix(in srgb, var(--surface1) 82%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
+      box-shadow:
+        inset 0 1px 0 var(--spec-top),
+        0 0 28px color-mix(in srgb, var(--accent) 18%, transparent);
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
     }
+    body.waiting .composer {
+      border-color: rgba(246, 200, 81, 0.68);
+      box-shadow: inset 0 1px 0 var(--spec-top), 0 0 32px rgba(246, 200, 81, 0.24);
+    }
+    body.error .composer {
+      border-color: rgba(244, 63, 94, 0.72);
+      box-shadow: inset 0 1px 0 var(--spec-top), 0 0 32px rgba(244, 63, 94, 0.26);
+    }
+    .composer-text { font-size: 12.5px; color: var(--text2); }
+    .composer-chip {
+      font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      color: var(--accent); white-space: nowrap;
+    }
+
+    /* Luxury Floating Studio Inspector (Apple / Raycast Style) */
     .studio {
-      position: fixed; top: 16px; right: 16px; z-index: 30; width: 340px; max-height: calc(100vh - 32px); overflow-y: auto;
-      padding: 11px 12px; border-radius: 14px; display: flex; flex-direction: column; gap: 7px;
-      background: rgba(9, 13, 26, 0.92); color: #f2f6ff; border: 1px solid rgba(186, 200, 228, 0.22);
-      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 12px 34px rgba(0,0,0,0.45);
-      transition: transform 0.22s ease;
+      position: fixed; top: 24px; right: 24px; z-index: 30;
+      width: 344px; max-height: calc(100vh - 48px); overflow-y: auto;
+      padding: 13px 14px; border-radius: 16px;
+      display: flex; flex-direction: column; gap: 9px;
+      background: rgba(9, 13, 24, 0.86); color: #f4f7ff;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(26px) saturate(165%);
+      -webkit-backdrop-filter: blur(26px) saturate(165%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 24px 60px rgba(0, 0, 0, 0.55);
+      transition: transform 0.24s ease;
     }
-    body.studio-collapsed .studio { transform: translateX(calc(100% + 26px)); }
-    .studio-fab {
-      position: fixed; top: 20px; right: 20px; z-index: 29; display: none;
-    }
+    .studio::-webkit-scrollbar { width: 4px; }
+    .studio::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 4px; }
+    body.studio-collapsed .studio { transform: translateX(calc(100% + 34px)); }
+    .studio-fab { position: fixed; top: 24px; right: 24px; z-index: 29; display: none; }
     body.studio-collapsed .studio-fab { display: inline-flex; }
-    .studio-head-btns { display: flex; gap: 5px; }
-    .studio h2 { font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; color: #e0f2fe; }
-    .studio-sec { display: flex; flex-direction: column; gap: 5px; }
-    .studio-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8; display: flex; justify-content: space-between; align-items: center; }
-    .pill-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-    .pill-row { display: flex; flex-wrap: wrap; gap: 5px; }
+
+    .st-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .st-title { font-size: 12.5px; font-weight: 700; letter-spacing: 0.2px; color: #f8fafc; display: flex; align-items: center; gap: 6px; }
+    .st-title-dot { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(135deg, #60a5fa, #c084fc); box-shadow: 0 0 10px rgba(96,165,250,0.7); }
+    .st-head-btns { display: flex; gap: 5px; }
+
+    .sec { display: flex; flex-direction: column; gap: 5px; }
+    .sec-hd { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.75px; color: #8c9bb8; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Visual Preset Cards with Gradient Orbs */
+    .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .preset-card {
+      cursor: pointer; display: flex; align-items: center; gap: 8px;
+      padding: 7px 9px; border-radius: 10px; text-align: left;
+      background: rgba(255, 255, 255, 0.04); color: #dce5f7;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11.5px; font-weight: 600; transition: all 0.16s ease;
+    }
+    .preset-card:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); }
+    .preset-card.active {
+      background: rgba(96, 165, 250, 0.16); color: #ffffff;
+      border-color: rgba(96, 165, 250, 0.65);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 0 14px rgba(96,165,250,0.18);
+    }
+    .p-orb { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; border: 1px solid rgba(255,255,255,0.3); }
+
+    /* Sleek Segmented Controls */
+    .seg {
+      display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px;
+      padding: 3px; border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .seg-btn {
+      cursor: pointer; border: none; border-radius: 7px; padding: 5px 4px;
+      font-size: 10.5px; font-weight: 600; background: transparent; color: #9aa8c4;
+      transition: all 0.15s ease; white-space: nowrap;
+    }
+    .seg-btn:hover { color: #e2e8f0; }
+    .seg-btn.active { background: rgba(255, 255, 255, 0.14); color: #ffffff; box-shadow: inset 0 1px 0 rgba(255,255,255,0.15); }
+    .seg-btn.wait.active { background: rgba(246, 200, 81, 0.26); color: #fef08a; }
+    .seg-btn.err.active { background: rgba(244, 63, 94, 0.3); color: #ffe4e6; }
+
     .btn {
-      cursor: pointer; border: 1px solid rgba(186, 200, 228, 0.22); border-radius: 8px;
-      padding: 6px 9px; font-size: 11.5px; font-weight: 600;
-      background: rgba(24, 34, 58, 0.78); color: #e2e8f0; transition: all 0.15s ease;
+      cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
+      padding: 5px 9px; font-size: 11px; font-weight: 600;
+      background: rgba(255, 255, 255, 0.06); color: #e2e8f0; transition: all 0.15s ease;
     }
-    .btn:hover { border-color: rgba(103, 232, 249, 0.55); }
-    .btn.active { background: #38bdf8; color: #050814; border-color: #38bdf8; }
-    .btn.wait.active { background: #facc15; color: #050814; border-color: #facc15; }
-    .btn.err.active { background: #f43f5e; color: #ffffff; border-color: #f43f5e; }
-    .btn.primary { background: linear-gradient(135deg, #38bdf8, #818cf8); color: #050814; border: none; padding: 8px 10px; }
-    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    select, input[type="range"] { width: 100%; accent-color: #38bdf8; }
-    select, .imp-input {
-      background: rgba(17, 25, 44, 0.95); color: #f1f5f9; border: 1px solid rgba(148, 163, 184, 0.3);
-      border-radius: 7px; padding: 5px 7px; font-size: 12px; width: 100%;
+    .btn:hover { background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.24); }
+    .btn.primary {
+      background: linear-gradient(135deg, #60a5fa, #818cf8); color: #060914; border: none;
+      padding: 7px 11px; font-weight: 700; box-shadow: 0 4px 16px rgba(96, 165, 250, 0.32);
     }
-    .color-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
-    .color-box { display: flex; flex-direction: column; gap: 3px; font-size: 10px; color: #cbd5e1; text-align: center; }
-    .color-box input[type="color"] { width: 100%; height: 24px; border: 1px solid rgba(148,163,184,0.3); border-radius: 6px; background: transparent; cursor: pointer; }
+
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+      border-radius: 999px; background: rgba(255,255,255,0.14); outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%;
+      background: #ffffff; border: 2px solid #60a5fa; cursor: pointer;
+    }
+    .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+    .sw { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9.5px; color: #9aa8c4; }
+    .sw input[type="color"] {
+      width: 100%; height: 22px; border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 7px; background: transparent; cursor: pointer; padding: 1px;
+    }
+
+    .imp-row { display: flex; gap: 5px; }
+    .imp-input {
+      flex: 1; background: rgba(255,255,255,0.05); color: #f1f5f9;
+      border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+      padding: 5px 8px; font-size: 11px; outline: none;
+    }
     .cmd-out {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px;
-      background: rgba(5, 8, 20, 0.85); color: #67e8f9; padding: 7px 8px; border-radius: 8px;
-      border: 1px solid rgba(56, 189, 248, 0.25); word-break: break-all; max-height: 58px; overflow-y: auto;
+      font-family: ui-monospace, Menlo, monospace; font-size: 10px;
+      background: rgba(4, 7, 16, 0.78); color: #93c5fd; padding: 6px 8px; border-radius: 8px;
+      border: 1px solid rgba(96, 165, 250, 0.22); word-break: break-all; max-height: 44px; overflow-y: auto;
     }
-    .toast { font-size: 11px; color: #4ade80; min-height: 15px; }
-    .imp-row { display: flex; gap: 6px; }
+    .toast { font-size: 10.5px; color: #4dd698; min-height: 14px; }
     @media (max-width: 1120px) {
-      .glass { grid-template-columns: 185px 1fr; }
-      .main { padding: 18px 20px; padding-right: 360px; max-width: none; }
-      body.studio-collapsed .main { padding-right: 24px; }
-    }
-    @media (max-width: 820px) {
-      .glass { grid-template-columns: 1fr; }
-      .sidebar { display: none; }
-      .main { padding-right: 20px; }
-      .studio { width: calc(100vw - 32px); max-height: 70vh; }
+      .workspace { grid-template-columns: 170px 1fr; }
+      .main { padding: 16px 20px; padding-right: 364px; max-width: none; }
+      body.studio-collapsed .main { padding-right: 22px; }
     }
   </style>
 </head>
 <body>
   <div id="stage" class="stage"></div>
-  <div class="glass">
-    <aside class="sidebar">
-      <div class="brand"><span class="dot"></span><span id="brand-name">Pokémon Aurora</span></div>
-      <div class="nav-item active" id="status-pill">⚡ Working · 极光流光运行中</div>
-      <div class="nav-item">/aurora — 打开内嵌 Studio</div>
-      <div class="nav-item">/aurora set companion umbreon</div>
-      <div class="nav-item">~/.claude/aurora-themes/</div>
-    </aside>
-    <main class="main">
-      <div class="chat">
-        <div class="msg user">想要一个比 claude-desktop-themes 自由度更高、更好用的动态流光动漫画风主题！</div>
-        <div class="msg ai">
-          欢迎体验 <strong>Pokémon Aurora Studio v1.0</strong>：<br/>
-          • <strong>6 套暗/亮色预设</strong>（皮卡丘极光 / 耿鬼霓虹 / 裂空座苍穹 / 喷火龙余烬 / 月伊布日食 / 仙子伊布樱花亮色），全部通过 WCAG AA 对比度校验。<br/>
-          • <strong>7 大维度自由混搭</strong>：流光样式 × 精灵球核心 × 动漫伙伴 × 天空氛围 × 磨砂模糊/透明度 × 速度 × 自定义 Hex 配色。<br/>
-          • <strong>在右侧调好后点「复制 /aurora import 命令」</strong>，直接粘贴到 Claude Desktop 即可一键同步生效！
+
+  <div class="desktop-shell">
+    <header class="titlebar">
+      <div class="traffic"><span class="t-r"></span><span class="t-y"></span><span class="t-g"></span></div>
+      <div class="title-pill"><span class="live-dot"></span><span id="brand-name">Celestial Volt · Pokémon</span></div>
+      <div class="title-spacer"></div>
+    </header>
+    <div class="workspace">
+      <aside class="sidebar">
+        <div class="sb-section">Session</div>
+        <div class="nav-item active" id="status-pill">⚡ Working · 极光流转</div>
+        <div class="nav-item">◇ /aurora 面板</div>
+        <div class="nav-item">✦ create-aurora-theme</div>
+        <div class="sb-section">Workspace</div>
+        <div class="nav-item">hooks/scene/sky.ts</div>
+        <div class="nav-item">hooks/scene/beams.ts</div>
+        <div class="sb-meta">
+          <strong>Claude Aurora Mod</strong>
+          官方 Function Hooks · 零脚本<br />WCAG AA 零告警 · 跨平台支持
         </div>
-      </div>
-      <div class="composer">
-        <span id="composer-hint">提示：右侧可实时混搭所有图层，或隐藏毛玻璃欣赏完整动态场景</span>
-        <span>Claude Desktop Code</span>
-      </div>
-    </main>
+      </aside>
+      <main class="main">
+        <div class="chat">
+          <div class="msg-user">/aurora — 切换高级流光主题，自由混搭图层</div>
+          <div class="msg-ai">
+            <div class="ai-head">
+              <span>Claude Code · Desktop Backdrop</span>
+              <span class="ai-badge" id="scene-badge">✦ 7-Layer Studio · 0 Warnings</span>
+            </div>
+            <div class="ai-copy">
+              已启用 <strong>Claude Aurora Mod</strong>：支持<strong>黑金月蚀、星穹电光、紫晶霓虹、极境翡翠、熔金绯阳、樱雪瓷白</strong> 6 套电影级配色，并可将宝可梦能量核心与动漫剪影作为独立图层自由开关。
+            </div>
+            <div class="code-card">
+              <div class="code-bar"><span>hooks/register.tsx</span><span class="code-diff-pill">+20/20 tests passing</span></div>
+              <div class="code-body">
+                <div><span class="c-cm">// Live Desktop Backdrop + AbovePrompt Studio Strip</span></div>
+                <div class="c-add"><span class="c-kw">await</span> $.<span class="c-fn">theme</span>.<span class="c-fn">set</span>({ colors, backdrop: { scene: <span class="c-str">'pokemon-aurora'</span>, glass } })</div>
+                <div><span class="c-kw">return</span> &lt;<span class="c-fn">Svg</span> source={<span class="c-fn">sceneFor</span>(signal, config)} isInteractive /&gt;</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="composer">
+          <span class="composer-text" id="composer-hint">输入 /aurora 打开悬浮切换条，或在右侧调色台自由混搭后一键同步…</span>
+          <span class="composer-chip" id="composer-chip">Aurora · 18px Glass</span>
+        </div>
+      </main>
+    </div>
   </div>
 
-  <button id="btn-expand" class="btn primary studio-fab">✦ 打开调色台</button>
+  <button id="btn-expand" class="btn primary studio-fab">✦ Studio</button>
 
   <aside class="studio">
-    <h2>
-      <span>✦ Aurora Visual Studio</span>
-      <span class="studio-head-btns">
+    <div class="st-head">
+      <div class="st-title"><span class="st-title-dot"></span>Claude Aurora Studio</div>
+      <div class="st-head-btns">
         <button id="btn-glass" class="btn">◫ 毛玻璃</button>
-        <button id="btn-collapse" class="btn">✕ 收起</button>
-      </span>
-    </h2>
-
-    <div class="studio-sec">
-      <div class="studio-label"><span>Presets · 主题预设 (Dark / Light)</span></div>
-      <div class="pill-grid" id="preset-grid"></div>
-    </div>
-
-    <div class="studio-sec">
-      <div class="studio-label"><span>Reactive State · 四态实时预览</span></div>
-      <div class="pill-row">
-        <button class="btn active" data-mode="working">⚡ Working</button>
-        <button class="btn" data-mode="tool">⚙ Tool</button>
-        <button class="btn wait" data-mode="waiting">★ Waiting</button>
-        <button class="btn err" data-mode="error">▲ Error</button>
+        <button id="btn-collapse" class="btn">✕</button>
       </div>
     </div>
 
-    <div class="row2">
-      <div class="studio-sec">
-        <div class="studio-label"><span>Flowing Beams</span></div>
-        <select id="sel-beam">
-          <option value="aurora">aurora (经典极光)</option>
-          <option value="pulse">pulse (双向脉冲)</option>
-          <option value="cyber">cyber (赛博角标)</option>
-          <option value="minimal">minimal (极简微光)</option>
-          <option value="off">off (关闭)</option>
-        </select>
-      </div>
-      <div class="studio-sec">
-        <div class="studio-label"><span>Energy Core</span></div>
-        <select id="sel-core">
-          <option value="pokeball">pokeball (精灵球)</option>
-          <option value="masterball">masterball (大师球)</option>
-          <option value="greatball">greatball (超级球)</option>
-          <option value="ultraball">ultraball (高级球)</option>
-          <option value="none">none (无核心)</option>
-        </select>
+    <div class="sec">
+      <div class="sec-hd"><span>Presets · 主题预设 (Dark / Light)</span></div>
+      <div class="preset-grid" id="preset-grid"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-hd"><span>Reactive State · 四态实时预览</span><span id="reactive-toggle" style="cursor:pointer;color:#60a5fa">联动: 开</span></div>
+      <div class="seg" id="mode-seg">
+        <button class="seg-btn active" data-mode="working">⚡ Working</button>
+        <button class="seg-btn" data-mode="tool">⚙ Tool</button>
+        <button class="seg-btn wait" data-mode="waiting">★ Waiting</button>
+        <button class="seg-btn err" data-mode="error">▲ Error</button>
       </div>
     </div>
 
-    <div class="row2">
-      <div class="studio-sec">
-        <div class="studio-label"><span>Companion</span></div>
-        <select id="sel-companion">
-          <option value="pikachu">pikachu (皮卡丘)</option>
-          <option value="umbreon">umbreon (月亮伊布)</option>
-          <option value="gengar">gengar (耿鬼)</option>
-          <option value="eevee">eevee (伊布)</option>
-          <option value="none">none (纯风景)</option>
-        </select>
-      </div>
-      <div class="studio-sec">
-        <div class="studio-label"><span>Atmosphere</span></div>
-        <select id="sel-sky">
-          <option value="aurora">aurora (极光星夜)</option>
-          <option value="starfall">starfall (流星许愿)</option>
-          <option value="cybergrid">cybergrid (赛博地平线)</option>
-          <option value="calm">calm (静谧星空)</option>
-        </select>
+    <div class="sec">
+      <div class="sec-hd"><span>Flowing Beams · 流光边框</span></div>
+      <div class="seg" id="seg-beam">
+        <button class="seg-btn" data-val="aurora">Aurora</button>
+        <button class="seg-btn" data-val="pulse">Pulse</button>
+        <button class="seg-btn" data-val="cyber">Cyber</button>
+        <button class="seg-btn" data-val="minimal">Minimal</button>
+        <button class="seg-btn" data-val="off">Off</button>
       </div>
     </div>
 
-    <div class="row2">
-      <div class="studio-sec">
-        <div class="studio-label"><span>Blur</span><span id="lbl-blur">16px</span></div>
-        <input id="rng-blur" type="range" min="0" max="32" step="1" value="16" />
+    <div class="sec">
+      <div class="sec-hd"><span>Atmosphere · 天空氛围</span></div>
+      <div class="seg" id="seg-sky">
+        <button class="seg-btn" data-val="aurora">Silk</button>
+        <button class="seg-btn" data-val="starfall">Comet</button>
+        <button class="seg-btn" data-val="cybergrid">Cyber</button>
+        <button class="seg-btn" data-val="calm">Eclipse</button>
       </div>
-      <div class="studio-sec">
-        <div class="studio-label"><span>Glass Opacity</span><span id="lbl-op">60%</span></div>
-        <input id="rng-op" type="range" min="20" max="88" step="2" value="60" />
+    </div>
+
+    <div class="sec">
+      <div class="sec-hd"><span>Energy Core · 精灵球核心（可选）</span></div>
+      <div class="seg" id="seg-core">
+        <button class="seg-btn" data-val="none">None</button>
+        <button class="seg-btn" data-val="pokeball">Poké</button>
+        <button class="seg-btn" data-val="masterball">Master</button>
+        <button class="seg-btn" data-val="greatball">Great</button>
+        <button class="seg-btn" data-val="ultraball">Ultra</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-hd"><span>Companion · 动漫伙伴（可选）</span></div>
+      <div class="seg" id="seg-companion">
+        <button class="seg-btn" data-val="none">None</button>
+        <button class="seg-btn" data-val="pikachu">Pikachu</button>
+        <button class="seg-btn" data-val="umbreon">Umbreon</button>
+        <button class="seg-btn" data-val="gengar">Gengar</button>
+        <button class="seg-btn" data-val="eevee">Eevee</button>
       </div>
     </div>
 
     <div class="row2">
-      <div class="studio-sec">
-        <div class="studio-label"><span>Speed</span></div>
-        <select id="sel-speed">
-          <option value="calm">calm (舒缓)</option>
-          <option value="normal" selected>normal (标准)</option>
-          <option value="hyper">hyper (高能)</option>
-          <option value="still">still (静止省电)</option>
-        </select>
+      <div class="sec">
+        <div class="sec-hd"><span>Blur</span><span id="lbl-blur">18px</span></div>
+        <input id="rng-blur" type="range" min="0" max="32" step="1" value="18" />
       </div>
-      <div class="studio-sec">
-        <div class="studio-label"><span>Reactive</span></div>
-        <button id="btn-reactive" class="btn active">⚡ 状态联动：开</button>
+      <div class="sec">
+        <div class="sec-hd"><span>Glass</span><span id="lbl-op">58%</span></div>
+        <input id="rng-op" type="range" min="20" max="88" step="2" value="58" />
       </div>
     </div>
 
-    <div class="studio-sec">
-      <div class="studio-label"><span>Custom Colors</span><a id="clear-colors" href="#" style="color:#38bdf8;text-decoration:none;">重置颜色</a></div>
-      <div class="color-row">
-        <label class="color-box">Accent<input id="col-accent" type="color" value="#38bdf8" /></label>
-        <label class="color-box">Beam1<input id="col-b1" type="color" value="#38bdf8" /></label>
-        <label class="color-box">Beam2<input id="col-b2" type="color" value="#a855f7" /></label>
-        <label class="color-box">Wait<input id="col-wait" type="color" value="#facc15" /></label>
-        <label class="color-box">Tint<input id="col-tint" type="color" value="#080c18" /></label>
+    <div class="sec">
+      <div class="sec-hd"><span>Custom Colors</span><span id="clear-colors" style="cursor:pointer;color:#60a5fa">Reset</span></div>
+      <div class="swatches">
+        <label class="sw">Accent<input id="col-accent" type="color" value="#60a5fa" /></label>
+        <label class="sw">Beam 1<input id="col-b1" type="color" value="#60a5fa" /></label>
+        <label class="sw">Beam 2<input id="col-b2" type="color" value="#818cf8" /></label>
+        <label class="sw">Wait<input id="col-wait" type="color" value="#f6c851" /></label>
+        <label class="sw">Tint<input id="col-tint" type="color" value="#070a14" /></label>
       </div>
     </div>
 
-    <div class="studio-sec">
-      <div class="studio-label"><span>Import · 粘贴命令或 JSON 编辑</span></div>
+    <div class="sec">
       <div class="imp-row">
-        <input id="imp-box" class="imp-input" type="text" placeholder="/aurora import {...} 或粘贴主题 JSON" />
-        <button id="btn-import" class="btn">载入</button>
+        <input id="imp-box" class="imp-input" type="text" placeholder="粘贴 /aurora import ... 或 JSON" />
+        <button id="btn-import" class="btn">导入</button>
       </div>
-    </div>
-
-    <div class="studio-sec">
-      <div class="studio-label"><span>One-Click Sync to Claude Desktop</span></div>
-      <div id="cmd-out" class="cmd-out"></div>
+      <div class="cmd-out" id="cmd-out"></div>
       <div class="row2">
         <button id="btn-copy" class="btn primary">⧉ 复制 /aurora 命令</button>
-        <button id="btn-download" class="btn">↓ 下载 .json 主题</button>
+        <button id="btn-download" class="btn">↓ 导出 .json</button>
       </div>
-      <div id="toast" class="toast"></div>
+      <div class="toast" id="toast"></div>
     </div>
   </aside>
 
   <script>
-    
-const PRESETS = [{"id":"pikachu-aurora","label":"Pokémon Aurora","shortLabel":"⚡ Pikachu","description":"Starlit indigo with Agy-Powertools cyan-violet aurora beams, Poké Ball core & Pikachu.","mode":"dark","defaults":{"beamStyle":"aurora","core":"pokeball","companion":"pikachu","atmosphere":"aurora","glassBlur":16,"glassOpacity":0.6},"ui":{"mode":"dark","roles":{"accent":"#38bdf8","danger":"#ef4e5e","success":"#4cd98c","warning":"#f2b830","pro":"#a777f5"},"anchors":{"surface-0":"#080b15","surface-1":"#0e1321","surface-2":"#13192a","surface-3":"#171f32","text-primary":"#f2f6ff","text-secondary":"#c2d0ea","text-muted":"#90a2c4"}},"scene":{"mode":"dark","skyCenter":"#13244a","skyMid":"#0a1126","skyEdge":"#050814","skyWaitCenter":"#241c38","skyErrCenter":"#2d1020","beamA":"#38bdf8","beamB":"#a855f7","beamC":"#ef4444","beamD":"#facc15","beamBright":"#67e8f9","waitMain":"#facc15","waitHot":"#fef08a","waitSub":"#f59e0b","errMain":"#f43f5e","errHot":"#fda4af","hillFarTop":"#141e3c","hillFarBot":"#070b17","hillNearTop":"#101830","hillNearBot":"#050812","starColors":["#e0f2fe","#ffffff","#38bdf8","#fef08a","#ddd6fe"],"moteColors":["#67e8f9","#a855f7","#34d399","#fef08a"],"inkDark":"#0b1120","glassTint":"#080c18"}},{"id":"gengar-neon","label":"Gengar Phantom Neon","shortLabel":"👻 Gengar","description":"Cyber-phantom violet night with Master Ball psychic rings & mischievous Gengar.","mode":"dark","defaults":{"beamStyle":"cyber","core":"masterball","companion":"gengar","atmosphere":"cybergrid","glassBlur":14,"glassOpacity":0.58},"ui":{"mode":"dark","roles":{"accent":"#c084fc","danger":"#f45d7a","success":"#4cd9a0","warning":"#f3bd3c","pro":"#f472b6"},"anchors":{"surface-0":"#0b0916","surface-1":"#151226","surface-2":"#1a162e","surface-3":"#1f1a36","text-primary":"#ffffff","text-secondary":"#d4c8ed","text-muted":"#9e8fbd"}},"scene":{"mode":"dark","skyCenter":"#261447","skyMid":"#120a26","skyEdge":"#070412","skyWaitCenter":"#331d3d","skyErrCenter":"#3a0e24","beamA":"#c084fc","beamB":"#ec4899","beamC":"#22d3ee","beamD":"#a855f7","beamBright":"#f0abfc","waitMain":"#fbbf24","waitHot":"#fef08a","waitSub":"#f97316","errMain":"#fb7185","errHot":"#fecdd3","hillFarTop":"#21133a","hillFarBot":"#090514","hillNearTop":"#180d2c","hillNearBot":"#06030d","starColors":["#f5d0fe","#ffffff","#c084fc","#67e8f9","#fbcfe8"],"moteColors":["#e879f9","#a855f7","#22d3ee","#fb7185"],"inkDark":"#0f081e","glassTint":"#0d081a"}},{"id":"rayquaza-emerald","label":"Rayquaza Sky Aurora","shortLabel":"🐉 Rayquaza","description":"Stratosphere emerald jade aurora with Ultra Ball orbital core & starfall meteors.","mode":"dark","defaults":{"beamStyle":"aurora","core":"ultraball","companion":"none","atmosphere":"starfall","glassBlur":15,"glassOpacity":0.56},"ui":{"mode":"dark","roles":{"accent":"#34d399","danger":"#f25c6b","success":"#4cd98c","warning":"#f2c138","pro":"#38bdf8"},"anchors":{"surface-0":"#060f0e","surface-1":"#0a1615","surface-2":"#0f1d1b","surface-3":"#132321","text-primary":"#f2fffb","text-secondary":"#c2ded6","text-muted":"#8bafa5"}},"scene":{"mode":"dark","skyCenter":"#0d3632","skyMid":"#071c1b","skyEdge":"#030c0d","skyWaitCenter":"#272617","skyErrCenter":"#2e1118","beamA":"#34d399","beamB":"#22d3ee","beamC":"#facc15","beamD":"#10b981","beamBright":"#6ee7b7","waitMain":"#facc15","waitHot":"#fef08a","waitSub":"#f59e0b","errMain":"#f43f5e","errHot":"#fda4af","hillFarTop":"#0d2a27","hillFarBot":"#040e0d","hillNearTop":"#09201e","hillNearBot":"#030a0a","starColors":["#d1fae5","#ffffff","#34d399","#fef08a","#a5f3fc"],"moteColors":["#34d399","#2dd4bf","#facc15","#67e8f9"],"inkDark":"#061614","glassTint":"#061412"}},{"id":"charizard-ember","label":"Charizard Solar Ember","shortLabel":"🔥 Charizard","description":"Volcanic obsidian dusk with blazing orange-gold pulse beams & Great Ball core.","mode":"dark","defaults":{"beamStyle":"pulse","core":"greatball","companion":"pikachu","atmosphere":"starfall","glassBlur":16,"glassOpacity":0.62},"ui":{"mode":"dark","roles":{"accent":"#fb923c","danger":"#f25767","success":"#4cd98c","warning":"#f5c23b","pro":"#e879f9"},"anchors":{"surface-0":"#120c0c","surface-1":"#1b1414","surface-2":"#211919","surface-3":"#261d1d","text-primary":"#ffffff","text-secondary":"#e0c8be","text-muted":"#b3958a"}},"scene":{"mode":"dark","skyCenter":"#3d1912","skyMid":"#1d0d0c","skyEdge":"#0b0506","skyWaitCenter":"#3b280f","skyErrCenter":"#450d16","beamA":"#fb923c","beamB":"#ef4444","beamC":"#facc15","beamD":"#f97316","beamBright":"#fed7aa","waitMain":"#facc15","waitHot":"#fef08a","waitSub":"#f59e0b","errMain":"#fb7185","errHot":"#fecdd3","hillFarTop":"#2d1512","hillFarBot":"#0f0606","hillNearTop":"#210f0d","hillNearBot":"#090404","starColors":["#ffedd5","#ffffff","#fdba74","#fef08a","#fda4af"],"moteColors":["#fb923c","#facc15","#f43f5e","#fed7aa"],"inkDark":"#160909","glassTint":"#140b0a"}},{"id":"umbreon-moonlight","label":"Umbreon Eclipse","shortLabel":"🌙 Umbreon","description":"Ultra-calm midnight eclipse with golden moon rings, minimal shimmer & Umbreon.","mode":"dark","defaults":{"beamStyle":"minimal","core":"ultraball","companion":"umbreon","atmosphere":"calm","glassBlur":18,"glassOpacity":0.64},"ui":{"mode":"dark","roles":{"accent":"#f5c542","danger":"#ef5365","success":"#4cd98c","warning":"#f5b83d","pro":"#60a5fa"},"anchors":{"surface-0":"#080b15","surface-1":"#0f1423","surface-2":"#141a2c","surface-3":"#182035","text-primary":"#f8faff","text-secondary":"#c8d1e6","text-muted":"#92a0bd"}},"scene":{"mode":"dark","skyCenter":"#131d38","skyMid":"#090e1e","skyEdge":"#04060d","skyWaitCenter":"#262018","skyErrCenter":"#2a0f1b","beamA":"#facc15","beamB":"#38bdf8","beamC":"#818cf8","beamD":"#fde047","beamBright":"#fef08a","waitMain":"#fde047","waitHot":"#fef9c3","waitSub":"#f59e0b","errMain":"#f43f5e","errHot":"#fda4af","hillFarTop":"#121a30","hillFarBot":"#050812","hillNearTop":"#0d1426","hillNearBot":"#04060d","starColors":["#fef9c3","#ffffff","#bae6fd","#fde047","#c7d2fe"],"moteColors":["#fde047","#38bdf8","#818cf8","#fef08a"],"inkDark":"#070a14","glassTint":"#080b16"}},{"id":"sylveon-pastel","label":"Sylveon Sakura Light","shortLabel":"🎀 Sylveon","description":"Daylight anime pastel pearl with sakura-rose & sky-blue aurora ribbons & Eevee.","mode":"light","defaults":{"beamStyle":"aurora","core":"pokeball","companion":"eevee","atmosphere":"aurora","glassBlur":14,"glassOpacity":0.72},"ui":{"mode":"light","roles":{"accent":"#d63384","danger":"#c92a42","success":"#168052","warning":"#9e5800","pro":"#6d4aff"},"anchors":{"surface-0":"#fdfbfe","surface-1":"#fefdfe","surface-2":"#ffffff","surface-3":"#ffffff","text-primary":"#0f0a14","text-secondary":"#453854","text-muted":"#675878"}},"scene":{"mode":"light","skyCenter":"#ffe4f2","skyMid":"#eef4ff","skyEdge":"#f8f2fc","skyWaitCenter":"#fff3d6","skyErrCenter":"#ffe0e8","beamA":"#ec4899","beamB":"#38bdf8","beamC":"#a855f7","beamD":"#f472b6","beamBright":"#f9a8d4","waitMain":"#f59e0b","waitHot":"#fbbf24","waitSub":"#ea580c","errMain":"#e11d48","errHot":"#fb7185","hillFarTop":"#e7d5f0","hillFarBot":"#d7c2e8","hillNearTop":"#d7b8e6","hillNearBot":"#c49fd9","starColors":["#f472b6","#38bdf8","#a855f7","#fbbf24","#ffffff"],"moteColors":["#f472b6","#38bdf8","#c084fc","#fbbf24"],"inkDark":"#2d1e3e","glassTint":"#fbf5fc"}}];
-const PRESET_MAP = new Map(PRESETS.map(p => [p.id, p]));
+var AuroraEngine=(()=>{var __defProp=Object.defineProperty;var __getOwnPropDesc=Object.getOwnPropertyDescriptor;var __getOwnPropNames=Object.getOwnPropertyNames;var __hasOwnProp=Object.prototype.hasOwnProperty;var __export=(target,all)=>{for(var name in all)__defProp(target,name,{get:all[name],enumerable:true})};var __copyProps=(to,from,except,desc)=>{if(from&&typeof from==="object"||typeof from==="function"){for(let key of __getOwnPropNames(from))if(!__hasOwnProp.call(to,key)&&key!==except)__defProp(to,key,{get:()=>from[key],enumerable:!(desc=__getOwnPropDesc(from,key))||desc.enumerable})}return to};var __toCommonJS=mod=>__copyProps(__defProp({},"__esModule",{value:true}),mod);var stdin_exports={};__export(stdin_exports,{BUILTIN_PRESETS:()=>BUILTIN_PRESETS,DEFAULT_CONFIG:()=>DEFAULT_CONFIG,buildScene:()=>buildScene,configForPreset:()=>configForPreset,resolveThemePreset:()=>resolveThemePreset});var BUILTIN_PRESETS=[{id:"pikachu-aurora",label:"Celestial Volt \xB7 Pok\xE9mon",shortLabel:"\u26A1 Celestial",description:"Makoto Shinkai twilight indigo with sapphire-platinum silk aurora, champagne-gold arcs & Pikachu.",mode:"dark",defaults:{beamStyle:"aurora",core:"pokeball",companion:"pikachu",atmosphere:"aurora",glassBlur:18,glassOpacity:.58},ui:{mode:"dark",roles:{accent:"#60a5fa",danger:"#f26476",success:"#4dd698",warning:"#f0c451",pro:"#a58bf9"},anchors:{"surface-0":"#070a12","surface-1":"#0d121f","surface-2":"#121828","surface-3":"#171f33","text-primary":"#f4f7ff","text-secondary":"#c5d1ea","text-muted":"#8f9fbf"}},scene:{mode:"dark",skyCenter:"#13254a",skyMid:"#0a1226",skyEdge:"#040711",skyWaitCenter:"#251e34",skyErrCenter:"#2b1020",beamA:"#60a5fa",beamB:"#818cf8",beamC:"#38bdf8",beamD:"#fde68a",beamBright:"#bae6fd",waitMain:"#f6c851",waitHot:"#fef3c7",waitSub:"#d98a2b",errMain:"#f43f5e",errHot:"#fecdd3",hillFarTop:"#111d38",hillFarBot:"#060a16",hillNearTop:"#0c1428",hillNearBot:"#040710",starColors:["#e0f2fe","#ffffff","#93c5fd","#fef3c7","#c7d2fe"],moteColors:["#93c5fd","#a5b4fc","#5eead4","#fde68a"],inkDark:"#070c19",glassTint:"#070a14"}},{id:"umbreon-moonlight",label:"Obsidian Eclipse",shortLabel:"\u263E Eclipse",description:"Minimalist obsidian & burnished champagne-gold solar eclipse over mirror water \u2014 pure luxury dark.",mode:"dark",defaults:{beamStyle:"minimal",core:"none",companion:"none",atmosphere:"calm",glassBlur:20,glassOpacity:.62},ui:{mode:"dark",roles:{accent:"#e8c166",danger:"#ef5b6c",success:"#4dd698",warning:"#f0be4a",pro:"#60a5fa"},anchors:{"surface-0":"#080b14","surface-1":"#0f1422","surface-2":"#141a2b","surface-3":"#182034","text-primary":"#f8f9fc","text-secondary":"#c7cedd","text-muted":"#8f99ad"}},scene:{mode:"dark",skyCenter:"#181f33",skyMid:"#0b0f1b",skyEdge:"#04060b",skyWaitCenter:"#262118",skyErrCenter:"#291019",beamA:"#e8c166",beamB:"#94a3b8",beamC:"#cbd5e1",beamD:"#fde68a",beamBright:"#fef9c3",waitMain:"#f5c85b",waitHot:"#fef3c7",waitSub:"#d98a2b",errMain:"#f43f5e",errHot:"#fecdd3",hillFarTop:"#121726",hillFarBot:"#06080f",hillNearTop:"#0c101b",hillNearBot:"#04060b",starColors:["#fef9c3","#ffffff","#e2e8f0","#fde68a","#cbd5e1"],moteColors:["#fde68a","#e2e8f0","#93c5fd","#fef3c7"],inkDark:"#06080f",glassTint:"#070910"}},{id:"gengar-neon",label:"Obsidian Amethyst",shortLabel:"\u25C6 Amethyst",description:"Velvet midnight plum with amethyst silk, rose-quartz prism beams & Master Ball cyber horizon.",mode:"dark",defaults:{beamStyle:"cyber",core:"masterball",companion:"gengar",atmosphere:"cybergrid",glassBlur:16,glassOpacity:.58},ui:{mode:"dark",roles:{accent:"#c084fc",danger:"#f2617d",success:"#4dd6a4",warning:"#f0be4a",pro:"#f472b6"},anchors:{"surface-0":"#0b0916","surface-1":"#151226","surface-2":"#1a162e","surface-3":"#1f1a36","text-primary":"#ffffff","text-secondary":"#d4c8ed","text-muted":"#9e8fbd"}},scene:{mode:"dark",skyCenter:"#241442",skyMid:"#120a24",skyEdge:"#060410",skyWaitCenter:"#301c36",skyErrCenter:"#360e21",beamA:"#c084fc",beamB:"#f472b6",beamC:"#67e8f9",beamD:"#a78bfa",beamBright:"#f5d0fe",waitMain:"#f5c24b",waitHot:"#fef3c7",waitSub:"#ea7e2f",errMain:"#fb7185",errHot:"#ffe4e6",hillFarTop:"#1d1236",hillFarBot:"#090514",hillNearTop:"#140c26",hillNearBot:"#05030d",starColors:["#f5d0fe","#ffffff","#c4b5fd","#bae6fd","#fbcfe8"],moteColors:["#e879f9","#a78bfa","#67e8f9","#f9a8d4"],inkDark:"#0b0718",glassTint:"#0b0816"}},{id:"rayquaza-emerald",label:"Nordic Jade Aurora",shortLabel:"\u2726 Jade",description:"Deep abyssal fjord teal with sweeping emerald-ice northern lights & Makoto Shinkai comet shower.",mode:"dark",defaults:{beamStyle:"aurora",core:"ultraball",companion:"none",atmosphere:"starfall",glassBlur:16,glassOpacity:.56},ui:{mode:"dark",roles:{accent:"#34d399",danger:"#f26170",success:"#4cd98c",warning:"#efc147",pro:"#56c2f5"},anchors:{"surface-0":"#050d0e","surface-1":"#0a1618","surface-2":"#0f1e20","surface-3":"#142527","text-primary":"#f2fffd","text-secondary":"#bedcd8","text-muted":"#88ada8"}},scene:{mode:"dark",skyCenter:"#0c3538",skyMid:"#071b1f",skyEdge:"#030b0e",skyWaitCenter:"#242419",skyErrCenter:"#2c1018",beamA:"#2dd4bf",beamB:"#38bdf8",beamC:"#34d399",beamD:"#a7f3d0",beamBright:"#ccfbf1",waitMain:"#f5c851",waitHot:"#fef3c7",waitSub:"#d98a2b",errMain:"#f43f5e",errHot:"#fecdd3",hillFarTop:"#0c282a",hillFarBot:"#040e10",hillNearTop:"#081d1f",hillNearBot:"#02090b",starColors:["#ccfbf1","#ffffff","#5eead4","#fef3c7","#bae6fd"],moteColors:["#5eead4","#34d399","#67e8f9","#fde68a"],inkDark:"#051416",glassTint:"#051113"}},{id:"charizard-ember",label:"Crimson Sol",shortLabel:"\u25B2 Crimson",description:"Smoked volcanic basalt with molten copper-gold light curtains, rising embers & solar rings.",mode:"dark",defaults:{beamStyle:"pulse",core:"greatball",companion:"none",atmosphere:"starfall",glassBlur:18,glassOpacity:.6},ui:{mode:"dark",roles:{accent:"#f59e56",danger:"#f25c6e",success:"#4dd698",warning:"#f5c24b",pro:"#e284f5"},anchors:{"surface-0":"#0f0a0b","surface-1":"#181113","surface-2":"#1f1618","surface-3":"#251b1d","text-primary":"#fffaf8","text-secondary":"#dec9c2","text-muted":"#ad948d"}},scene:{mode:"dark",skyCenter:"#381915",skyMid:"#1a0c0e",skyEdge:"#090406",skyWaitCenter:"#362612",skyErrCenter:"#3d0d17",beamA:"#fb923c",beamB:"#f43f5e",beamC:"#fbbf24",beamD:"#fed7aa",beamBright:"#ffedd5",waitMain:"#fbbf24",waitHot:"#fef3c7",waitSub:"#ea580c",errMain:"#fb7185",errHot:"#ffe4e6",hillFarTop:"#291414",hillFarBot:"#0d0607",hillNearTop:"#1d0d0e",hillNearBot:"#080304",starColors:["#ffedd5","#ffffff","#fdba74","#fef3c7","#fecdd3"],moteColors:["#fb923c","#fbbf24","#fb7185","#ffedd5"],inkDark:"#130709",glassTint:"#110a0b"}},{id:"sylveon-pastel",label:"Sakura Alabaster",shortLabel:"\u2740 Sakura",description:"Japanese editorial porcelain white with dusty sakura-rose & glacial sky ribbons, petals & Eevee.",mode:"light",defaults:{beamStyle:"aurora",core:"pokeball",companion:"eevee",atmosphere:"aurora",glassBlur:14,glassOpacity:.72},ui:{mode:"light",roles:{accent:"#c9387c",danger:"#c72c44",success:"#177e54",warning:"#9c5905",pro:"#6b4df5"},anchors:{"surface-0":"#fdfbfe","surface-1":"#fefdfe","surface-2":"#ffffff","surface-3":"#ffffff","text-primary":"#0f0a14","text-secondary":"#453854","text-muted":"#675878"}},scene:{mode:"light",skyCenter:"#fce7f3",skyMid:"#eef4ff",skyEdge:"#f8f5fc",skyWaitCenter:"#fef3d8",skyErrCenter:"#ffe4ea",beamA:"#ec4899",beamB:"#38bdf8",beamC:"#a78bfa",beamD:"#f9a8d4",beamBright:"#fbcfe8",waitMain:"#f59e0b",waitHot:"#fcd34d",waitSub:"#d97706",errMain:"#e11d48",errHot:"#fb7185",hillFarTop:"#e6d7ef",hillFarBot:"#d7c4e6",hillNearTop:"#d5bce6",hillNearBot:"#c4a6db",starColors:["#f472b6","#38bdf8","#a78bfa","#f59e0b","#ffffff"],moteColors:["#f472b6","#60a5fa","#c084fc","#fbbf24"],inkDark:"#2c1f3d",glassTint:"#faf5fb"}}];var PRESET_MAP=new Map(BUILTIN_PRESETS.map(p=>[p.id,p]));function getPreset(id){return PRESET_MAP.get(id)??BUILTIN_PRESETS[0]}function defaultPresetForMode(mode){return BUILTIN_PRESETS.find(p=>p.mode===mode)??BUILTIN_PRESETS[0]}function resolveThemePreset(presetId,customThemes){const custom=customThemes?.[presetId];const base=custom?.basePreset?getPreset(custom.basePreset):custom?.mode?defaultPresetForMode(custom.mode):getPreset(presetId);const mode=custom?.mode??base.mode;const uiBase=base.mode===mode?base:defaultPresetForMode(mode);const sc=custom?.sceneColors;const scene={...base.mode===mode?base.scene:uiBase.scene,mode,...sc?.skyCenter?{skyCenter:sc.skyCenter}:{},...sc?.skyMid?{skyMid:sc.skyMid}:{},...sc?.skyEdge?{skyEdge:sc.skyEdge}:{},...sc?.beamA?{beamA:sc.beamA}:{},...sc?.beamB?{beamB:sc.beamB}:{},...sc?.beamC?{beamC:sc.beamC}:{},...sc?.beamD?{beamD:sc.beamD}:{},...sc?.waitMain?{waitMain:sc.waitMain}:{},...sc?.waitHot?{waitHot:sc.waitHot}:{}};return{base,uiBase,custom,scene,mode,label:custom?.label??base.label}}function configForPreset(presetId,customThemes,keepReactive=true){const custom=customThemes?.[presetId];const base=custom?.basePreset?getPreset(custom.basePreset):custom?.mode?defaultPresetForMode(custom.mode):getPreset(presetId);return{preset:custom?custom.id:base.id,beamStyle:custom?.config?.beamStyle??base.defaults.beamStyle,core:custom?.config?.core??base.defaults.core,companion:custom?.config?.companion??base.defaults.companion,atmosphere:custom?.config?.atmosphere??base.defaults.atmosphere,glassBlur:custom?.config?.glassBlur??base.defaults.glassBlur,glassOpacity:custom?.config?.glassOpacity??base.defaults.glassOpacity,speed:custom?.config?.speed??"normal",reactive:custom?.config?.reactive??keepReactive,...custom?.config?.customColors?{customColors:custom.config.customColors}:{}}}var DEFAULT_CONFIG={preset:"pikachu-aurora",beamStyle:"aurora",core:"pokeball",companion:"pikachu",atmosphere:"aurora",glassBlur:16,glassOpacity:.6,speed:"normal",reactive:true};function speedFactor(speed){switch(speed){case"calm":return 1.65;case"normal":return 1;case"hyper":return .6;case"still":return 0}}var WIDTH=1600;var HEIGHT=1e3;var BALL={x:1185,y:455};var PIKA={x:1385,y:805};var CYAN_BRIGHT="#67e8f9";var CRIMSON="#ef4444";var GOLD="#facc15";var GOLD_HOT="#fef08a";var AMBER="#f59e0b";var ICE="#e0f2fe";var DEFAULT_SCENE_PALETTE=BUILTIN_PRESETS[0].scene;var EMPTY_PART={defs:"",css:"",animated:[],svg:""};function dur(baseSeconds,speedScale){const scaled=Math.max(.35,baseSeconds*(speedScale>0?speedScale:1));return`${scaled.toFixed(2)}s`}function polar(r,deg){const rad=deg*Math.PI/180;return`${(r*Math.cos(rad)).toFixed(1)},${(r*Math.sin(rad)).toFixed(1)}`}function seedKey(prefix,seed){return`${prefix}${(seed>>>0).toString(36)}`}function fourPointStar(rOuter,rInner){const pts=[];for(let i=0;i<8;i++){const r=i%2===0?rOuter:rInner;pts.push(polar(r,i*45-90))}return`M${pts[0]} L${pts.slice(1).join(" L")} Z`}function gradientStops(ctx){const p=ctx.palette;if(ctx.mode==="waiting"){return{stopsH:`<stop offset="0" stop-color="${p.waitSub}" stop-opacity="0"/><stop offset="0.24" stop-color="${p.waitSub}" stop-opacity="0.88"/><stop offset="0.56" stop-color="${p.waitHot}" stop-opacity="1"/><stop offset="0.82" stop-color="${p.waitMain}" stop-opacity="0.9"/><stop offset="1" stop-color="${p.waitSub}" stop-opacity="0"/>`,stopsV:`<stop offset="0" stop-color="${p.waitSub}" stop-opacity="0"/><stop offset="0.28" stop-color="${p.waitMain}" stop-opacity="0.9"/><stop offset="0.58" stop-color="${p.waitHot}" stop-opacity="1"/><stop offset="0.82" stop-color="${p.waitSub}" stop-opacity="0.88"/><stop offset="1" stop-color="${p.waitSub}" stop-opacity="0"/>`,specH:`<stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="0.72" stop-color="${p.waitHot}" stop-opacity="0.85"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>`,specV:`<stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.45" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="0.72" stop-color="${p.waitHot}" stop-opacity="0.85"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>`,halo1:p.waitMain,halo2:p.waitSub,track:p.waitMain}}if(ctx.mode==="error"){return{stopsH:`<stop offset="0" stop-color="${p.errMain}" stop-opacity="0"/><stop offset="0.28" stop-color="${p.errMain}" stop-opacity="0.92"/><stop offset="0.54" stop-color="${p.errHot}" stop-opacity="1"/><stop offset="0.8" stop-color="${p.errMain}" stop-opacity="0.92"/><stop offset="1" stop-color="${p.errMain}" stop-opacity="0"/>`,stopsV:`<stop offset="0" stop-color="${p.errMain}" stop-opacity="0"/><stop offset="0.3" stop-color="${p.errMain}" stop-opacity="0.92"/><stop offset="0.56" stop-color="${p.errHot}" stop-opacity="1"/><stop offset="0.8" stop-color="${p.errMain}" stop-opacity="0.92"/><stop offset="1" stop-color="${p.errMain}" stop-opacity="0"/>`,specH:`<stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>`,specV:`<stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>`,halo1:p.errMain,halo2:p.errHot,track:p.errMain}}return{stopsH:`<stop offset="0" stop-color="${p.beamA}" stop-opacity="0"/><stop offset="0.2" stop-color="${p.beamA}" stop-opacity="0.9"/><stop offset="0.48" stop-color="${p.beamB}" stop-opacity="0.95"/><stop offset="0.72" stop-color="${p.beamC}" stop-opacity="0.9"/><stop offset="0.88" stop-color="${p.beamD}" stop-opacity="0.92"/><stop offset="1" stop-color="${p.beamD}" stop-opacity="0"/>`,stopsV:`<stop offset="0" stop-color="${p.beamB}" stop-opacity="0"/><stop offset="0.24" stop-color="${p.beamC}" stop-opacity="0.88"/><stop offset="0.55" stop-color="${p.beamBright}" stop-opacity="0.95"/><stop offset="0.82" stop-color="${p.beamA}" stop-opacity="0.9"/><stop offset="1" stop-color="${p.beamB}" stop-opacity="0"/>`,specH:`<stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.38" stop-color="${p.beamBright}" stop-opacity="0.8"/><stop offset="0.58" stop-color="#ffffff" stop-opacity="0.96"/><stop offset="0.78" stop-color="${p.beamBright}" stop-opacity="0.7"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>`,specV:`<stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.4" stop-color="${p.beamBright}" stop-opacity="0.8"/><stop offset="0.58" stop-color="#ffffff" stop-opacity="0.96"/><stop offset="0.78" stop-color="${p.beamBright}" stop-opacity="0.7"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>`,halo1:p.beamA,halo2:p.beamB,track:p.beamA}}function beams(ctx,style){if(style==="off")return EMPTY_PART;const still=ctx.speedScale===0;const isLight=ctx.palette.mode==="light";const{stopsH,stopsV,specH,specV,halo1,halo2,track}=gradientStops(ctx);const baseCycle=ctx.mode==="error"?2.2:ctx.mode==="tool"?3.4:ctx.mode==="waiting"?4.4:style==="cyber"?4.8:6.4;const haloOpacityA=ctx.mode==="waiting"||ctx.mode==="error"?.36:isLight?.18:.24;const haloOpacityB=ctx.mode==="waiting"||ctx.mode==="error"?.3:isLight?.14:.2;const defs=`<linearGradient id="beam-h" x1="0%" y1="0%" x2="100%" y2="0%">${stopsH}</linearGradient><linearGradient id="beam-v" x1="0%" y1="0%" x2="0%" y2="100%">${stopsV}</linearGradient><linearGradient id="spec-h" x1="0%" y1="0%" x2="100%" y2="0%">${specH}</linearGradient><linearGradient id="spec-v" x1="0%" y1="0%" x2="0%" y2="100%">${specV}</linearGradient><radialGradient id="corner-a" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${halo1}" stop-opacity="${haloOpacityA}"/><stop offset="0.5" stop-color="${halo2}" stop-opacity="${(haloOpacityA*.36).toFixed(2)}"/><stop offset="1" stop-color="${halo2}" stop-opacity="0"/></radialGradient><radialGradient id="corner-b" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${halo2}" stop-opacity="${haloOpacityB}"/><stop offset="0.5" stop-color="${halo1}" stop-opacity="${(haloOpacityB*.36).toFixed(2)}"/><stop offset="1" stop-color="${halo1}" stop-opacity="0"/></radialGradient>`;const trackOpacity=isLight?.26:.2;const trackLines=`<line x1="20" y1="6" x2="1580" y2="6" stroke="${track}" stroke-opacity="${trackOpacity}" stroke-width="1"/><line x1="1594" y1="20" x2="1594" y2="980" stroke="${track}" stroke-opacity="${trackOpacity}" stroke-width="1"/><line x1="20" y1="994" x2="1580" y2="994" stroke="${track}" stroke-opacity="${trackOpacity}" stroke-width="1"/><line x1="6" y1="20" x2="6" y2="980" stroke="${track}" stroke-opacity="${trackOpacity}" stroke-width="1"/>`;const cornerFlares=`<g stroke="${ctx.palette.beamBright}" stroke-opacity="${isLight?.45:.38}" stroke-width="1.3" fill="none" stroke-linecap="round"><path d="M6,34 L6,10 Q6,6 10,6 L34,6"/><path d="M1566,6 L1590,6 Q1594,6 1594,10 L1594,34"/><path d="M1594,966 L1594,990 Q1594,994 1590,994 L1566,994"/><path d="M34,994 L10,994 Q6,994 6,990 L6,966"/></g>`;const corners=`<circle class="b-corner" cx="100" cy="60" r="240" fill="url(#corner-a)"/><circle class="b-corner" cx="1500" cy="80" r="260" fill="url(#corner-b)"/><circle class="b-corner" cx="1490" cy="930" r="250" fill="url(#corner-a)"/><circle class="b-corner" cx="120" cy="930" r="230" fill="url(#corner-b)"/>`;if(style==="minimal"){const sweepDur2=ctx.mode==="error"?2.4:ctx.mode==="tool"?3.4:5.4;const css2=still?"":`@keyframes composer-sweep{0%{transform:translate(-380px,0px);opacity:0}18%{opacity:0.92}82%{opacity:0.92}100%{transform:translate(1100px,0px);opacity:0}}@keyframes corner-pulse{0%{opacity:0.32}50%{opacity:0.82}100%{opacity:0.32}}.b-sweep{animation:composer-sweep ${dur(sweepDur2,ctx.speedScale)} ease-in-out infinite}.b-corner{animation:corner-pulse ${dur(ctx.mode==="waiting"?2.4:5.5,ctx.speedScale)} ease-in-out infinite}`;const svg2=corners+trackLines+cornerFlares+`<g transform="translate(180 946)"><rect x="0" y="0" width="960" height="1.5" rx="0.75" fill="${track}" opacity="0.22"/><g class="b-sweep"><rect x="0" y="-7" width="380" height="16" rx="8" fill="url(#beam-h)" opacity="0.22"/><rect x="30" y="-1.5" width="320" height="3.5" rx="1.75" fill="url(#beam-h)"/><rect x="105" y="-0.6" width="170" height="1.4" rx="0.7" fill="url(#spec-h)"/></g></g>`;return{defs,css:css2,animated:still?[]:[".b-sweep",".b-corner"],still:".b-sweep{opacity:0.45}.b-corner{opacity:0.55}",svg:svg2}}if(style==="pulse"){const pulseDur=ctx.mode==="error"?2:ctx.mode==="tool"?2.6:4.2;const css2=still?"":`@keyframes pulse-lr{0%{transform:translate(-480px,0px);opacity:0}18%{opacity:1}82%{opacity:1}100%{transform:translate(1620px,0px);opacity:0}}@keyframes pulse-rl{0%{transform:translate(1620px,0px);opacity:0}18%{opacity:1}82%{opacity:1}100%{transform:translate(-480px,0px);opacity:0}}@keyframes corner-pulse{0%{opacity:0.38}50%{opacity:0.95}100%{opacity:0.38}}.b-top{animation:pulse-lr ${dur(pulseDur,ctx.speedScale)} ease-in-out infinite}.b-bottom{animation:pulse-rl ${dur(pulseDur,ctx.speedScale)} ease-in-out infinite}.b-corner{animation:corner-pulse ${dur(pulseDur,ctx.speedScale)} ease-in-out infinite}`;const svg2=corners+trackLines+cornerFlares+`<g class="b-top"><rect x="0" y="0" width="520" height="16" rx="8" fill="url(#beam-h)" opacity="0.24"/><rect x="30" y="3.5" width="460" height="4.5" rx="2.25" fill="url(#beam-h)"/><rect x="130" y="5" width="240" height="1.6" rx="0.8" fill="url(#spec-h)"/></g><g class="b-bottom"><rect x="0" y="984" width="520" height="16" rx="8" fill="url(#beam-h)" opacity="0.24"/><rect x="30" y="991.5" width="460" height="4.5" rx="2.25" fill="url(#beam-h)"/><rect x="130" y="993" width="240" height="1.6" rx="0.8" fill="url(#spec-h)"/></g>`;return{defs,css:css2,animated:still?[]:[".b-top",".b-bottom",".b-corner"],still:".b-top,.b-bottom{opacity:0.5}.b-corner{opacity:0.65}",svg:svg2}}const q1=(baseCycle*.25/(ctx.speedScale||1)).toFixed(2);const q2=(baseCycle*.5/(ctx.speedScale||1)).toFixed(2);const q3=(baseCycle*.75/(ctx.speedScale||1)).toFixed(2);const sweepDur=ctx.mode==="error"?2.2:ctx.mode==="tool"?3:style==="cyber"?3.8:5.2;const css=still?"":`@keyframes flow-top{0%{transform:translate(-560px,0px);opacity:0}12%{opacity:1}82%{opacity:1}100%{transform:translate(1640px,0px);opacity:0}}@keyframes flow-right{0%{transform:translate(0px,-420px);opacity:0}14%{opacity:1}82%{opacity:1}100%{transform:translate(0px,1040px);opacity:0}}@keyframes flow-bottom{0%{transform:translate(1640px,0px);opacity:0}12%{opacity:1}82%{opacity:1}100%{transform:translate(-560px,0px);opacity:0}}@keyframes flow-left{0%{transform:translate(0px,1040px);opacity:0}14%{opacity:1}82%{opacity:1}100%{transform:translate(0px,-420px);opacity:0}}@keyframes composer-sweep{0%{transform:translate(-420px,0px);opacity:0}20%{opacity:${ctx.mode==="waiting"?.96:.88}}80%{opacity:${ctx.mode==="waiting"?.96:.88}}100%{transform:translate(1120px,0px);opacity:0}}@keyframes corner-pulse{0%{opacity:0.4}50%{opacity:0.92}100%{opacity:0.4}}.b-top{animation:flow-top ${dur(baseCycle,ctx.speedScale)} linear infinite}.b-right{animation:flow-right ${dur(baseCycle,ctx.speedScale)} linear ${q1}s infinite}.b-bottom{animation:flow-bottom ${dur(baseCycle,ctx.speedScale)} linear ${q2}s infinite}.b-left{animation:flow-left ${dur(baseCycle,ctx.speedScale)} linear ${q3}s infinite}.b-sweep{animation:composer-sweep ${dur(sweepDur,ctx.speedScale)} ease-in-out infinite}.b-corner{animation:corner-pulse ${dur(ctx.mode==="waiting"||ctx.mode==="error"?2:4.8,ctx.speedScale)} ease-in-out infinite}`;const cyberBrackets=style==="cyber"?`<g stroke="${track}" stroke-opacity="0.62" stroke-width="2" fill="none"><path d="M16,58 L16,16 L58,16"/><path d="M1542,16 L1584,16 L1584,58"/><path d="M1584,942 L1584,984 L1542,984"/><path d="M58,984 L16,984 L16,942"/></g>`:cornerFlares;const svg=corners+trackLines+cyberBrackets+`<g class="b-top"><rect x="0" y="0" width="560" height="16" rx="8" fill="url(#beam-h)" opacity="0.22"/><rect x="28" y="3.5" width="504" height="4.5" rx="2.25" fill="url(#beam-h)"/><rect x="140" y="5" width="260" height="1.6" rx="0.8" fill="url(#spec-h)"/></g><g class="b-right"><rect x="1584" y="0" width="16" height="420" rx="8" fill="url(#beam-v)" opacity="0.22"/><rect x="1591.5" y="20" width="4.5" height="380" rx="2.25" fill="url(#beam-v)"/><rect x="1593" y="100" width="1.6" height="210" rx="0.8" fill="url(#spec-v)"/></g><g class="b-bottom"><rect x="0" y="984" width="560" height="16" rx="8" fill="url(#beam-h)" opacity="0.22"/><rect x="28" y="991.5" width="504" height="4.5" rx="2.25" fill="url(#beam-h)"/><rect x="140" y="993" width="260" height="1.6" rx="0.8" fill="url(#spec-h)"/></g><g class="b-left"><rect x="0" y="0" width="16" height="420" rx="8" fill="url(#beam-v)" opacity="0.22"/><rect x="4" y="20" width="4.5" height="380" rx="2.25" fill="url(#beam-v)"/><rect x="5.4" y="100" width="1.6" height="210" rx="0.8" fill="url(#spec-v)"/></g><g transform="translate(180 946)"><rect x="0" y="0" width="960" height="1.5" rx="0.75" fill="${track}" opacity="0.18"/><g class="b-sweep"><rect x="0" y="-7" width="380" height="16" rx="8" fill="url(#beam-h)" opacity="0.24"/><rect x="34" y="-1.5" width="312" height="3.8" rx="1.9" fill="url(#beam-h)"/><rect x="110" y="-0.5" width="160" height="1.4" rx="0.7" fill="url(#spec-h)"/></g></g>`;return{defs,css,animated:still?[]:[".b-top",".b-right",".b-bottom",".b-left",".b-sweep",".b-corner"],still:".b-top,.b-right,.b-bottom,.b-left,.b-sweep{opacity:0.45}.b-corner{opacity:0.6}",svg}}function bodyColors(ctx){if(ctx.palette.mode==="light"){return{top:"#4a3566",bot:"#281a3d",darkTip:"#180f26"}}return{top:"#141c33",bot:"#070b17",darkTip:"#03050c"}}function drawPikachu(ctx){const p=ctx.palette;const live=ctx.mode==="working"||ctx.mode==="tool";const still=ctx.speedScale===0;const body=bodyColors(ctx);const rim=ctx.mode==="waiting"?p.waitHot:ctx.mode==="error"?p.errHot:p.beamBright;const tailStroke=ctx.mode==="error"?p.errMain:live?GOLD:GOLD_HOT;const cheekFill=ctx.mode==="error"?p.errMain:live?CRIMSON:"#fb7185";const defs=`<linearGradient id="pika-body" x1="15%" y1="0%" x2="85%" y2="100%"><stop offset="0" stop-color="${body.top}"/><stop offset="1" stop-color="${body.bot}"/></linearGradient><linearGradient id="pika-tail-grad" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0" stop-color="${AMBER}" stop-opacity="0.35"/><stop offset="0.55" stop-color="${GOLD}" stop-opacity="0.55"/><stop offset="1" stop-color="${GOLD_HOT}" stop-opacity="0.85"/></linearGradient><radialGradient id="pika-cheek" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${cheekFill}" stop-opacity="0.92"/><stop offset="0.55" stop-color="${AMBER}" stop-opacity="0.38"/><stop offset="1" stop-color="${cheekFill}" stop-opacity="0"/></radialGradient><radialGradient id="pika-tail-halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${tailStroke}" stop-opacity="${live?.28:.48}"/><stop offset="1" stop-color="${tailStroke}" stop-opacity="0"/></radialGradient>`;const earDur=ctx.mode==="tool"?3:live?6.4:2.8;const tailDur=ctx.mode==="tool"?1.4:live?3.2:1.2;const cheekDur=ctx.mode==="tool"?1.5:live?3.8:1.1;const css=still?"":`@keyframes pika-ear{0%{transform:rotate(0deg)}74%{transform:rotate(0deg)}80%{transform:rotate(9deg)}86%{transform:rotate(-3deg)}92%{transform:rotate(0deg)}100%{transform:rotate(0deg)}}@keyframes pika-tail{0%{opacity:0.5}50%{opacity:1}100%{opacity:0.5}}@keyframes pika-cheek{0%{opacity:${live?.35:.62}}50%{opacity:${live?.78:1}}100%{opacity:${live?.35:.62}}}.pk-ear{animation:pika-ear ${dur(earDur,ctx.speedScale)} ease-in-out infinite}.pk-tail{animation:pika-tail ${dur(tailDur,ctx.speedScale)} ease-in-out infinite}.pk-cheek{animation:pika-cheek ${dur(cheekDur,ctx.speedScale)} ease-in-out infinite}`;const svg=`<circle class="pk-tail" cx="62" cy="-28" r="64" fill="url(#pika-tail-halo)"/><g class="pk-tail"><path d="M16,24 L36,10 L28,0 L56,-20 L45,-34 L88,-72 L78,-30 L98,-24 L56,2 L64,14 L22,36 Z" fill="url(#pika-tail-grad)" stroke="${tailStroke}" stroke-width="2" stroke-linejoin="round"/><path d="M62,-44 L72,-54 L68,-44 L78,-52" fill="none" stroke="${GOLD_HOT}" stroke-width="1.3" stroke-linecap="round" opacity="0.8"/></g><path d="M-20,-48 C-30,-74 -36,-98 -28,-112 C-17,-100 -8,-78 -5,-52 Z" fill="url(#pika-body)" stroke="${rim}" stroke-opacity="0.58" stroke-width="1.6" stroke-linejoin="round"/><path d="M-25,-84 C-30,-96 -32,-106 -28,-112 C-21,-105 -15,-93 -12,-81 Z" fill="${body.darkTip}"/><g transform="translate(8 -52)"><g class="pk-ear"><path d="M-2,2 C10,-22 28,-40 44,-42 C38,-25 22,-8 5,8 Z" fill="url(#pika-body)" stroke="${rim}" stroke-opacity="0.58" stroke-width="1.6" stroke-linejoin="round"/><path d="M21,-24 C30,-34 38,-40 44,-42 C41,-32 34,-21 26,-14 Z" fill="${body.darkTip}"/></g></g><path d="M-26,48 C-34,36 -34,14 -24,-6 C-31,-14 -33,-26 -29,-38 C-25,-51 -13,-58 0,-57 C14,-56 24,-47 26,-34 C28,-22 23,-12 18,-6 C29,8 34,28 24,48 C16,51 6,50 -2,49 C-10,50 -20,51 -26,48 Z" fill="url(#pika-body)" stroke="${rim}" stroke-opacity="0.58" stroke-width="1.7" stroke-linejoin="round"/><path d="M-24,-34 C-22,-47 -12,-54 0,-54" fill="none" stroke="${rim}" stroke-opacity="0.82" stroke-width="1.6" stroke-linecap="round"/><circle cx="-14" cy="-35" r="3.4" fill="${body.darkTip}"/><circle cx="-15.2" cy="-36.3" r="1.35" fill="#ffffff" opacity="0.92"/><circle cx="4" cy="-35" r="3.1" fill="${body.darkTip}"/><circle cx="2.9" cy="-36.2" r="1.2" fill="#ffffff" opacity="0.88"/><circle class="pk-cheek" cx="-21" cy="-24" r="9" fill="url(#pika-cheek)"/><circle class="pk-cheek" cx="11" cy="-24" r="8" fill="url(#pika-cheek)"/>`;return{defs,css,animated:still?[]:[".pk-ear",".pk-tail",".pk-cheek"],still:".pk-tail{opacity:0.75}.pk-cheek{opacity:0.55}",svg}}function drawUmbreon(ctx){const p=ctx.palette;const live=ctx.mode==="working"||ctx.mode==="tool";const still=ctx.speedScale===0;const body=bodyColors(ctx);const ring=ctx.mode==="error"?p.errMain:ctx.mode==="waiting"?p.waitHot:p.beamA;const eyeColor=ctx.mode==="error"?p.errHot:"#f43f5e";const defs=`<linearGradient id="umb-body" x1="10%" y1="0%" x2="90%" y2="100%"><stop offset="0" stop-color="${body.top}"/><stop offset="1" stop-color="${body.bot}"/></linearGradient><radialGradient id="umb-aura" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${ring}" stop-opacity="${live?.24:.44}"/><stop offset="1" stop-color="${ring}" stop-opacity="0"/></radialGradient>`;const ringDur=ctx.mode==="tool"?1.5:live?3.8:1.3;const css=still?"":`@keyframes umb-glow{0%{opacity:${live?.45:.65}}50%{opacity:1}100%{opacity:${live?.45:.65}}}@keyframes umb-tail{0%{transform:rotate(0deg)}50%{transform:rotate(5deg)}100%{transform:rotate(0deg)}}.umb-ring{animation:umb-glow ${dur(ringDur,ctx.speedScale)} ease-in-out infinite}.umb-tail{animation:umb-tail ${dur(live?5.6:2.6,ctx.speedScale)} ease-in-out infinite}`;const svg=`<circle class="umb-ring" cx="0" cy="-16" r="88" fill="url(#umb-aura)"/><g transform="translate(24 22)"><g class="umb-tail"><path d="M0,14 C28,4 44,-22 46,-54 C48,-72 36,-80 28,-66 C22,-54 22,-28 8,-8 L-4,8 Z" fill="url(#umb-body)" stroke="${ring}" stroke-opacity="0.5" stroke-width="1.5"/><path d="M29,-48 C34,-50 40,-48 44,-43" fill="none" class="umb-ring" stroke="${ring}" stroke-width="3.4" stroke-linecap="round"/></g></g><path d="M-16,-54 C-28,-86 -32,-112 -22,-124 C-10,-110 -4,-84 -3,-58 Z" fill="url(#umb-body)" stroke="${ring}" stroke-opacity="0.48" stroke-width="1.5"/><path d="M-23,-96 L-11,-91" class="umb-ring" stroke="${ring}" stroke-width="3.2" stroke-linecap="round"/><path d="M6,-56 C20,-84 36,-104 46,-106 C42,-88 28,-66 13,-48 Z" fill="url(#umb-body)" stroke="${ring}" stroke-opacity="0.48" stroke-width="1.5"/><path d="M24,-84 L36,-79" class="umb-ring" stroke="${ring}" stroke-width="3.2" stroke-linecap="round"/><path d="M-24,48 C-28,28 -22,6 -16,-14 C-24,-22 -27,-34 -23,-46 C-18,-58 -6,-62 7,-58 C18,-54 22,-42 18,-30 C16,-22 14,-16 16,-8 C28,8 32,28 24,48 Z" fill="url(#umb-body)" stroke="${ring}" stroke-opacity="0.48" stroke-width="1.6" stroke-linejoin="round"/><circle class="umb-ring" cx="-6" cy="-46" r="5.5" fill="none" stroke="${ring}" stroke-width="2.4"/><ellipse class="umb-ring" cx="12" cy="18" rx="9" ry="12" fill="none" stroke="${ring}" stroke-width="2.2" opacity="0.88"/><path d="M-17,-36 Q-12,-40 -7,-35 Q-12,-33 -17,-36 Z" fill="${eyeColor}"/><circle cx="-12.5" cy="-36.2" r="1.2" fill="#ffffff"/>`;return{defs,css,animated:still?[]:[".umb-ring",".umb-tail"],still:".umb-ring{opacity:0.8}",svg}}function drawGengar(ctx){const p=ctx.palette;const live=ctx.mode==="working"||ctx.mode==="tool";const still=ctx.speedScale===0;const aura=ctx.mode==="error"?p.errMain:ctx.mode==="waiting"?p.waitMain:p.beamA;const eyeColor=ctx.mode==="waiting"?p.waitHot:"#fb7185";const defs=`<linearGradient id="gen-body" x1="20%" y1="0%" x2="80%" y2="100%"><stop offset="0" stop-color="${p.mode==="light"?"#583780":"#261447"}"/><stop offset="1" stop-color="${p.mode==="light"?"#2e1a4a":"#0b0518"}"/></linearGradient><radialGradient id="gen-mist" cx="50%" cy="55%" r="50%"><stop offset="0" stop-color="${aura}" stop-opacity="${live?.34:.52}"/><stop offset="1" stop-color="${aura}" stop-opacity="0"/></radialGradient>`;const floatDur=ctx.mode==="tool"?1.9:live?4.4:2.1;const css=still?"":`@keyframes gen-float{0%{transform:translate(0px,0px)}50%{transform:translate(0px,-10px)}100%{transform:translate(0px,0px)}}@keyframes gen-eye{0%{opacity:0.7}50%{opacity:1}100%{opacity:0.7}}.gen-body{animation:gen-float ${dur(floatDur,ctx.speedScale)} ease-in-out infinite}.gen-eye{animation:gen-eye ${dur(live?3:1.1,ctx.speedScale)} ease-in-out infinite}`;const svg=`<g class="gen-body"><circle cx="0" cy="-16" r="88" fill="url(#gen-mist)"/><path d="M-44,-22 L-56,-76 L-24,-54 L-12,-68 L0,-54 L12,-68 L24,-54 L56,-76 L44,-22 C54,4 48,30 32,42 C22,36 16,44 0,44 C-16,44 -22,36 -32,42 C-48,30 -54,4 -44,-22 Z" fill="url(#gen-body)" stroke="${aura}" stroke-opacity="0.62" stroke-width="1.8" stroke-linejoin="round"/><path class="gen-eye" d="M-30,-22 L-8,-12 Q-20,-2 -30,-22 Z" fill="${eyeColor}"/><path class="gen-eye" d="M30,-22 L8,-12 Q20,-2 30,-22 Z" fill="${eyeColor}"/><circle cx="-17" cy="-13" r="2" fill="#090412"/><circle cx="17" cy="-13" r="2" fill="#090412"/><path d="M-28,6 Q0,24 28,6 Q0,31 -28,6 Z" fill="#f8fafc" opacity="0.92"/><line x1="-14" y1="12" x2="-14" y2="20" stroke="#1e1035" stroke-width="1.4"/><line x1="0" y1="15" x2="0" y2="23" stroke="#1e1035" stroke-width="1.4"/><line x1="14" y1="12" x2="14" y2="20" stroke="#1e1035" stroke-width="1.4"/></g>`;return{defs,css,animated:still?[]:[".gen-body",".gen-eye"],still:".gen-eye{opacity:0.9}",svg}}function drawEevee(ctx){const p=ctx.palette;const live=ctx.mode==="working"||ctx.mode==="tool";const still=ctx.speedScale===0;const isLight=p.mode==="light";const rim=ctx.mode==="waiting"?p.waitMain:ctx.mode==="error"?p.errMain:p.beamA;const ribbonColor=ctx.mode==="waiting"?p.waitHot:p.beamB;const fillTop=isLight?"#5c4166":"#241a33";const fillBot=isLight?"#362340":"#0d0917";const maneColor=isLight?"#fff1f7":"#e2d8f0";const defs=`<linearGradient id="eev-body" x1="15%" y1="0%" x2="85%" y2="100%"><stop offset="0" stop-color="${fillTop}"/><stop offset="1" stop-color="${fillBot}"/></linearGradient><linearGradient id="eev-ribbon" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="${rim}" stop-opacity="0.72"/><stop offset="0.55" stop-color="${ribbonColor}" stop-opacity="0.55"/><stop offset="1" stop-color="${ribbonColor}" stop-opacity="0"/></linearGradient>`;const earDur=ctx.mode==="tool"?2.4:live?5.4:2.2;const css=still?"":`@keyframes eev-ear{0%{transform:rotate(0deg)}70%{transform:rotate(0deg)}78%{transform:rotate(8deg)}88%{transform:rotate(-2deg)}100%{transform:rotate(0deg)}}@keyframes eev-rib{0%{transform:translate(0px,0px);opacity:0.55}50%{transform:translate(-8px,-6px);opacity:0.95}100%{transform:translate(0px,0px);opacity:0.55}}.eev-ear{animation:eev-ear ${dur(earDur,ctx.speedScale)} ease-in-out infinite}.eev-rib{animation:eev-rib ${dur(live?4.8:2.2,ctx.speedScale)} ease-in-out infinite}`;const svg=`<g class="eev-rib"><path d="M-24,-18 C-62,-32 -84,-10 -114,-24 C-92,-4 -66,-18 -26,-8 Z" fill="url(#eev-ribbon)"/><path d="M18,-22 C54,-46 82,-26 112,-46 C92,-16 58,-30 22,-12 Z" fill="url(#eev-ribbon)"/></g><path d="M18,34 C46,24 68,-2 74,-34 C56,-26 38,-10 24,10 L14,24 Z" fill="url(#eev-body)" stroke="${rim}" stroke-opacity="0.52" stroke-width="1.5"/><path d="M52,-18 C62,-24 70,-30 74,-34 C68,-20 60,-8 52,-2 Z" fill="${maneColor}" opacity="0.88"/><path d="M-16,-48 C-30,-78 -36,-102 -26,-114 C-14,-100 -6,-76 -4,-50 Z" fill="url(#eev-body)" stroke="${rim}" stroke-opacity="0.55" stroke-width="1.5"/><g transform="translate(8 -50)"><g class="eev-ear"><path d="M-2,2 C14,-24 32,-42 46,-46 C42,-28 24,-6 6,8 Z" fill="url(#eev-body)" stroke="${rim}" stroke-opacity="0.55" stroke-width="1.5"/></g></g><path d="M-22,48 C-28,30 -24,6 -16,-14 C-24,-22 -26,-34 -22,-44 C-16,-56 -4,-60 8,-56 C20,-52 24,-40 20,-28 C18,-20 15,-14 18,-6 C28,10 30,30 22,48 Z" fill="url(#eev-body)" stroke="${rim}" stroke-opacity="0.55" stroke-width="1.6" stroke-linejoin="round"/><path d="M-24,-10 C-14,-20 -4,-12 0,-18 C6,-12 16,-18 24,-8 C18,4 8,0 0,8 C-8,0 -18,4 -24,-10 Z" fill="${maneColor}" opacity="0.92"/><circle cx="-11" cy="-36" r="3.2" fill="#140c1f"/><circle cx="-12" cy="-37.2" r="1.3" fill="#ffffff"/><circle cx="6" cy="-36" r="3.0" fill="#140c1f"/><circle cx="5" cy="-37.2" r="1.2" fill="#ffffff"/>`;return{defs,css,animated:still?[]:[".eev-ear",".eev-rib"],still:".eev-rib{opacity:0.7}",svg}}function companion(ctx,style){switch(style){case"none":return EMPTY_PART;case"umbreon":return drawUmbreon(ctx);case"gengar":return drawGengar(ctx);case"eevee":return drawEevee(ctx);default:return drawPikachu(ctx)}}function ticks(r,count,length,width,color,opacity){const gap=2*Math.PI*r/count-width;return`<circle r="${r}" fill="none" stroke="${color}" stroke-opacity="${opacity}" stroke-width="${length}" stroke-dasharray="${width} ${gap.toFixed(2)}"/>`}function topDome(style){switch(style){case"masterball":return{grad:`<linearGradient id="pb-top" x1="18%" y1="0%" x2="82%" y2="100%"><stop offset="0" stop-color="#c084fc"/><stop offset="0.42" stop-color="#7c3aed"/><stop offset="0.88" stop-color="#4c1d95"/><stop offset="1" stop-color="#3b0764"/></linearGradient>`,detail:`<ellipse cx="-44" cy="-42" rx="18" ry="13.5" transform="rotate(-24 -44 -42)" fill="#ec4899" opacity="0.9"/><ellipse cx="44" cy="-42" rx="18" ry="13.5" transform="rotate(24 44 -42)" fill="#ec4899" opacity="0.9"/><path d="M-15,-22 L-11,-50 L0,-34 L11,-50 L15,-22" fill="none" stroke="#ffffff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>`};case"greatball":return{grad:`<linearGradient id="pb-top" x1="18%" y1="0%" x2="82%" y2="100%"><stop offset="0" stop-color="#60a5fa"/><stop offset="0.45" stop-color="#2563eb"/><stop offset="1" stop-color="#1e3a8a"/></linearGradient>`,detail:`<path d="M-66,-28 L-30,-56 L-21,-45 L-57,-17 Z" fill="#f43f5e" opacity="0.94"/><path d="M66,-28 L30,-56 L21,-45 L57,-17 Z" fill="#f43f5e" opacity="0.94"/>`};case"ultraball":return{grad:`<linearGradient id="pb-top" x1="18%" y1="0%" x2="82%" y2="100%"><stop offset="0" stop-color="#3f4a5e"/><stop offset="0.48" stop-color="#1e2433"/><stop offset="1" stop-color="#0b0f1a"/></linearGradient>`,detail:`<path d="M-24,-78 L-24,-40 Q-24,-22 0,-22 Q24,-22 24,-40 L24,-78 L12,-81 L12,-41 Q12,-32 0,-32 Q-12,-32 -12,-41 L-12,-81 Z" fill="#f6c851" opacity="0.96"/>`};default:return{grad:`<linearGradient id="pb-top" x1="18%" y1="0%" x2="82%" y2="100%"><stop offset="0" stop-color="#fb7185"/><stop offset="0.38" stop-color="#e11d48"/><stop offset="0.85" stop-color="#9f1239"/><stop offset="1" stop-color="#7f1d1d"/></linearGradient>`,detail:""}}}function pokeball(ctx,style){if(style==="none")return EMPTY_PART;const p=ctx.palette;const isWait=ctx.mode==="waiting";const isErr=ctx.mode==="error";const isTool=ctx.mode==="tool";const still=ctx.speedScale===0;const ringMain=isWait?p.waitMain:isErr?p.errMain:p.beamA;const ringSub=isWait?p.waitSub:isErr?p.errHot:p.beamB;const coreLight=isWait?p.waitHot:isErr?p.errHot:p.beamBright;const coreMid=isWait?p.waitSub:isErr?p.errMain:p.beamA;const dome=topDome(style);const tickColor=p.mode==="light"?p.inkDark:ICE;const defs=`<radialGradient id="pb-aura" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${coreLight}" stop-opacity="${isWait||isErr?.46:p.mode==="light"?.24:.3}"/><stop offset="0.42" stop-color="${ringSub}" stop-opacity="${isWait||isErr?.2:p.mode==="light"?.12:.14}"/><stop offset="1" stop-color="${ringSub}" stop-opacity="0"/></radialGradient>`+dome.grad+`<linearGradient id="pb-bot" x1="22%" y1="0%" x2="78%" y2="100%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.52" stop-color="#dce4f0"/><stop offset="0.88" stop-color="#94a3b8"/><stop offset="1" stop-color="#64748b"/></linearGradient><radialGradient id="pb-btn" cx="40%" cy="35%" r="65%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.42" stop-color="${coreLight}"/><stop offset="1" stop-color="${coreMid}"/></radialGradient>`;const spinA=isTool?13:isWait?42:isErr?18:28;const spinB=isTool?8:isWait?30:isErr?11:17;const spinC=isTool?5:isWait?20:isErr?7:11;let css="";const animated=[];if(!still){css+=`@keyframes pb-spin-cw{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}@keyframes pb-spin-ccw{0%{transform:rotate(0deg)}100%{transform:rotate(-360deg)}}@keyframes pb-breathe{0%{opacity:0.58}50%{opacity:1}100%{opacity:0.58}}@keyframes pb-float{0%{transform:translate(0px,0px)}50%{transform:translate(0px,-7px)}100%{transform:translate(0px,0px)}}@keyframes pb-wobble{0%{transform:rotate(0deg)}14%{transform:rotate(-12deg)}28%{transform:rotate(10deg)}42%{transform:rotate(-6deg)}56%{transform:rotate(3deg)}68%{transform:rotate(0deg)}100%{transform:rotate(0deg)}}@keyframes pb-shake{0%{transform:translate(0px,0px)}20%{transform:translate(-5px,1px)}40%{transform:translate(5px,-1px)}60%{transform:translate(-4px,0px)}80%{transform:translate(4px,0px)}100%{transform:translate(0px,0px)}}@keyframes pb-ping{0%{transform:scale(0.68);opacity:0.88}100%{transform:scale(1.68);opacity:0}}.pb-ring-a{animation:pb-spin-cw ${dur(spinA,ctx.speedScale)} linear infinite}.pb-ring-b{animation:pb-spin-ccw ${dur(spinB,ctx.speedScale)} linear infinite}.pb-ring-c{animation:pb-spin-cw ${dur(spinC,ctx.speedScale)} linear infinite}.pb-aura{animation:pb-breathe ${dur(isWait||isErr?1.8:isTool?1.6:4,ctx.speedScale)} ease-in-out infinite}.pb-btn-glow{animation:pb-breathe ${dur(isWait||isErr?1.1:isTool?1:2.6,ctx.speedScale)} ease-in-out infinite}`;animated.push(".pb-ring-a",".pb-ring-b",".pb-ring-c",".pb-aura",".pb-btn-glow",".pb-body");if(isWait){css+=`.pb-body{animation:pb-wobble ${dur(2.8,ctx.speedScale)} ease-in-out infinite}.pb-ping-a{animation:pb-ping ${dur(2.4,ctx.speedScale)} ease-out infinite}.pb-ping-b{animation:pb-ping ${dur(2.4,ctx.speedScale)} ease-out 1.2s infinite}`;animated.push(".pb-ping-a",".pb-ping-b")}else if(isErr){css+=`.pb-body{animation:pb-shake ${dur(.7,ctx.speedScale)} ease-in-out infinite}.pb-err-a{animation:pb-ping ${dur(1.5,ctx.speedScale)} ease-out infinite}`;animated.push(".pb-err-a")}else{css+=`.pb-body{animation:pb-float ${dur(isTool?2.6:5.4,ctx.speedScale)} ease-in-out infinite}`}}const ringsSvg=`<g class="pb-ring-a"><circle r="212" fill="none" stroke="${ringMain}" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="88 24 8 24"/><circle r="194" fill="none" stroke="${ringSub}" stroke-opacity="${isTool?.72:.48}" stroke-width="2.2" stroke-dasharray="155 150 54 150" stroke-linecap="round"/>`+ticks(178,72,4.5,1.1,tickColor,p.mode==="light"?.22:.28)+`<g transform="translate(0 -194)"><path d="${fourPointStar(6.5,2)}" fill="${coreLight}" opacity="0.88"/></g><g transform="translate(0 194)"><path d="${fourPointStar(4.8,1.5)}" fill="${ringSub}" opacity="0.72"/></g></g><g class="pb-ring-b"><circle r="154" fill="none" stroke="${ringMain}" stroke-opacity="${isTool?.85:.62}" stroke-width="2.2" stroke-dasharray="116 88 32 88" stroke-linecap="round"/><circle r="144" fill="none" stroke="${tickColor}" stroke-opacity="0.2" stroke-width="0.9" stroke-dasharray="3 11"/><circle cx="154" cy="0" r="3.2" fill="${coreLight}"/><circle cx="-154" cy="0" r="2.6" fill="${ringSub}"/></g><g class="pb-ring-c"><circle r="118" fill="none" stroke="${coreLight}" stroke-opacity="0.48" stroke-width="1.6" stroke-dasharray="62 66 22 66" stroke-linecap="round"/><circle cx="0" cy="-118" r="3.4" fill="#ffffff" opacity="0.9"/></g>`;const pingSvg=isWait?`<circle class="pb-ping-a" r="126" fill="none" stroke="${p.waitHot}" stroke-width="2.4"/><circle class="pb-ping-b" r="126" fill="none" stroke="${p.waitSub}" stroke-width="1.8"/>`:isErr?`<circle class="pb-err-a" r="126" fill="none" stroke="${p.errMain}" stroke-width="2.8"/>`:"";const ballSvg=`<g class="pb-body"><circle r="86" fill="none" stroke="${coreLight}" stroke-opacity="0.42" stroke-width="2"/><path d="M-84,0 A84,84 0 0,1 84,0 L-84,0 Z" fill="url(#pb-top)"/>`+dome.detail+`<path d="M-64,-24 A68,68 0 0,1 -4,-70 A58,58 0 0,0 -50,-18 Z" fill="#ffffff" opacity="0.34"/><ellipse cx="-44" cy="-44" rx="13" ry="5.5" transform="rotate(-38 -44 -44)" fill="#ffffff" opacity="0.58"/><path d="M-84,0 A84,84 0 0,0 84,0 L-84,0 Z" fill="url(#pb-bot)"/><path d="M-74,26 A78,78 0 0,0 74,26 A84,84 0 0,1 -74,26 Z" fill="#334155" opacity="0.28"/><circle r="84" fill="none" stroke="${p.inkDark}" stroke-width="4.2"/><circle r="80.5" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1"/><rect x="-84" y="-7.5" width="168" height="15" fill="${p.inkDark}"/><line x1="-81" y1="-7.5" x2="81" y2="-7.5" stroke="#334155" stroke-width="1"/><line x1="-81" y1="7.5" x2="81" y2="7.5" stroke="#475569" stroke-opacity="0.55" stroke-width="0.9"/><circle r="27" fill="${p.inkDark}"/><circle r="21.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.4"/><circle class="pb-btn-glow" r="14.5" fill="url(#pb-btn)"/><circle cx="-4" cy="-4" r="3.4" fill="#ffffff" opacity="0.9"/><path d="M0,-21 L1.6,-3 L19,0 L1.6,3 L0,21 L-1.6,3 L-19,0 L-1.6,-3 Z" fill="#ffffff" opacity="0.32"/></g>`;return{defs,css,animated,still:".pb-aura{opacity:0.7}.pb-btn-glow{opacity:0.9}",svg:`<circle class="pb-aura" r="260" fill="url(#pb-aura)"/>${ringsSvg}${pingSvg}${ballSvg}`}}function seeded(seed){let state=seed>>>0;const next=()=>{state=state+1831565813>>>0;let t=Math.imul(state^state>>>15,1|state);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};return{next,pick:(min,max)=>min+next()*(max-min)}}var STAR_SPEC=(()=>{const r=seeded(251);const items=[];for(let i=0;i<42;i++){const big=i<11;items.push({x:Math.round(r.pick(35,1565)),y:Math.round(r.pick(28,big?490:620)),s:big?Number(r.pick(4.2,8.2).toFixed(1)):Number(r.pick(.9,2).toFixed(1)),big,dur:Number(r.pick(3,7.2).toFixed(2)),delay:Number(r.pick(0,4.8).toFixed(2)),colorIdx:Math.floor(r.next()*5)})}return items})();var COMET_SPEC=[{x:1460,y:65,len:290,dx:-560,dy:255,dur:6.2,delay:.2,w:2.6},{x:1210,y:38,len:210,dx:-440,dy:205,dur:7.4,delay:2.6,w:2},{x:1560,y:215,len:250,dx:-520,dy:240,dur:5.8,delay:4.1,w:2.2},{x:960,y:55,len:175,dx:-380,dy:175,dur:8.1,delay:1.5,w:1.6},{x:1350,y:150,len:195,dx:-410,dy:190,dur:6.8,delay:5,w:1.8}];var PETAL_SPEC=[{x:940,y:120,dx:-120,dy:210,dur:9.5,delay:0,s:7.5},{x:1120,y:75,dx:-145,dy:240,dur:11.2,delay:1.8,s:6.2},{x:1320,y:155,dx:-110,dy:195,dur:8.8,delay:3.1,s:8},{x:1470,y:110,dx:-135,dy:230,dur:10.4,delay:.9,s:6.8},{x:1040,y:260,dx:-100,dy:185,dur:9.2,delay:4.4,s:5.8},{x:1410,y:290,dx:-125,dy:210,dur:10.8,delay:2.5,s:7}];function sky(ctx,style){const p=ctx.palette;const isLight=p.mode==="light";const isWait=ctx.mode==="waiting";const isErr=ctx.mode==="error";const isTool=ctx.mode==="tool";const still=ctx.speedScale===0;const c1=isWait?p.waitHot:isErr?p.errHot:p.beamA;const c2=isWait?p.waitSub:isErr?p.errMain:p.beamB;const c3=isWait?p.waitMain:isErr?p.errMain:p.beamC;const speedMul=isTool?.68:isWait?.8:1;const defs=`<radialGradient id="nebula-bloom" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${c1}" stop-opacity="${isLight?.22:.16}"/><stop offset="0.48" stop-color="${c2}" stop-opacity="${isLight?.12:.09}"/><stop offset="1" stop-color="${c2}" stop-opacity="0"/></radialGradient><linearGradient id="aur-silk-1" x1="0%" y1="0%" x2="100%" y2="12%"><stop offset="0" stop-color="${c1}" stop-opacity="0"/><stop offset="0.22" stop-color="${c1}" stop-opacity="${isLight?.2:.16}"/><stop offset="0.52" stop-color="${c2}" stop-opacity="${isLight?.28:.26}"/><stop offset="0.78" stop-color="${c3}" stop-opacity="${isLight?.24:.22}"/><stop offset="1" stop-color="${c3}" stop-opacity="0"/></linearGradient><linearGradient id="aur-silk-2" x1="0%" y1="10%" x2="100%" y2="0%"><stop offset="0" stop-color="${c3}" stop-opacity="0"/><stop offset="0.3" stop-color="${c3}" stop-opacity="${isLight?.18:.14}"/><stop offset="0.62" stop-color="${c1}" stop-opacity="${isLight?.26:.24}"/><stop offset="0.86" stop-color="${c2}" stop-opacity="${isLight?.18:.14}"/><stop offset="1" stop-color="${c2}" stop-opacity="0"/></linearGradient><linearGradient id="aur-veil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}" stop-opacity="${isLight?.22:.2}"/><stop offset="0.55" stop-color="${c2}" stop-opacity="${isLight?.12:.1}"/><stop offset="1" stop-color="${c2}" stop-opacity="0"/></linearGradient><radialGradient id="moon-corona" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${isWait?p.waitHot:p.beamBright}" stop-opacity="${isLight?.35:.42}"/><stop offset="0.38" stop-color="${c1}" stop-opacity="${isLight?.16:.18}"/><stop offset="0.7" stop-color="${c2}" stop-opacity="0.06"/><stop offset="1" stop-color="${c2}" stop-opacity="0"/></radialGradient><linearGradient id="moon-disc" x1="20%" y1="10%" x2="85%" y2="90%"><stop offset="0" stop-color="#ffffff" stop-opacity="${isLight?.92:.96}"/><stop offset="0.6" stop-color="${p.beamBright}" stop-opacity="${isLight?.65:.8}"/><stop offset="1" stop-color="${c1}" stop-opacity="0.45"/></linearGradient><linearGradient id="hill-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.hillFarTop}" stop-opacity="${isLight?.58:.72}"/><stop offset="1" stop-color="${p.hillFarBot}"/></linearGradient><linearGradient id="hill-mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.hillNearTop}" stop-opacity="${isLight?.76:.88}"/><stop offset="1" stop-color="${p.hillNearBot}"/></linearGradient><radialGradient id="valley-mist" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${c1}" stop-opacity="${isLight?.2:.14}"/><stop offset="0.55" stop-color="${c2}" stop-opacity="${isLight?.08:.05}"/><stop offset="1" stop-color="${p.hillNearBot}" stop-opacity="0"/></radialGradient><linearGradient id="hill-rim" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="${c1}" stop-opacity="0"/><stop offset="0.42" stop-color="${c1}" stop-opacity="${isLight?.35:.28}"/><stop offset="0.78" stop-color="${isWait?p.waitHot:p.beamBright}" stop-opacity="${isLight?.55:.52}"/><stop offset="1" stop-color="${c2}" stop-opacity="0.16"/></linearGradient><linearGradient id="comet-tail" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="#ffffff" stop-opacity="0.98"/><stop offset="0.22" stop-color="${p.beamBright}" stop-opacity="0.75"/><stop offset="0.65" stop-color="${c1}" stop-opacity="0.28"/><stop offset="1" stop-color="${c2}" stop-opacity="0"/></linearGradient>`;const animated=[];let css="";let stillCss="";if(!still){css+=`@keyframes star-twk{0%{opacity:${isLight?.22:.18}}50%{opacity:${isLight?.82:.94}}100%{opacity:${isLight?.22:.18}}}@keyframes moon-breathe{0%{opacity:0.72}50%{opacity:1}100%{opacity:0.72}}`+STAR_SPEC.map((s,i)=>`.st${i}{animation:star-twk ${dur(s.dur,ctx.speedScale)} ease-in-out ${s.delay}s infinite}`).join("")+`.moon-halo{animation:moon-breathe ${dur(6.5*speedMul,ctx.speedScale)} ease-in-out infinite}`;animated.push(".star",".moon-halo");stillCss+=`.star{opacity:${isLight?.52:.6}}.moon-halo{opacity:0.85}`}const starsSvg=STAR_SPEC.map((s,i)=>{const color=p.starColors[s.colorIdx];return s.big?`<g transform="translate(${s.x} ${s.y})"><path class="star st${i}" d="${fourPointStar(s.s,s.s*.24)}" fill="${color}"/></g>`:`<circle class="star st${i}" cx="${s.x}" cy="${s.y}" r="${s.s}" fill="${color}"/>`}).join("");let atmosphereSvg=`<circle cx="1185" cy="410" r="460" fill="url(#nebula-bloom)"/>`;if(style==="aurora"){if(!still){css+=`@keyframes aur-silk-a{0%{transform:translate(0px,0px);opacity:0.62}50%{transform:translate(-56px,16px);opacity:1}100%{transform:translate(0px,0px);opacity:0.62}}@keyframes aur-silk-b{0%{transform:translate(0px,0px);opacity:0.48}50%{transform:translate(52px,-14px);opacity:0.92}100%{transform:translate(0px,0px);opacity:0.48}}.aur-a{animation:aur-silk-a ${dur(18*speedMul,ctx.speedScale)} ease-in-out infinite}.aur-b{animation:aur-silk-b ${dur(23*speedMul,ctx.speedScale)} ease-in-out infinite}`;animated.push(".aur-a",".aur-b");stillCss+=".aur-a,.aur-b{opacity:0.75}"}atmosphereSvg+=`<g class="aur-a"><path d="M-120,270 C240,145 580,310 920,165 C1240,28 1480,170 1720,95 L1720,285 C1460,345 1210,210 900,320 C560,435 220,280 -120,385 Z" fill="url(#aur-silk-1)"/><path d="M-100,275 C250,152 580,315 920,172 C1240,36 1480,175 1700,104" fill="none" stroke="${c1}" stroke-opacity="${isLight?.35:.42}" stroke-width="1.8"/></g><g class="aur-b"><path d="M-120,365 C290,260 640,395 1020,255 C1320,145 1520,265 1720,195 L1720,360 C1490,425 1280,310 1000,395 C620,510 270,375 -120,455 Z" fill="url(#aur-silk-2)"/><path d="M-100,370 C295,268 640,400 1020,262 C1320,154 1520,270 1700,202" fill="none" stroke="${c3}" stroke-opacity="${isLight?.28:.32}" stroke-width="1.3"/></g><g transform="translate(1410 175) rotate(-18)"><circle class="moon-halo" r="145" fill="url(#moon-corona)"/><path d="M12,-31 A33,33 0 1,0 12,31 A25,25 0 1,1 12,-31 Z" fill="url(#moon-disc)" opacity="${isLight?.85:.96}"/></g>`;if(isLight){if(!still){css+=PETAL_SPEC.map((pt,i)=>`@keyframes pet${i}{0%{transform:translate(0px,0px) rotate(0deg);opacity:0}18%{opacity:0.75}82%{opacity:0.65}100%{transform:translate(${pt.dx}px,${pt.dy}px) rotate(145deg);opacity:0}}.pet${i}{animation:pet${i} ${dur(pt.dur*speedMul,ctx.speedScale)} ease-in-out ${pt.delay}s infinite}`).join("");animated.push(".petal");stillCss+=".petal{opacity:0.45}"}atmosphereSvg+=`<g>${PETAL_SPEC.map((pt,i)=>`<g transform="translate(${pt.x} ${pt.y})"><path class="petal pet${i}" d="M0,${-pt.s} C${(pt.s*.65).toFixed(1)},${(-pt.s*.4).toFixed(1)} ${(pt.s*.6).toFixed(1)},${(pt.s*.6).toFixed(1)} 0,${pt.s} C${(-pt.s*.6).toFixed(1)},${(pt.s*.6).toFixed(1)} ${(-pt.s*.65).toFixed(1)},${(-pt.s*.4).toFixed(1)} 0,${-pt.s} Z" fill="${i%2===0?"#f472b6":"#fbcfe8"}" opacity="0.72"/></g>`).join("")}</g>`}}else if(style==="starfall"){if(!still){css+=COMET_SPEC.map((m,i)=>`@keyframes cmt${i}{0%{transform:translate(0px,0px);opacity:0}10%{opacity:1}62%{opacity:0.88}100%{transform:translate(${m.dx}px,${m.dy}px);opacity:0}}.cmt${i}{animation:cmt${i} ${dur(m.dur*speedMul,ctx.speedScale)} ease-out ${m.delay}s infinite}`).join("");animated.push(".comet");stillCss+=".comet{opacity:0.45}"}atmosphereSvg+=`<path d="M-120,250 C340,120 780,290 1240,140 C1450,70 1600,120 1720,85 L1720,245 C1440,290 1180,210 860,310 C480,410 180,290 -120,360 Z" fill="url(#aur-silk-1)" opacity="0.58"/><g>${COMET_SPEC.map((m,i)=>`<g transform="translate(${m.x} ${m.y}) rotate(-24.5)"><g class="comet cmt${i}"><line x1="0" y1="0" x2="${m.len}" y2="0" stroke="url(#comet-tail)" stroke-width="${m.w}" stroke-linecap="round"/><line x1="8" y1="-2.2" x2="${Math.round(m.len*.68)}" y2="-4.5" stroke="${c2}" stroke-opacity="0.35" stroke-width="1.1" stroke-linecap="round"/><circle cx="0" cy="0" r="${(m.w*1.15).toFixed(1)}" fill="#ffffff"/><circle cx="0" cy="0" r="${(m.w*3.4).toFixed(1)}" fill="${p.beamBright}" opacity="0.28"/></g></g>`).join("")}</g>`}else if(style==="cybergrid"){if(!still){css+=`@keyframes grid-breathe{0%{opacity:0.2}50%{opacity:0.5}100%{opacity:0.2}}.cyber-grid{animation:grid-breathe ${dur(4.8*speedMul,ctx.speedScale)} ease-in-out infinite}`;animated.push(".cyber-grid");stillCss+=".cyber-grid{opacity:0.28}"}const hLines=[745,775,812,856,908,965].map((y,idx)=>`<line x1="${520-idx*55}" y1="${y}" x2="1600" y2="${y}" stroke="${c1}" stroke-opacity="${(.12+idx*.055).toFixed(2)}" stroke-width="1"/>`).join("");const vLines=[700,820,940,1060,1185,1310,1435,1550].map(x=>`<line x1="${1185+(x-1185)*.42}" y1="745" x2="${x}" y2="1000" stroke="${c2}" stroke-opacity="0.24" stroke-width="1"/>`).join("");atmosphereSvg+=`<g class="cyber-grid">${hLines}${vLines}<line x1="480" y1="745" x2="1600" y2="745" stroke="${p.beamBright}" stroke-opacity="0.45" stroke-width="1.4"/></g><g transform="translate(1415 170)"><circle class="moon-halo" r="130" fill="url(#moon-corona)"/><circle r="54" fill="none" stroke="${c1}" stroke-opacity="0.32" stroke-width="1.2" stroke-dasharray="14 8"/><polygon points="0,-34 34,0 0,34 -34,0" fill="${c2}" fill-opacity="0.1" stroke="${c2}" stroke-opacity="0.45" stroke-width="1.2"/></g>`}else{const ex=BALL.x;const ey=BALL.y-25;if(!still){css+=`@keyframes ripple-shimmer{0%{opacity:0.18;transform:translate(0px,0px)}50%{opacity:0.55;transform:translate(14px,0px)}100%{opacity:0.18;transform:translate(0px,0px)}}.lake-ripple{animation:ripple-shimmer ${dur(6.2*speedMul,ctx.speedScale)} ease-in-out infinite}`;animated.push(".lake-ripple");stillCss+=".lake-ripple{opacity:0.3}"}const ripples=[892,912,932,954,976].map((y,idx)=>{const w=185-idx*24;return`<line x1="${ex-w}" y1="${y}" x2="${ex+w}" y2="${y}" stroke="${c1}" stroke-opacity="${(.42-idx*.06).toFixed(2)}" stroke-width="${(2-idx*.25).toFixed(1)}" stroke-linecap="round"/>`}).join("");atmosphereSvg+=`<g transform="translate(${ex} ${ey})"><circle class="moon-halo" r="260" fill="url(#moon-corona)"/><circle r="112" fill="none" stroke="${c1}" stroke-opacity="0.58" stroke-width="2.2"/><circle r="118" fill="none" stroke="${p.beamBright}" stroke-opacity="0.25" stroke-width="7"/><circle r="108" fill="${p.skyEdge}"/><path d="M-78,-75 A109,109 0 0,1 85,-68" fill="none" stroke="${p.beamBright}" stroke-opacity="0.92" stroke-width="2.4" stroke-linecap="round"/><circle r="158" fill="none" stroke="${c2}" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="6 14"/></g><g class="lake-ripple">${ripples}</g>`}const hillsSvg=`<path d="M220,1000 C460,895 660,925 890,855 C1120,785 1340,835 1600,740 L1600,1000 Z" fill="url(#hill-far)"/><ellipse cx="1160" cy="875" rx="520" ry="105" fill="url(#valley-mist)"/><path d="M620,1000 C840,905 1040,915 1235,862 C1390,820 1495,840 1600,805 L1600,1000 Z" fill="url(#hill-mid)"/><path d="M620,1000 C840,905 1040,915 1235,862 C1390,820 1495,840 1600,805" fill="none" stroke="url(#hill-rim)" stroke-width="1.8"/>`;return{defs,css,animated,still:stillCss,svg:`<g>${starsSvg}</g>${atmosphereSvg}${hillsSvg}`}}function motes(count=16,palette=DEFAULT_SCENE_PALETTE,speedScale=1){const still=speedScale===0;const r=seeded(151);let css="";let svg="";for(let i=0;i<count;i++){const x=Math.round(r.pick(780,1540));const y=Math.round(r.pick(180,900));const rad=Number(r.pick(1.6,3.8).toFixed(1));const rise=Math.round(r.pick(42,115));const drift=Math.round(r.pick(-28,28));const baseDur=Number(r.pick(6.5,13.5).toFixed(2));const delay=Number(r.pick(0,6).toFixed(2));const color=palette.moteColors[i%palette.moteColors.length];const name=`mt${i}`;if(!still){css+=`@keyframes ${name}{0%{transform:translate(0px,0px);opacity:0}20%{opacity:0.85}80%{opacity:0.7}100%{transform:translate(${drift}px,${-rise}px);opacity:0}}.${name}{animation:${name} ${dur(baseDur,speedScale)} ease-in-out ${delay}s infinite}`}svg+=`<g transform="translate(${x} ${y})"><circle class="mote ${name}" r="${rad}" fill="${color}"${still?' opacity="0.48"':""}/></g>`}return{defs:"",css,animated:still?[]:[".mote"],still:".mote{opacity:0.45}",svg:`<g>${svg}</g>`}}function burstSparks(seed,palette=DEFAULT_SCENE_PALETTE,speedScale=1,variant="waiting"){const still=speedScale===0;const r=seeded(seed);const k=seedKey(variant==="error"?"pe":"pk",seed);const sparkColors=variant==="error"?[palette.errHot,palette.errMain,"#fb923c","#ffffff"]:[palette.waitHot||GOLD_HOT,palette.waitMain||GOLD,palette.waitSub||AMBER,palette.beamBright||CYAN_BRIGHT];const starFill=variant==="error"?palette.errHot:palette.waitHot||GOLD_HOT;const starStroke=variant==="error"?palette.errMain:palette.waitSub||AMBER;let css=still?".pk-spark{opacity:0.7}":".pk-spark{opacity:0}";let svg="";const starAngles=[-128,-90,-52];starAngles.forEach((deg,idx)=>{const rad=deg*Math.PI/180;const dist=r.pick(135,185);const tx=Math.round(Math.cos(rad)*dist);const ty=Math.round(Math.sin(rad)*dist);const sz=idx===1?15:11.5;const name=`${k}st${idx}`;if(!still){css+=`@keyframes ${name}{0%{transform:translate(0px,-40px) scale(0.3);opacity:0}20%{opacity:1}75%{opacity:0.95}100%{transform:translate(${tx}px,${ty}px) scale(1.1);opacity:0}}.${name}{animation:${name} ${dur(1.5+idx*.15,speedScale)} ease-out ${(.12*idx).toFixed(2)}s 1}`}svg+=`<g class="pk-spark ${name}"${still?` transform="translate(${tx} ${ty})"`:""}><path d="${fourPointStar(sz,sz*.34)}" fill="${starFill}" stroke="${starStroke}" stroke-width="1.2"/></g>`});const count=Math.round(r.pick(18,24));for(let i=0;i<count;i++){const a=r.pick(0,Math.PI*2);const[c,s]=[Math.cos(a),Math.sin(a)];const near=r.pick(78,102);const far=r.pick(190,340);const len=r.pick(12,26);const name=`${k}sp${i}`;const baseDur=r.pick(1.1,2);const delay=r.pick(.05,.35).toFixed(2);const color=sparkColors[Math.floor(r.next()*sparkColors.length)];if(!still){css+=`@keyframes ${name}{0%{transform:translate(${Math.round(c*near)}px,${Math.round(s*near)}px);opacity:0}12%{opacity:1}100%{transform:translate(${Math.round(c*far)}px,${Math.round(s*far)}px);opacity:0}}.${name}{animation:${name} ${dur(baseDur,speedScale)} ease-out ${delay}s 1}`}svg+=`<g class="pk-spark ${name}"${still?` transform="translate(${Math.round(c*near)} ${Math.round(s*near)})"`:""}><line x2="${(c*len).toFixed(1)}" y2="${(s*len).toFixed(1)}" stroke="${color}" stroke-width="2.4" stroke-linecap="round"/></g>`}return{defs:"",css,animated:still?[]:[".pk-spark"],svg:`<g>${svg}</g>`}}function effectivePalette(base,config){const cc=config.customColors;if(!cc)return base;return{...base,...cc.beamPrimary?{beamA:cc.beamPrimary,beamBright:cc.beamPrimary}:{},...cc.beamSecondary?{beamB:cc.beamSecondary}:{},...cc.waitingColor?{waitMain:cc.waitingColor,waitHot:cc.waitingColor}:{},...cc.accent&&!cc.beamPrimary?{beamA:cc.accent}:{}}}function buildScene(burstOrOptions){const opts=typeof burstOrOptions==="number"?{mode:"waiting",burst:burstOrOptions}:burstOrOptions??{};const config=opts.config??DEFAULT_CONFIG;const mode=opts.mode??(opts.burst!==void 0?"waiting":"working");const{scene:presetPalette,custom}=resolveThemePreset(config.preset,opts.customThemes);const palette=effectivePalette(presetPalette,config);const ctx={mode,palette,speedScale:speedFactor(config.speed)};const skyPart=sky(ctx,config.atmosphere);const beamPart=beams(ctx,config.beamStyle);const ballPart=pokeball(ctx,config.core);const buddyPart=companion(ctx,config.companion);const motePart=motes(config.atmosphere==="calm"?8:16,palette,ctx.speedScale);const burstPart=mode==="waiting"&&opts.burst!==void 0?[burstSparks(opts.burst,palette,ctx.speedScale,"waiting")]:mode==="error"&&opts.burst!==void 0?[burstSparks(opts.burst,palette,ctx.speedScale,"error")]:[];const parts=[skyPart,beamPart,ballPart,buddyPart,motePart,...burstPart];const animatedSelectors=[...new Set(parts.flatMap(p=>p.animated))];const stillDecls=parts.map(p=>p.still??"").join("");const skyCenter=mode==="waiting"?palette.skyWaitCenter:mode==="error"?palette.skyErrCenter:palette.skyCenter;const reducedBlock=animatedSelectors.length>0?`@media (prefers-reduced-motion: reduce) { ${animatedSelectors.join(", ")} { animation: none; } ${stillDecls} }`:`@media (prefers-reduced-motion: reduce) { .still-noop { opacity: 1; } }`;const customLayer=custom?.customSvg?`<g id="custom-theme-layer">${custom.customSvg}</g>`:"";return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="xMidYMid slice">
+<defs>
+  <radialGradient id="night-sky" gradientUnits="userSpaceOnUse" cx="1185" cy="420" r="1280">
+    <stop offset="0" stop-color="${skyCenter}"/>
+    <stop offset="0.45" stop-color="${palette.skyMid}"/>
+    <stop offset="1" stop-color="${palette.skyEdge}"/>
+  </radialGradient>
+  ${parts.map(p=>p.defs).join("")}
+</defs>
+<style>
+  ${parts.map(p=>p.css).join("\n  ")}
+  ${reducedBlock}
+</style>
+<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#night-sky)"/>
+${skyPart.svg}
+${motePart.svg}
+${customLayer}
+<g transform="translate(${BALL.x} ${BALL.y})">
+${ballPart.svg}
+${burstPart.map(p=>p.svg).join("\n")}
+</g>
+<g transform="translate(${PIKA.x} ${PIKA.y})">
+${buddyPart.svg}
+</g>
+${beamPart.svg}
+</svg>`}return __toCommonJS(stdin_exports);})();
 
-const WIDTH = 1600, HEIGHT = 1000;
-const BALL = { x: 1185, y: 455 }, PIKA = { x: 1385, y: 805 };
+  </script>
+  <script>
+    const { BUILTIN_PRESETS, configForPreset, resolveThemePreset, buildScene, DEFAULT_CONFIG } = window.AuroraEngine;
 
-function seeded(seed) {
-  let state = seed >>> 0;
-  const next = () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  return { next, pick: (a, b) => a + next() * (b - a) };
-}
-
-function polar(r, deg) {
-  const rad = (deg * Math.PI) / 180;
-  return (r * Math.cos(rad)).toFixed(1) + ',' + (r * Math.sin(rad)).toFixed(1);
-}
-
-function fourPointStar(rO, rI) {
-  const pts = [];
-  for (let i = 0; i < 8; i++) pts.push(polar(i % 2 === 0 ? rO : rI, i * 45 - 90));
-  return 'M' + pts[0] + ' L' + pts.slice(1).join(' L') + ' Z';
-}
-
-function speedScaleOf(speed) {
-  return speed === 'calm' ? 1.65 : speed === 'hyper' ? 0.6 : speed === 'still' ? 0 : 1.0;
-}
-
-function dur(base, scale) {
-  return Math.max(0.35, base * (scale > 0 ? scale : 1)).toFixed(2) + 's';
-}
-
-function ticks(r, count, len, w, color, op) {
-  const gap = (2 * Math.PI * r) / count - w;
-  return '<circle r="' + r + '" fill="none" stroke="' + color + '" stroke-opacity="' + op + '" stroke-width="' + len + '" stroke-dasharray="' + w + ' ' + gap.toFixed(2) + '"/>';
-}
-
-const STAR_SPEC = (() => {
-  const r = seeded(251);
-  const out = [];
-  for (let i = 0; i < 34; i++) {
-    const big = i < 9;
-    out.push({
-      x: Math.round(r.pick(40, 1560)),
-      y: Math.round(r.pick(30, big ? 520 : 620)),
-      s: big ? Number(r.pick(4.5, 8.5).toFixed(1)) : Number(r.pick(1.1, 2.3).toFixed(1)),
-      big,
-      dur: Number(r.pick(3.2, 6.8).toFixed(2)),
-      delay: Number(r.pick(0, 4.5).toFixed(2)),
-      colorIdx: Math.floor(r.next() * 5),
-    });
-  }
-  return out;
-})();
-
-const METEORS = [
-  { x: 1380, y: 70, len: 170, dur: 6.2, delay: 0.4 },
-  { x: 1120, y: 40, len: 140, dur: 7.8, delay: 2.3 },
-  { x: 1520, y: 210, len: 190, dur: 5.6, delay: 4.1 },
-  { x: 890, y: 95, len: 130, dur: 8.4, delay: 1.5 },
-];
-
-function renderSky(ctx, atmosphere) {
-  const p = ctx.palette, still = ctx.speedScale === 0;
-  const isWaiting = ctx.mode === 'waiting', isError = ctx.mode === 'error', isLight = p.mode === 'light';
-  const c1 = isWaiting ? p.waitHot : isError ? p.errHot : p.beamA;
-  const c2 = isWaiting ? p.waitSub : isError ? p.errMain : p.beamB;
-  const c3 = isWaiting ? p.waitMain : isError ? p.errHot : p.beamD;
-  const defs =
-    '<linearGradient id="aur1" x1="0%" y1="0%" x2="100%" y2="25%">' +
-    '<stop offset="0" stop-color="' + c1 + '" stop-opacity="0"/>' +
-    '<stop offset="0.32" stop-color="' + c1 + '" stop-opacity="' + (isLight ? 0.26 : 0.34) + '"/>' +
-    '<stop offset="0.65" stop-color="' + c2 + '" stop-opacity="' + (isLight ? 0.22 : 0.28) + '"/>' +
-    '<stop offset="1" stop-color="' + c3 + '" stop-opacity="0"/>' +
-    '</linearGradient>' +
-    '<linearGradient id="aur2" x1="0%" y1="15%" x2="100%" y2="0%">' +
-    '<stop offset="0" stop-color="' + c3 + '" stop-opacity="0"/>' +
-    '<stop offset="0.4" stop-color="' + c3 + '" stop-opacity="' + (isLight ? 0.2 : 0.24) + '"/>' +
-    '<stop offset="0.72" stop-color="' + c1 + '" stop-opacity="' + (isLight ? 0.22 : 0.26) + '"/>' +
-    '<stop offset="1" stop-color="' + c2 + '" stop-opacity="0"/>' +
-    '</linearGradient>' +
-    '<linearGradient id="hill-far" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + p.hillFarTop + '"/><stop offset="1" stop-color="' + p.hillFarBot + '"/></linearGradient>' +
-    '<linearGradient id="hill-near" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + p.hillNearTop + '"/><stop offset="1" stop-color="' + p.hillNearBot + '"/></linearGradient>' +
-    '<linearGradient id="hill-rim" x1="0%" y1="0%" x2="100%" y2="0%">' +
-    '<stop offset="0" stop-color="' + c1 + '" stop-opacity="0"/><stop offset="0.55" stop-color="' + c1 + '" stop-opacity="0.45"/>' +
-    '<stop offset="0.85" stop-color="' + (isWaiting ? p.waitHot : p.beamD) + '" stop-opacity="0.65"/><stop offset="1" stop-color="' + c2 + '" stop-opacity="0.2"/></linearGradient>' +
-    '<linearGradient id="meteor-grad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0" stop-color="' + c1 + '" stop-opacity="0"/><stop offset="0.7" stop-color="' + c1 + '" stop-opacity="0.75"/><stop offset="1" stop-color="#ffffff" stop-opacity="1"/></linearGradient>';
-
-  const stars = atmosphere === 'calm' ? STAR_SPEC.slice(0, 14) : STAR_SPEC;
-  const starsSvg = stars.map((s, i) => {
-    const col = p.starColors[s.colorIdx % p.starColors.length];
-    return s.big
-      ? '<g transform="translate(' + s.x + ' ' + s.y + ')"><path class="star st' + i + '" d="' + fourPointStar(s.s, s.s * 0.28) + '" fill="' + col + '"/></g>'
-      : '<circle class="star st' + i + '" cx="' + s.x + '" cy="' + s.y + '" r="' + s.s + '" fill="' + col + '"/>';
-  }).join('');
-
-  const hills =
-    '<path d="M520,1000 Q760,845 1030,875 T1600,775 L1600,1000 Z" fill="url(#hill-far)" opacity="0.85"/>' +
-    '<path d="M840,1000 Q1060,875 1275,850 T1600,815 L1600,1000 Z" fill="url(#hill-near)"/>' +
-    '<path d="M840,1000 Q1060,875 1275,850 T1600,815" fill="none" stroke="url(#hill-rim)" stroke-width="2"/>';
-
-  let extraSvg = '', extraCss = '';
-  if (atmosphere === 'aurora') {
-    if (!still) {
-      extraCss +=
-        '@keyframes aur-drift-a{0%{transform:translate(0px,0px);opacity:0.65}50%{transform:translate(-48px,14px);opacity:1}100%{transform:translate(0px,0px);opacity:0.65}}' +
-        '@keyframes aur-drift-b{0%{transform:translate(0px,0px);opacity:0.5}50%{transform:translate(42px,-12px);opacity:0.92}100%{transform:translate(0px,0px);opacity:0.5}}' +
-        '.aur-a{animation:aur-drift-a ' + dur(isWaiting ? 9 : 16, ctx.speedScale) + ' ease-in-out infinite}' +
-        '.aur-b{animation:aur-drift-b ' + dur(isWaiting ? 11 : 21, ctx.speedScale) + ' ease-in-out infinite}';
-    }
-    extraSvg =
-      '<g class="aur-a"><path d="M520,210 Q780,75 1060,155 T1580,95 L1580,255 Q1280,315 1010,245 T520,310 Z" fill="url(#aur1)"/>' +
-      '<path d="M540,218 Q790,95 1060,170 T1560,118" fill="none" stroke="' + c1 + '" stroke-opacity="0.38" stroke-width="2.2"/></g>' +
-      '<g class="aur-b"><path d="M680,320 Q960,185 1240,260 T1590,205 L1590,340 Q1290,395 1010,335 T680,400 Z" fill="url(#aur2)"/>' +
-      '<path d="M710,328 Q970,210 1240,275 T1570,226" fill="none" stroke="' + c3 + '" stroke-opacity="0.3" stroke-width="1.6"/></g>';
-  } else if (atmosphere === 'starfall') {
-    if (!still) {
-      extraCss += '@keyframes meteor-fall{0%{transform:translate(0px,0px);opacity:0}8%{opacity:0.95}35%{transform:translate(-340px,195px);opacity:0}100%{transform:translate(-340px,195px);opacity:0}}' +
-        METEORS.map((m, idx) => '.met' + idx + '{animation:meteor-fall ' + dur(m.dur, ctx.speedScale) + ' ease-out ' + dur(m.delay, ctx.speedScale) + ' infinite}').join('');
-    }
-    extraSvg = METEORS.map((m, idx) =>
-      '<g transform="translate(' + m.x + ' ' + m.y + ') rotate(150)"><g class="meteor met' + idx + '">' +
-      '<rect x="0" y="-1.5" width="' + m.len + '" height="3" rx="1.5" fill="url(#meteor-grad)"/>' +
-      '<circle cx="' + m.len + '" cy="0" r="3" fill="#ffffff"/></g></g>'
-    ).join('');
-  } else if (atmosphere === 'cybergrid') {
-    if (!still) {
-      extraCss += '@keyframes grid-pulse{0%{opacity:0.35}50%{opacity:0.75}100%{opacity:0.35}}.cg-glow{animation:grid-pulse ' + dur(isWaiting ? 2.4 : 5.2, ctx.speedScale) + ' ease-in-out infinite}';
-    }
-    const hLines = [760, 795, 838, 890, 952].map(y => '<line x1="480" y1="' + y + '" x2="1580" y2="' + y + '" stroke="' + c1 + '" stroke-opacity="0.22" stroke-width="1.2"/>').join('');
-    const vLines = [560, 720, 880, 1040, 1200, 1360, 1520].map(x => '<line x1="' + Math.round(1040 + (x - 1040) * 0.45) + '" y1="740" x2="' + x + '" y2="990" stroke="' + c2 + '" stroke-opacity="0.2" stroke-width="1.2"/>').join('');
-    extraSvg = '<g class="cg-glow"><circle cx="1410" cy="180" r="68" fill="' + c1 + '" opacity="0.16"/><circle cx="1410" cy="180" r="46" fill="none" stroke="' + c1 + '" stroke-opacity="0.55" stroke-width="2"/>' + hLines + vLines + '</g>';
-  }
-
-  const starCss = still ? '' : '@keyframes star-twk{0%{opacity:0.25}50%{opacity:0.95}100%{opacity:0.25}}' +
-    stars.map((s, i) => '.st' + i + '{animation:star-twk ' + dur(s.dur, ctx.speedScale) + ' ease-in-out ' + s.delay + 's infinite}').join('');
-
-  return { defs, css: extraCss + starCss, svg: extraSvg + '<g>' + starsSvg + '</g>' + hills };
-}
-
-function renderBeams(ctx, style) {
-  if (style === 'off') return { defs: '', css: '', svg: '' };
-  const p = ctx.palette, still = ctx.speedScale === 0;
-  let stopsH, stopsV, halo1, halo2, track;
-  if (ctx.mode === 'waiting') {
-    stopsH = '<stop offset="0" stop-color="' + p.waitSub + '" stop-opacity="0"/><stop offset="0.25" stop-color="' + p.waitSub + '" stop-opacity="0.9"/><stop offset="0.52" stop-color="' + p.waitHot + '" stop-opacity="1"/><stop offset="0.78" stop-color="' + p.waitMain + '" stop-opacity="0.92"/><stop offset="1" stop-color="' + p.waitSub + '" stop-opacity="0"/>';
-    stopsV = '<stop offset="0" stop-color="' + p.waitSub + '" stop-opacity="0"/><stop offset="0.3" stop-color="' + p.waitMain + '" stop-opacity="0.92"/><stop offset="0.55" stop-color="' + p.waitHot + '" stop-opacity="1"/><stop offset="0.8" stop-color="' + p.waitSub + '" stop-opacity="0.9"/><stop offset="1" stop-color="' + p.waitSub + '" stop-opacity="0"/>';
-    halo1 = p.waitMain; halo2 = p.waitSub; track = p.waitMain;
-  } else if (ctx.mode === 'error') {
-    stopsH = '<stop offset="0" stop-color="' + p.errMain + '" stop-opacity="0"/><stop offset="0.25" stop-color="' + p.errMain + '" stop-opacity="0.95"/><stop offset="0.5" stop-color="' + p.errHot + '" stop-opacity="1"/><stop offset="0.75" stop-color="' + p.errMain + '" stop-opacity="0.95"/><stop offset="1" stop-color="' + p.errMain + '" stop-opacity="0"/>';
-    stopsV = stopsH;
-    halo1 = p.errMain; halo2 = p.errHot; track = p.errMain;
-  } else {
-    const b = ctx.mode === 'tool' ? 1 : 0.94;
-    stopsH = '<stop offset="0" stop-color="' + p.beamA + '" stop-opacity="0"/><stop offset="0.18" stop-color="' + p.beamBright + '" stop-opacity="' + b + '"/><stop offset="0.45" stop-color="' + p.beamB + '" stop-opacity="' + b + '"/><stop offset="0.72" stop-color="' + p.beamC + '" stop-opacity="0.88"/><stop offset="0.88" stop-color="' + p.beamD + '" stop-opacity="' + b + '"/><stop offset="1" stop-color="' + p.beamD + '" stop-opacity="0"/>';
-    stopsV = '<stop offset="0" stop-color="' + p.beamB + '" stop-opacity="0"/><stop offset="0.22" stop-color="' + p.beamD + '" stop-opacity="0.9"/><stop offset="0.55" stop-color="' + p.beamBright + '" stop-opacity="' + b + '"/><stop offset="0.82" stop-color="' + p.beamB + '" stop-opacity="0.9"/><stop offset="1" stop-color="' + p.beamC + '" stop-opacity="0"/>';
-    halo1 = p.beamA; halo2 = p.beamB; track = ctx.mode === 'tool' ? p.beamBright : p.beamA;
-  }
-  const hb = ctx.mode === 'waiting' || ctx.mode === 'error' ? 0.44 : ctx.mode === 'tool' ? 0.42 : p.mode === 'light' ? 0.24 : 0.34;
-  const defs =
-    '<linearGradient id="beam-h" x1="0%" y1="0%" x2="100%" y2="0%">' + stopsH + '</linearGradient>' +
-    '<linearGradient id="beam-v" x1="0%" y1="0%" x2="0%" y2="100%">' + stopsV + '</linearGradient>' +
-    '<radialGradient id="corner-a" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="' + halo1 + '" stop-opacity="' + hb + '"/><stop offset="0.55" stop-color="' + halo2 + '" stop-opacity="' + (hb * 0.42).toFixed(2) + '"/><stop offset="1" stop-color="' + halo2 + '" stop-opacity="0"/></radialGradient>' +
-    '<radialGradient id="corner-b" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="' + halo2 + '" stop-opacity="' + (hb * 0.9).toFixed(2) + '"/><stop offset="0.55" stop-color="' + halo1 + '" stop-opacity="' + (hb * 0.38).toFixed(2) + '"/><stop offset="1" stop-color="' + halo1 + '" stop-opacity="0"/></radialGradient>';
-
-  const to = style === 'minimal' ? 0.16 : style === 'cyber' ? 0.32 : 0.22;
-  const trackSvg =
-    '<line x1="22" y1="7" x2="1578" y2="7" stroke="' + track + '" stroke-opacity="' + to + '" stroke-width="1.5"/>' +
-    '<line x1="1593" y1="22" x2="1593" y2="978" stroke="' + track + '" stroke-opacity="' + to + '" stroke-width="1.5"/>' +
-    '<line x1="22" y1="993" x2="1578" y2="993" stroke="' + track + '" stroke-opacity="' + to + '" stroke-width="1.5"/>' +
-    '<line x1="7" y1="22" x2="7" y2="978" stroke="' + track + '" stroke-opacity="' + to + '" stroke-width="1.5"/>';
-
-  if (style === 'minimal') {
-    const css = still ? '' :
-      '@keyframes composer-sweep{0%{transform:translate(-360px,0px);opacity:0}25%{opacity:0.65}75%{opacity:0.65}100%{transform:translate(1080px,0px);opacity:0}}' +
-      '@keyframes corner-pulse{0%{opacity:0.32}50%{opacity:0.72}100%{opacity:0.32}}' +
-      '.b-sweep{animation:composer-sweep ' + dur(ctx.mode === 'working' ? 6.8 : 3.8, ctx.speedScale) + ' ease-in-out infinite}' +
-      '.b-corner{animation:corner-pulse ' + dur(ctx.mode === 'working' ? 6.2 : 2.6, ctx.speedScale) + ' ease-in-out infinite}';
-    const svg = '<circle class="b-corner" cx="120" cy="80" r="190" fill="url(#corner-a)"/><circle class="b-corner" cx="1480" cy="910" r="210" fill="url(#corner-b)"/>' + trackSvg +
-      '<g transform="translate(180 946)"><rect x="0" y="0" width="960" height="1.5" rx="0.75" fill="' + track + '" opacity="0.16"/><g class="b-sweep"><rect x="0" y="-4" width="320" height="9" rx="4.5" fill="url(#beam-h)" opacity="0.22"/><rect x="40" y="-1" width="240" height="2.6" rx="1.3" fill="url(#beam-h)"/></g></g>';
-    return { defs, css, svg };
-  }
-
-  const baseCycle = ctx.mode === 'error' ? 2.8 : ctx.mode === 'waiting' ? 4.2 : ctx.mode === 'tool' ? 4.0 : style === 'cyber' ? 4.4 : 6.4;
-  const cycleSec = Math.max(0.8, baseCycle * (ctx.speedScale > 0 ? ctx.speedScale : 1));
-  const q1 = (cycleSec * 0.25).toFixed(2), q2 = (cycleSec * 0.5).toFixed(2), q3 = (cycleSec * 0.75).toFixed(2);
-  const beamW = style === 'cyber' ? 380 : style === 'pulse' ? 620 : 520;
-  const beamH = style === 'cyber' ? 280 : style === 'pulse' ? 440 : 380;
-  const ct = style === 'cyber' ? 3.2 : style === 'pulse' ? 5.2 : 4.5;
-  const at = style === 'cyber' ? 9 : style === 'pulse' ? 16 : 12;
-
-  const sweepDur = dur(ctx.mode === 'working' ? (style === 'cyber' ? 3.8 : 5.2) : 3.2, ctx.speedScale);
-  const css = still ? '' :
-    '@keyframes flow-top{0%{transform:translate(-' + beamW + 'px,0px);opacity:0}12%{opacity:1}82%{opacity:1}100%{transform:translate(1640px,0px);opacity:0}}' +
-    '@keyframes flow-right{0%{transform:translate(0px,-' + beamH + 'px);opacity:0}14%{opacity:1}82%{opacity:1}100%{transform:translate(0px,1040px);opacity:0}}' +
-    '@keyframes flow-bottom{0%{transform:translate(1640px,0px);opacity:0}12%{opacity:1}82%{opacity:1}100%{transform:translate(-' + beamW + 'px,0px);opacity:0}}' +
-    '@keyframes flow-left{0%{transform:translate(0px,1040px);opacity:0}14%{opacity:1}82%{opacity:1}100%{transform:translate(0px,-' + beamH + 'px);opacity:0}}' +
-    '@keyframes composer-sweep{0%{transform:translate(-420px,0px);opacity:0}20%{opacity:' + (ctx.mode === 'working' ? 0.85 : 0.96) + '}80%{opacity:' + (ctx.mode === 'working' ? 0.85 : 0.96) + '}100%{transform:translate(1120px,0px);opacity:0}}' +
-    '@keyframes corner-pulse{0%{opacity:0.45}50%{opacity:0.95}100%{opacity:0.45}}' +
-    '.b-top{animation:flow-top ' + cycleSec.toFixed(2) + 's linear infinite}' +
-    '.b-right{animation:flow-right ' + cycleSec.toFixed(2) + 's linear ' + (style === 'pulse' ? '0s' : q1 + 's') + ' infinite}' +
-    '.b-bottom{animation:flow-bottom ' + cycleSec.toFixed(2) + 's linear ' + (style === 'pulse' ? '0s' : q2 + 's') + ' infinite}' +
-    '.b-left{animation:flow-left ' + cycleSec.toFixed(2) + 's linear ' + (style === 'pulse' ? q2 + 's' : q3 + 's') + ' infinite}' +
-    '.b-sweep{animation:composer-sweep ' + sweepDur + ' ease-in-out infinite}' +
-    '.b-corner{animation:corner-pulse ' + dur(ctx.mode === 'working' ? 4.8 : 2.0, ctx.speedScale) + ' ease-in-out infinite}';
-
-  const extra = style === 'cyber'
-    ? '<g stroke="' + track + '" stroke-opacity="0.62" stroke-width="2.2" fill="none" stroke-linecap="square"><path d="M16,58 L16,16 L58,16"/><path d="M1542,16 L1584,16 L1584,58"/><path d="M1584,942 L1584,984 L1542,984"/><path d="M58,984 L16,984 L16,942"/></g>'
-    : style === 'pulse'
-      ? '<rect class="b-corner" x="2" y="280" width="8" height="440" rx="4" fill="url(#beam-v)" opacity="0.55"/><rect class="b-corner" x="1590" y="280" width="8" height="440" rx="4" fill="url(#beam-v)" opacity="0.55"/>'
-      : '';
-
-  const svg =
-    '<circle class="b-corner" cx="110" cy="70" r="240" fill="url(#corner-a)"/><circle class="b-corner" cx="1490" cy="90" r="260" fill="url(#corner-b)"/><circle class="b-corner" cx="1480" cy="920" r="250" fill="url(#corner-a)"/><circle class="b-corner" cx="130" cy="920" r="230" fill="url(#corner-b)"/>' +
-    trackSvg + extra +
-    '<g class="b-top"><rect x="0" y="2" width="' + beamW + '" height="' + at + '" rx="' + (at / 2) + '" fill="url(#beam-h)" opacity="0.35"/><rect x="30" y="5" width="' + (beamW - 60) + '" height="' + ct + '" rx="' + (ct / 2) + '" fill="url(#beam-h)"/></g>' +
-    '<g class="b-right"><rect x="' + (1598 - at) + '" y="0" width="' + at + '" height="' + beamH + '" rx="' + (at / 2) + '" fill="url(#beam-v)" opacity="0.35"/><rect x="' + (1595 - ct) + '" y="20" width="' + ct + '" height="' + (beamH - 40) + '" rx="' + (ct / 2) + '" fill="url(#beam-v)"/></g>' +
-    '<g class="b-bottom"><rect x="0" y="' + (998 - at) + '" width="' + beamW + '" height="' + at + '" rx="' + (at / 2) + '" fill="url(#beam-h)" opacity="0.35"/><rect x="30" y="' + (995 - ct) + '" width="' + (beamW - 60) + '" height="' + ct + '" rx="' + (ct / 2) + '" fill="url(#beam-h)"/></g>' +
-    '<g class="b-left"><rect x="2" y="0" width="' + at + '" height="' + beamH + '" rx="' + (at / 2) + '" fill="url(#beam-v)" opacity="0.35"/><rect x="5" y="20" width="' + ct + '" height="' + (beamH - 40) + '" rx="' + (ct / 2) + '" fill="url(#beam-v)"/></g>' +
-    '<g transform="translate(180 946)"><rect x="0" y="0" width="960" height="2" rx="1" fill="' + track + '" opacity="0.16"/><g class="b-sweep"><rect x="0" y="-6" width="360" height="14" rx="7" fill="url(#beam-h)" opacity="0.28"/><rect x="35" y="-1.5" width="290" height="4" rx="2" fill="url(#beam-h)"/></g></g>';
-  return { defs, css, svg };
-}
-
-function renderCore(ctx, style) {
-  if (style === 'none') return { defs: '', css: '', svg: '' };
-  const p = ctx.palette, still = ctx.speedScale === 0;
-  const isWaiting = ctx.mode === 'waiting', isError = ctx.mode === 'error', isTool = ctx.mode === 'tool';
-  const ringMain = isWaiting ? p.waitMain : isError ? p.errMain : p.beamA;
-  const ringSub = isWaiting ? p.waitSub : isError ? p.errHot : p.beamB;
-  const coreLight = isWaiting ? p.waitHot : isError ? p.errHot : p.beamBright;
-  const coreMid = isWaiting ? p.waitSub : isError ? p.errMain : p.beamA;
-  const tickColor = p.mode === 'light' ? p.inkDark : '#e0f2fe';
-
-  let domeGrad, domeDetail = '';
-  if (style === 'masterball') {
-    domeGrad = '<linearGradient id="pb-top" x1="20%" y1="0%" x2="80%" y2="100%"><stop offset="0" stop-color="#a855f7"/><stop offset="0.48" stop-color="#7e22ce"/><stop offset="1" stop-color="#4c1d95"/></linearGradient>';
-    domeDetail = '<ellipse cx="-44" cy="-42" rx="19" ry="15" transform="rotate(-24 -44 -42)" fill="#ec4899" opacity="0.92"/><ellipse cx="44" cy="-42" rx="19" ry="15" transform="rotate(24 44 -42)" fill="#ec4899" opacity="0.92"/><path d="M-21,-30 L-15,-56 L0,-38 L15,-56 L21,-30" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>';
-  } else if (style === 'greatball') {
-    domeGrad = '<linearGradient id="pb-top" x1="20%" y1="0%" x2="80%" y2="100%"><stop offset="0" stop-color="#38bdf8"/><stop offset="0.48" stop-color="#2563eb"/><stop offset="1" stop-color="#1e3a8a"/></linearGradient>';
-    domeDetail = '<path d="M-68,-38 L-34,-68 L-20,-54 L-54,-22 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.4"/><path d="M68,-38 L34,-68 L20,-54 L54,-22 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.4"/>';
-  } else if (style === 'ultraball') {
-    domeGrad = '<linearGradient id="pb-top" x1="20%" y1="0%" x2="80%" y2="100%"><stop offset="0" stop-color="#334155"/><stop offset="0.48" stop-color="#1e293b"/><stop offset="1" stop-color="#090d16"/></linearGradient>';
-    domeDetail = '<path d="M-54,-8 L-54,-54 Q-44,-66 -32,-70 L-32,-8 Z" fill="#facc15" opacity="0.95"/><path d="M54,-8 L54,-54 Q44,-66 32,-70 L32,-8 Z" fill="#facc15" opacity="0.95"/><rect x="-34" y="-58" width="68" height="14" rx="4" fill="#facc15" opacity="0.95"/>';
-  } else {
-    domeGrad = '<linearGradient id="pb-top" x1="20%" y1="0%" x2="80%" y2="100%"><stop offset="0" stop-color="#ff6b6b"/><stop offset="0.42" stop-color="#ef4444"/><stop offset="1" stop-color="#b91c1c"/></linearGradient>';
-  }
-
-  const defs =
-    '<radialGradient id="pb-aura" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="' + coreLight + '" stop-opacity="' + (isWaiting || isError ? 0.52 : isTool ? 0.48 : 0.36) + '"/><stop offset="0.45" stop-color="' + ringSub + '" stop-opacity="' + (isWaiting || isError ? 0.24 : 0.16) + '"/><stop offset="1" stop-color="' + ringSub + '" stop-opacity="0"/></radialGradient>' +
-    domeGrad +
-    '<linearGradient id="pb-bot" x1="25%" y1="0%" x2="75%" y2="100%"><stop offset="0" stop-color="#f8fafc"/><stop offset="0.6" stop-color="#cbd5e1"/><stop offset="1" stop-color="#7c8da6"/></linearGradient>' +
-    '<radialGradient id="pb-btn" cx="42%" cy="38%" r="60%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.45" stop-color="' + coreLight + '"/><stop offset="1" stop-color="' + coreMid + '"/></radialGradient>';
-
-  const bodyAnim = isWaiting
-    ? '.pb-body{animation:pb-wobble ' + dur(2.8, ctx.speedScale) + ' ease-in-out infinite}.pb-ping-a{animation:pb-ping ' + dur(2.4, ctx.speedScale) + ' ease-out infinite}.pb-ping-b{animation:pb-ping ' + dur(2.4, ctx.speedScale) + ' ease-out ' + dur(1.2, ctx.speedScale) + ' infinite}'
-    : isError
-      ? '.pb-body{animation:pb-shake ' + dur(1.4, ctx.speedScale) + ' ease-in-out infinite}.pb-err-a{animation:pb-ping ' + dur(1.6, ctx.speedScale) + ' ease-out infinite}.pb-err-b{animation:pb-ping ' + dur(1.6, ctx.speedScale) + ' ease-out ' + dur(0.8, ctx.speedScale) + ' infinite}'
-      : '.pb-body{animation:pb-float ' + dur(isTool ? 2.6 : 5.2, ctx.speedScale) + ' ease-in-out infinite}';
-
-  const css = still ? '' :
-    '@keyframes pb-spin-cw{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}' +
-    '@keyframes pb-spin-ccw{0%{transform:rotate(0deg)}100%{transform:rotate(-360deg)}}' +
-    '@keyframes pb-breathe{0%{opacity:0.55}50%{opacity:1}100%{opacity:0.55}}' +
-    '@keyframes pb-float{0%{transform:translate(0px,0px)}50%{transform:translate(0px,-8px)}100%{transform:translate(0px,0px)}}' +
-    '@keyframes pb-wobble{0%{transform:rotate(0deg)}14%{transform:rotate(-13deg)}28%{transform:rotate(11deg)}42%{transform:rotate(-7deg)}56%{transform:rotate(4deg)}68%{transform:rotate(0deg)}100%{transform:rotate(0deg)}}' +
-    '@keyframes pb-shake{0%{transform:translate(0px,0px)}12%{transform:translate(-7px,2px)}24%{transform:translate(7px,-2px)}36%{transform:translate(-5px,-1px)}48%{transform:translate(5px,1px)}60%{transform:translate(0px,0px)}100%{transform:translate(0px,0px)}}' +
-    '@keyframes pb-ping{0%{transform:scale(0.65);opacity:0.9}100%{transform:scale(1.65);opacity:0}}' +
-    '.pb-ring-a{animation:pb-spin-cw ' + dur(isWaiting ? 42 : isTool ? 12 : isError ? 18 : 26, ctx.speedScale) + ' linear infinite}' +
-    '.pb-ring-b{animation:pb-spin-ccw ' + dur(isWaiting ? 30 : isTool ? 7.5 : isError ? 11 : 16, ctx.speedScale) + ' linear infinite}' +
-    '.pb-ring-c{animation:pb-spin-cw ' + dur(isWaiting ? 20 : isTool ? 4.8 : isError ? 7 : 10, ctx.speedScale) + ' linear infinite}' +
-    '.pb-aura{animation:pb-breathe ' + dur(isWaiting || isError ? 1.9 : isTool ? 1.6 : 3.8, ctx.speedScale) + ' ease-in-out infinite}' +
-    '.pb-btn-glow{animation:pb-breathe ' + dur(isWaiting || isError ? 1.1 : isTool ? 0.9 : 2.4, ctx.speedScale) + ' ease-in-out infinite}' + bodyAnim;
-
-  const rings =
-    '<g class="pb-ring-a"><circle r="196" fill="none" stroke="' + ringMain + '" stroke-opacity="0.22" stroke-width="1.2" stroke-dasharray="72 18 10 18"/><circle r="184" fill="none" stroke="' + ringSub + '" stroke-opacity="0.58" stroke-width="3" stroke-dasharray="145 144 65 144" stroke-linecap="round"/>' + ticks(170, 60, 6, 1.4, tickColor, 0.35) + '</g>' +
-    '<g class="pb-ring-b"><circle r="152" fill="none" stroke="' + ringMain + '" stroke-opacity="0.72" stroke-width="2.6" stroke-dasharray="110 81 36 81" stroke-linecap="round"/><circle r="142" fill="none" stroke="' + tickColor + '" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="4 10"/></g>' +
-    '<g class="pb-ring-c"><circle r="118" fill="none" stroke="' + coreLight + '" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="58 65 24 65" stroke-linecap="round"/><circle cx="118" cy="0" r="4.5" fill="' + coreLight + '"/><circle cx="-118" cy="0" r="3.5" fill="' + ringSub + '"/></g>';
-
-  const ping = isWaiting
-    ? '<circle class="pb-ping-a" r="128" fill="none" stroke="' + p.waitHot + '" stroke-width="2.6"/><circle class="pb-ping-b" r="128" fill="none" stroke="' + p.waitSub + '" stroke-width="2"/>'
-    : isError
-      ? '<circle class="pb-err-a" r="124" fill="none" stroke="' + p.errHot + '" stroke-width="2.8" stroke-dasharray="18 12"/><circle class="pb-err-b" r="124" fill="none" stroke="' + p.errMain + '" stroke-width="2.2"/>'
-      : '';
-
-  const ball =
-    '<g class="pb-body"><circle r="86" fill="none" stroke="' + coreLight + '" stroke-opacity="0.45" stroke-width="2.4"/>' +
-    '<path d="M-84,0 A84,84 0 0,1 84,0 L-84,0 Z" fill="url(#pb-top)"/>' + domeDetail +
-    '<path d="M-58,-34 A64,64 0 0,1 -6,-68 A56,56 0 0,0 -46,-26 Z" fill="#ffffff" opacity="0.42"/>' +
-    '<ellipse cx="-44" cy="-42" rx="12" ry="6" transform="rotate(-38 -44 -42)" fill="#ffffff" opacity="0.55"/>' +
-    '<path d="M-84,0 A84,84 0 0,0 84,0 L-84,0 Z" fill="url(#pb-bot)"/>' +
-    '<path d="M-74,28 A78,78 0 0,0 74,28 A84,84 0 0,1 -74,28 Z" fill="#334155" opacity="0.32"/>' +
-    '<circle r="84" fill="none" stroke="' + p.inkDark + '" stroke-width="4.5"/>' +
-    '<rect x="-84" y="-8" width="168" height="16" fill="' + p.inkDark + '"/>' +
-    '<line x1="-82" y1="-8" x2="82" y2="-8" stroke="#334155" stroke-width="1"/>' +
-    '<circle r="27" fill="' + p.inkDark + '"/><circle r="21" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.5"/>' +
-    '<circle class="pb-btn-glow" r="14.5" fill="url(#pb-btn)"/><circle cx="-4" cy="-4" r="3.5" fill="#ffffff" opacity="0.85"/></g>';
-
-  return { defs, css, svg: '<circle class="pb-aura" r="245" fill="url(#pb-aura)"/>' + rings + ping + ball };
-}
-
-function renderCompanion(ctx, style) {
-  if (style === 'none') return { defs: '', css: '', svg: '' };
-  const p = ctx.palette, still = ctx.speedScale === 0;
-  const live = ctx.mode === 'working' || ctx.mode === 'tool';
-  const bodyTop = p.mode === 'light' ? '#533b6e' : '#17203a';
-  const bodyBot = p.mode === 'light' ? '#322147' : '#090e1d';
-  const tip = p.mode === 'light' ? '#1e132d' : '#050812';
-  const rim = ctx.mode === 'waiting' ? p.waitHot : ctx.mode === 'error' ? p.errHot : p.beamA;
-
-  if (style === 'umbreon') {
-    const ring = ctx.mode === 'error' ? p.errHot : ctx.mode === 'waiting' ? p.waitHot : '#fde047';
-    const eye = ctx.mode === 'waiting' ? '#facc15' : '#fb7185';
-    const defs = '<linearGradient id="umb-body" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="' + bodyTop + '"/><stop offset="1" stop-color="' + bodyBot + '"/></linearGradient>' +
-      '<radialGradient id="umb-glow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="' + ring + '" stop-opacity="0.42"/><stop offset="1" stop-color="' + ring + '" stop-opacity="0"/></radialGradient>';
-    const css = still ? '' : '@keyframes umb-rings{0%{opacity:0.45}50%{opacity:1}100%{opacity:0.45}}@keyframes umb-tail{0%{transform:rotate(-4deg)}50%{transform:rotate(6deg)}100%{transform:rotate(-4deg)}}.pk-ring{animation:umb-rings ' + dur(ctx.mode === 'working' ? 3.4 : 1.4, ctx.speedScale) + ' ease-in-out infinite}.pk-tail{animation:umb-tail ' + dur(ctx.mode === 'working' ? 5.2 : 2.2, ctx.speedScale) + ' ease-in-out infinite}';
-    const svg = '<circle class="pk-ring" cx="0" cy="-28" r="76" fill="url(#umb-glow)"/><g transform="translate(22 24)"><g class="pk-tail"><path d="M0,12 C28,2 56,-22 64,-54 C50,-46 28,-22 4,-2 Z" fill="url(#umb-body)" stroke="' + ring + '" stroke-opacity="0.65" stroke-width="1.8"/><ellipse class="pk-ring" cx="42" cy="-26" rx="10" ry="4" transform="rotate(-38 42 -26)" fill="none" stroke="' + ring + '" stroke-width="2.4"/></g></g>' +
-      '<path d="M-26,48 C-30,14 -20,-10 -6,-20 L14,-18 C26,-2 30,22 24,48 Z" fill="url(#umb-body)" stroke="' + ring + '" stroke-opacity="0.45" stroke-width="1.6"/>' +
-      '<path d="M-16,-48 C-26,-84 -30,-108 -22,-116 C-12,-102 -6,-74 -4,-50 Z" fill="url(#umb-body)" stroke="' + ring + '" stroke-opacity="0.55" stroke-width="1.6"/>' +
-      '<path d="M8,-50 C18,-84 30,-106 38,-110 C34,-92 22,-66 14,-46 Z" fill="url(#umb-body)" stroke="' + ring + '" stroke-opacity="0.55" stroke-width="1.6"/>' +
-      '<line class="pk-ring" x1="-22" y1="-84" x2="-11" y2="-80" stroke="' + ring + '" stroke-width="3.2" stroke-linecap="round"/><line class="pk-ring" x1="17" y1="-82" x2="28" y2="-77" stroke="' + ring + '" stroke-width="3.2" stroke-linecap="round"/>' +
-      '<ellipse cx="-2" cy="-34" rx="25" ry="22" fill="url(#umb-body)" stroke="' + ring + '" stroke-opacity="0.55" stroke-width="1.8"/><circle class="pk-ring" cx="-3" cy="-42" r="7" fill="none" stroke="' + ring + '" stroke-width="2.6"/>' +
-      '<ellipse cx="-13" cy="-32" rx="4.2" ry="2.8" fill="' + eye + '"/><ellipse cx="7" cy="-32" rx="4.2" ry="2.8" fill="' + eye + '"/><circle cx="-14" cy="-33" r="1.1" fill="#ffffff"/><circle cx="6" cy="-33" r="1.1" fill="#ffffff"/>';
-    return { defs, css, svg };
-  }
-  if (style === 'gengar') {
-    const eye = ctx.mode === 'waiting' ? p.waitHot : '#f43f5e';
-    const aura = ctx.mode === 'waiting' ? p.waitMain : ctx.mode === 'error' ? p.errMain : p.beamB;
-    const defs = '<linearGradient id="gen-body" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#3b1d63"/><stop offset="1" stop-color="#170a2e"/></linearGradient>' +
-      '<radialGradient id="gen-aura" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="' + aura + '" stop-opacity="0.38"/><stop offset="1" stop-color="' + aura + '" stop-opacity="0"/></radialGradient>';
-    const css = still ? '' : '@keyframes gen-hover{0%{transform:translate(0px,0px)}50%{transform:translate(0px,-11px)}100%{transform:translate(0px,0px)}}@keyframes gen-eyes{0%{opacity:0.7}50%{opacity:1}100%{opacity:0.7}}.pk-hover{animation:gen-hover ' + dur(ctx.mode === 'working' ? 4.4 : 2.1, ctx.speedScale) + ' ease-in-out infinite}.pk-eyes{animation:gen-eyes ' + dur(ctx.mode === 'working' ? 2.8 : 1.0, ctx.speedScale) + ' ease-in-out infinite}';
-    const svg = '<g class="pk-hover"><circle cx="0" cy="-14" r="78" fill="url(#gen-aura)"/>' +
-      '<path d="M-46,-22 L-58,-68 L-26,-48 L-10,-64 L0,-50 L12,-66 L26,-48 L58,-68 L46,-22 C54,10 42,38 22,44 L8,34 L-8,34 L-22,44 C-42,38 -54,10 -46,-22 Z" fill="url(#gen-body)" stroke="' + aura + '" stroke-opacity="0.65" stroke-width="2" stroke-linejoin="round"/>' +
-      '<g class="pk-eyes"><path d="M-28,-22 L-8,-12 C-12,-4 -24,-6 -28,-22 Z" fill="' + eye + '"/><path d="M28,-22 L8,-12 C12,-4 24,-6 28,-22 Z" fill="' + eye + '"/><circle cx="-18" cy="-13" r="1.8" fill="#ffffff"/><circle cx="18" cy="-13" r="1.8" fill="#ffffff"/></g>' +
-      '<path d="M-30,6 Q0,24 30,6 Q18,22 0,22 Q-18,22 -30,6 Z" fill="#f8fafc" opacity="0.92"/><line x1="-14" y1="12" x2="-14" y2="20" stroke="#1e1b4b" stroke-width="1.6"/><line x1="0" y1="14" x2="0" y2="22" stroke="#1e1b4b" stroke-width="1.6"/><line x1="14" y1="12" x2="14" y2="20" stroke="#1e1b4b" stroke-width="1.6"/></g>';
-    return { defs, css, svg };
-  }
-  if (style === 'eevee') {
-    const fluff = p.mode === 'light' ? '#fff7ed' : '#fef3c7';
-    const defs = '<linearGradient id="eev-body" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="' + (p.mode === 'light' ? '#8c5a3c' : '#2a1f33') + '"/><stop offset="1" stop-color="' + bodyBot + '"/></linearGradient>';
-    const css = still ? '' : '@keyframes eev-ear{0%{transform:rotate(0deg)}76%{transform:rotate(0deg)}82%{transform:rotate(9deg)}90%{transform:rotate(-2deg)}100%{transform:rotate(0deg)}}@keyframes eev-tail{0%{transform:rotate(-4deg)}50%{transform:rotate(5deg)}100%{transform:rotate(-4deg)}}.pk-ear{animation:eev-ear ' + dur(ctx.mode === 'working' ? 5.8 : 2.6, ctx.speedScale) + ' ease-in-out infinite}.pk-tail{animation:eev-tail ' + dur(ctx.mode === 'working' ? 4.2 : 1.9, ctx.speedScale) + ' ease-in-out infinite}';
-    const svg = '<g transform="translate(22 20)"><g class="pk-tail"><path d="M0,12 C24,-8 58,-26 68,-52 C52,-54 34,-42 26,-34 C14,-24 4,-6 0,12 Z" fill="url(#eev-body)" stroke="' + rim + '" stroke-opacity="0.6" stroke-width="1.8"/><path d="M44,-34 C54,-42 62,-48 68,-52 C60,-40 50,-32 42,-28 Z" fill="' + fluff + '" opacity="0.85"/></g></g>' +
-      '<path d="M-26,48 C-30,18 -20,-6 -6,-14 L14,-14 C26,-2 30,20 24,48 Z" fill="url(#eev-body)" stroke="' + rim + '" stroke-opacity="0.55" stroke-width="1.6"/>' +
-      '<path d="M-24,-8 Q-12,8 0,2 Q12,10 24,-6 Q14,-22 0,-18 Q-14,-22 -24,-8 Z" fill="' + fluff + '" opacity="0.82"/>' +
-      '<path d="M-16,-44 C-34,-74 -40,-98 -30,-106 C-16,-96 -6,-72 -4,-48 Z" fill="url(#eev-body)" stroke="' + rim + '" stroke-opacity="0.6" stroke-width="1.8"/>' +
-      '<g transform="translate(10 -46)"><g class="pk-ear"><path d="M-2,0 C12,-28 28,-46 42,-48 C38,-30 24,-10 4,6 Z" fill="url(#eev-body)" stroke="' + rim + '" stroke-opacity="0.6" stroke-width="1.8"/></g></g>' +
-      '<ellipse cx="-2" cy="-32" rx="25" ry="22" fill="url(#eev-body)" stroke="' + rim + '" stroke-opacity="0.6" stroke-width="1.8"/><circle cx="-12" cy="-34" r="3.6" fill="' + tip + '"/><circle cx="-13.2" cy="-35.2" r="1.5" fill="#ffffff"/><circle cx="7" cy="-34" r="3.3" fill="' + tip + '"/><circle cx="5.8" cy="-35.2" r="1.4" fill="#ffffff"/>';
-    return { defs, css, svg };
-  }
-  const cheek = ctx.mode === 'error' ? p.errMain : live ? '#ef4444' : '#ff4d4d';
-  const defs = '<linearGradient id="pika-body" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="' + bodyTop + '"/><stop offset="1" stop-color="' + bodyBot + '"/></linearGradient>' +
-    '<radialGradient id="pika-cheek" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="' + cheek + '" stop-opacity="0.95"/><stop offset="0.55" stop-color="#f59e0b" stop-opacity="0.45"/><stop offset="1" stop-color="' + cheek + '" stop-opacity="0"/></radialGradient>' +
-    '<radialGradient id="pika-tail-halo" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#facc15" stop-opacity="' + (live ? 0.25 : 0.48) + '"/><stop offset="1" stop-color="#facc15" stop-opacity="0"/></radialGradient>';
-  const css = still ? '' : '@keyframes pika-ear{0%{transform:rotate(0deg)}74%{transform:rotate(0deg)}80%{transform:rotate(10deg)}86%{transform:rotate(-3deg)}92%{transform:rotate(0deg)}100%{transform:rotate(0deg)}}@keyframes pika-tail{0%{opacity:0.45}50%{opacity:1}100%{opacity:0.45}}@keyframes pika-cheek{0%{opacity:' + (live ? 0.35 : 0.6) + '}50%{opacity:' + (live ? 0.72 : 1) + '}100%{opacity:' + (live ? 0.35 : 0.6) + '}}.pk-ear{animation:pika-ear ' + dur(live ? 6.5 : 3.2, ctx.speedScale) + ' ease-in-out infinite}.pk-tail{animation:pika-tail ' + dur(live ? 3.2 : 1.3, ctx.speedScale) + ' ease-in-out infinite}.pk-cheek{animation:pika-cheek ' + dur(live ? 3.6 : 1.1, ctx.speedScale) + ' ease-in-out infinite}';
-  const svg = '<circle class="pk-tail" cx="54" cy="-24" r="56" fill="url(#pika-tail-halo)"/><g class="pk-tail"><path d="M18,22 L38,6 L30,-4 L58,-22 L47,-34 L82,-64 L76,-30 L92,-24 L56,-2 L64,10 L26,32 Z" fill="url(#pika-body)" stroke="' + (live ? '#facc15' : '#fef08a') + '" stroke-width="2.2" stroke-linejoin="round"/></g>' +
-    '<path d="M-28,48 C-34,18 -26,-6 -10,-16 L14,-16 C28,-4 34,20 26,48 Z" fill="url(#pika-body)" stroke="' + rim + '" stroke-opacity="0.55" stroke-width="1.8"/>' +
-    '<path d="M-18,-48 C-28,-74 -34,-94 -28,-104 C-18,-96 -10,-76 -6,-52 Z" fill="url(#pika-body)" stroke="' + rim + '" stroke-opacity="0.6" stroke-width="1.8" stroke-linejoin="round"/>' +
-    '<path d="M-24,-80 C-28,-91 -31,-99 -28,-104 C-22,-99 -17,-89 -14,-79 Z" fill="' + tip + '"/>' +
-    '<g transform="translate(10 -50)"><g class="pk-ear"><path d="M-4,0 C8,-24 24,-40 36,-42 C32,-28 20,-10 4,6 Z" fill="url(#pika-body)" stroke="' + rim + '" stroke-opacity="0.6" stroke-width="1.8" stroke-linejoin="round"/><path d="M16,-24 C24,-33 31,-40 36,-42 C34,-34 29,-24 23,-17 Z" fill="' + tip + '"/></g></g>' +
-    '<ellipse cx="-2" cy="-34" rx="28" ry="24" fill="url(#pika-body)" stroke="' + rim + '" stroke-opacity="0.6" stroke-width="1.8"/>' +
-    '<circle cx="-13" cy="-38" r="3.4" fill="' + tip + '"/><circle cx="-14.2" cy="-39.2" r="1.4" fill="#ffffff" opacity="0.9"/><circle cx="6" cy="-38" r="3.1" fill="' + tip + '"/><circle cx="4.9" cy="-39.1" r="1.2" fill="#ffffff" opacity="0.85"/>' +
-    '<circle class="pk-cheek" cx="-20" cy="-28" r="9.5" fill="url(#pika-cheek)"/><circle class="pk-cheek" cx="12" cy="-28" r="8.5" fill="url(#pika-cheek)"/>';
-  return { defs, css, svg };
-}
-
-function renderMotes(count, p, scale) {
-  const still = scale === 0, r = seeded(151);
-  let css = '', svg = '';
-  for (let i = 0; i < count; i++) {
-    const x = Math.round(r.pick(780, 1540)), y = Math.round(r.pick(180, 900)), rad = Number(r.pick(1.6, 3.8).toFixed(1));
-    const rise = Math.round(r.pick(42, 115)), drift = Math.round(r.pick(-28, 28));
-    const bd = Number(r.pick(6.5, 13.5).toFixed(2)), dl = Number(r.pick(0, 6).toFixed(2));
-    const col = p.moteColors[i % p.moteColors.length], nm = 'mt' + i;
-    if (!still) css += '@keyframes ' + nm + '{0%{transform:translate(0px,0px);opacity:0}20%{opacity:0.85}80%{opacity:0.7}100%{transform:translate(' + drift + 'px,' + (-rise) + 'px);opacity:0}}.' + nm + '{animation:' + nm + ' ' + dur(bd, scale) + ' ease-in-out ' + dl + 's infinite}';
-    svg += '<g transform="translate(' + x + ' ' + y + ')"><circle class="mote ' + nm + '" r="' + rad + '" fill="' + col + '"' + (still ? ' opacity="0.48"' : '') + '/></g>';
-  }
-  return { css, svg: '<g>' + svg + '</g>' };
-}
-
-function renderBurst(seed, p, scale, variant) {
-  const still = scale === 0, r = seeded(seed), k = (variant === 'error' ? 'pe' : 'pk') + (seed >>> 0).toString(36);
-  const cols = variant === 'error' ? [p.errHot, p.errMain, '#fb923c', '#ffffff'] : [p.waitHot, p.waitMain, p.waitSub, p.beamBright];
-  const sf = variant === 'error' ? p.errHot : p.waitHot, ss = variant === 'error' ? p.errMain : p.waitSub;
-  let css = still ? '.pk-spark{opacity:0.7}' : '.pk-spark{opacity:0}', svg = '';
-  [-128, -90, -52].forEach((deg, idx) => {
-    const rad = (deg * Math.PI) / 180, dist = r.pick(135, 185);
-    const tx = Math.round(Math.cos(rad) * dist), ty = Math.round(Math.sin(rad) * dist), sz = idx === 1 ? 15 : 11.5, nm = k + 'st' + idx;
-    if (!still) css += '@keyframes ' + nm + '{0%{transform:translate(0px,-40px) scale(0.3);opacity:0}20%{opacity:1}75%{opacity:0.95}100%{transform:translate(' + tx + 'px,' + ty + 'px) scale(1.1);opacity:0}}.' + nm + '{animation:' + nm + ' ' + dur(1.5 + idx * 0.15, scale) + ' ease-out ' + (0.12 * idx).toFixed(2) + 's 1}';
-    svg += '<g class="pk-spark ' + nm + '"' + (still ? ' transform="translate(' + tx + ' ' + ty + ')"' : '') + '><path d="' + fourPointStar(sz, sz * 0.34) + '" fill="' + sf + '" stroke="' + ss + '" stroke-width="1.2"/></g>';
-  });
-  const cnt = Math.round(r.pick(18, 24));
-  for (let i = 0; i < cnt; i++) {
-    const a = r.pick(0, Math.PI * 2), c = Math.cos(a), s = Math.sin(a), near = r.pick(78, 102), far = r.pick(190, 340), len = r.pick(12, 26), nm = k + 'sp' + i;
-    const bd = r.pick(1.1, 2.0), dl = r.pick(0.05, 0.35).toFixed(2), col = cols[Math.floor(r.next() * cols.length)];
-    if (!still) css += '@keyframes ' + nm + '{0%{transform:translate(' + Math.round(c * near) + 'px,' + Math.round(s * near) + 'px);opacity:0}12%{opacity:1}100%{transform:translate(' + Math.round(c * far) + 'px,' + Math.round(s * far) + 'px);opacity:0}}.' + nm + '{animation:' + nm + ' ' + dur(bd, scale) + ' ease-out ' + dl + 's 1}';
-    svg += '<g class="pk-spark ' + nm + '"' + (still ? ' transform="translate(' + Math.round(c * near) + ' ' + Math.round(s * near) + ')"' : '') + '><line x2="' + (c * len).toFixed(1) + '" y2="' + (s * len).toFixed(1) + '" stroke="' + col + '" stroke-width="2.4" stroke-linecap="round"/></g>';
-  }
-  return { css, svg: '<g>' + svg + '</g>' };
-}
-
-function buildStudioSvg(cfg, mode, burstSeed) {
-  const preset = PRESET_MAP.get(cfg.preset) || PRESETS[0];
-  const cc = cfg.customColors || {};
-  const palette = Object.assign({}, preset.scene,
-    cc.beamPrimary ? { beamA: cc.beamPrimary, beamBright: cc.beamPrimary } : {},
-    cc.beamSecondary ? { beamB: cc.beamSecondary } : {},
-    cc.waitingColor ? { waitMain: cc.waitingColor, waitHot: cc.waitingColor } : {},
-    cc.accent && !cc.beamPrimary ? { beamA: cc.accent } : {}
-  );
-  const ctx = { mode: cfg.reactive ? mode : 'working', palette, speedScale: speedScaleOf(cfg.speed) };
-  const skyP = renderSky(ctx, cfg.atmosphere);
-  const beamP = renderBeams(ctx, cfg.beamStyle);
-  const coreP = renderCore(ctx, cfg.core);
-  const compP = renderCompanion(ctx, cfg.companion);
-  const moteP = renderMotes(cfg.atmosphere === 'calm' ? 8 : 16, palette, ctx.speedScale);
-  const burstP = (ctx.mode === 'waiting' || ctx.mode === 'error') ? renderBurst(burstSeed, palette, ctx.speedScale, ctx.mode) : { css: '', svg: '' };
-  const skyCenter = ctx.mode === 'waiting' ? palette.skyWaitCenter : ctx.mode === 'error' ? palette.skyErrCenter : palette.skyCenter;
-
-  const combinedCss = skyP.css + beamP.css + coreP.css + compP.css + moteP.css + burstP.css;
-  const animMatches = [...combinedCss.matchAll(/(.[a-z0-9-]+){animation:/g)].map(m => m[1]);
-  const uniqueAnim = [...new Set(animMatches)];
-  const reduced = uniqueAnim.length > 0
-    ? '@media (prefers-reduced-motion: reduce) { ' + uniqueAnim.join(', ') + ' { animation: none; } }'
-    : '@media (prefers-reduced-motion: reduce) { .still-noop { opacity: 1; } }';
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">' +
-    '<defs><radialGradient id="night-sky" gradientUnits="userSpaceOnUse" cx="1185" cy="420" r="1280">' +
-    '<stop offset="0" stop-color="' + skyCenter + '"/><stop offset="0.45" stop-color="' + palette.skyMid + '"/><stop offset="1" stop-color="' + palette.skyEdge + '"/></radialGradient>' +
-    skyP.defs + beamP.defs + coreP.defs + compP.defs + '</defs>' +
-    '<style>' + combinedCss + reduced + '</style>' +
-    '<rect width="1600" height="1000" fill="url(#night-sky)"/>' +
-    skyP.svg + moteP.svg +
-    '<g transform="translate(' + BALL.x + ' ' + BALL.y + ')">' + coreP.svg + burstP.svg + '</g>' +
-    '<g transform="translate(' + PIKA.x + ' ' + PIKA.y + ')">' + compP.svg + '</g>' +
-    beamP.svg + '</svg>';
-}
-
-
-    let state = {
-      preset: 'pikachu-aurora',
-      beamStyle: 'aurora',
-      core: 'pokeball',
-      companion: 'pikachu',
-      atmosphere: 'aurora',
-      glassBlur: 16,
-      glassOpacity: 0.6,
-      speed: 'normal',
-      reactive: true,
-    };
+    let customThemes = {};
+    let state = { ...DEFAULT_CONFIG };
     let previewMode = 'working';
     let burstCounter = 250025;
 
     function hexToRgbTuple(hex) {
-      const n = parseInt(hex.slice(1), 16);
-      return ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255);
+      const h = (hex || '#070a14').replace('#', '');
+      return parseInt(h.slice(0,2),16) + ', ' + parseInt(h.slice(2,4),16) + ', ' + parseInt(h.slice(4,6),16);
     }
 
-    function syncColorPickers(preset) {
-      const cc = state.customColors || {};
-      document.getElementById('col-accent').value = cc.accent || preset.ui.roles.accent;
-      document.getElementById('col-b1').value = cc.beamPrimary || preset.scene.beamA;
-      document.getElementById('col-b2').value = cc.beamSecondary || preset.scene.beamB;
-      document.getElementById('col-wait').value = cc.waitingColor || preset.scene.waitMain;
-      document.getElementById('col-tint').value = cc.tint || preset.scene.glassTint;
+    function applyCssVars(cfg) {
+      const resolved = resolveThemePreset(cfg.preset, customThemes);
+      const ui = resolved.uiBase.ui;
+      const sc = resolved.scene;
+      const cc = cfg.customColors || {};
+      const accent = cc.accent || resolved.custom?.roles?.accent || ui.roles.accent;
+      const accent2 = cc.beamSecondary || sc.beamB;
+      const tint = cc.tint || sc.glassTint;
+      const s0 = cc.surface || resolved.custom?.surfaces?.['surface-0'] || ui.anchors['surface-0'];
+
+      const root = document.documentElement.style;
+      root.setProperty('--surface0', s0);
+      root.setProperty('--surface1', ui.anchors['surface-1']);
+      root.setProperty('--surface2', ui.anchors['surface-2']);
+      root.setProperty('--text1', resolved.custom?.surfaces?.['text-primary'] || ui.anchors['text-primary']);
+      root.setProperty('--text2', ui.anchors['text-secondary']);
+      root.setProperty('--text3', ui.anchors['text-muted']);
+      root.setProperty('--accent', accent);
+      root.setProperty('--accent2', accent2);
+      root.setProperty('--glass-tint', hexToRgbTuple(tint));
+      root.setProperty('--glass-opacity', String(cfg.glassOpacity));
+      root.setProperty('--glass-blur', cfg.glassBlur + 'px');
+
+      document.body.classList.toggle('light', resolved.mode === 'light');
+      document.getElementById('brand-name').textContent = resolved.label;
+      document.getElementById('col-accent').value = accent;
+      document.getElementById('col-b1').value = cc.beamPrimary || sc.beamA;
+      document.getElementById('col-b2').value = cc.beamSecondary || sc.beamB;
+      document.getElementById('col-wait').value = cc.waitingColor || sc.waitMain;
+      document.getElementById('col-tint').value = tint;
     }
 
-    function applyMockUiTheme(preset) {
-      const r = document.documentElement.style;
-      const cc = state.customColors || {};
-      r.setProperty('--accent', cc.accent || preset.ui.roles.accent);
-      r.setProperty('--surface0', cc.surface || preset.ui.anchors['surface-0']);
-      r.setProperty('--surface1', preset.ui.anchors['surface-1']);
-      r.setProperty('--text1', preset.ui.anchors['text-primary']);
-      r.setProperty('--text2', preset.ui.anchors['text-secondary']);
-      r.setProperty('--glass-tint', hexToRgbTuple(cc.tint || preset.scene.glassTint));
-      r.setProperty('--glass-blur', state.glassBlur + 'px');
-      r.setProperty('--glass-opacity', String(state.glassOpacity));
-      document.getElementById('brand-name').textContent = preset.label;
-    }
-
-    function applyImportedPayload(rawText) {
-      const trimmed = String(rawText || '').trim().replace(/^\/aurora\s+import\s+/i, '');
-      const parsed = JSON.parse(trimmed);
-      const src = parsed && typeof parsed === 'object' && parsed.config && typeof parsed.config === 'object'
-        ? Object.assign({ preset: parsed.basePreset || 'pikachu-aurora' }, parsed.config)
-        : parsed;
-      if (!src || typeof src !== 'object') throw new Error('Invalid JSON');
-      const preset = PRESET_MAP.get(src.preset) || PRESET_MAP.get(parsed.basePreset) || PRESET_MAP.get(state.preset) || PRESETS[0];
-      state = {
-        preset: preset.id,
-        beamStyle: ['aurora','pulse','cyber','minimal','off'].includes(src.beamStyle) ? src.beamStyle : preset.defaults.beamStyle,
-        core: ['pokeball','masterball','greatball','ultraball','none'].includes(src.core) ? src.core : preset.defaults.core,
-        companion: ['pikachu','umbreon','gengar','eevee','none'].includes(src.companion) ? src.companion : preset.defaults.companion,
-        atmosphere: ['aurora','starfall','cybergrid','calm'].includes(src.atmosphere) ? src.atmosphere : preset.defaults.atmosphere,
-        glassBlur: typeof src.glassBlur === 'number' ? Math.max(0, Math.min(32, Math.round(src.glassBlur))) : preset.defaults.glassBlur,
-        glassOpacity: typeof src.glassOpacity === 'number' ? Number(Math.max(0.2, Math.min(0.88, src.glassOpacity)).toFixed(2)) : preset.defaults.glassOpacity,
-        speed: ['calm','normal','hyper','still'].includes(src.speed) ? src.speed : 'normal',
-        reactive: typeof src.reactive === 'boolean' ? src.reactive : true,
-      };
-      if (src.customColors && typeof src.customColors === 'object') {
-        const clean = {};
-        for (const k of ['accent','beamPrimary','beamSecondary','waitingColor','surface','tint']) {
-          if (typeof src.customColors[k] === 'string' && /^#[0-9a-f]{6}$/i.test(src.customColors[k])) {
-            clean[k] = src.customColors[k].toLowerCase();
-          }
-        }
-        if (Object.keys(clean).length > 0) state.customColors = clean;
-      }
-      syncColorPickers(preset);
-      renderAll();
-    }
-
-    function syncUrlHash() {
-      try {
-        if (typeof history !== 'undefined' && history.replaceState) {
-          history.replaceState(null, '', '#cfg=' + encodeURIComponent(JSON.stringify(state)));
-        }
-      } catch {}
+    function syncSeg(id, val) {
+      document.querySelectorAll('#' + id + ' .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.val === val));
     }
 
     function renderAll() {
-      const preset = PRESET_MAP.get(state.preset) || PRESETS[0];
-      applyMockUiTheme(preset);
+      applyCssVars(state);
       const effMode = state.reactive ? previewMode : 'working';
       document.body.classList.toggle('waiting', effMode === 'waiting');
       document.body.classList.toggle('error', effMode === 'error');
-      document.getElementById('stage').innerHTML = buildStudioSvg(state, previewMode, burstCounter);
+      document.getElementById('stage').innerHTML = buildScene({
+        mode: effMode,
+        burst: effMode === 'waiting' || effMode === 'error' ? burstCounter : undefined,
+        config: state,
+        customThemes,
+      });
 
-      const pill = document.getElementById('status-pill');
       const labels = {
-        working: '⚡ Working · 极光流光运行中',
-        tool: '⚙ Tool Surge · 工具调用超频脉冲',
-        waiting: '★ Waiting · 琥珀金星芒等待确认',
-        error: '▲ Error · 绯红异常警示波纹',
+        working: '⚡ Working · 极光流转',
+        tool: '⚙ Tool Surge · 超频加速',
+        waiting: '★ Waiting · 琥珀金星芒',
+        error: '▲ Error · 绯红警示',
       };
-      pill.textContent = labels[effMode];
-
-      document.getElementById('sel-beam').value = state.beamStyle;
-      document.getElementById('sel-core').value = state.core;
-      document.getElementById('sel-companion').value = state.companion;
-      document.getElementById('sel-sky').value = state.atmosphere;
-      document.getElementById('sel-speed').value = state.speed;
-      document.getElementById('rng-blur').value = String(state.glassBlur);
+      document.getElementById('status-pill').textContent = labels[effMode];
+      document.getElementById('composer-chip').textContent = state.beamStyle + ' · ' + state.glassBlur + 'px Glass';
+      document.getElementById('reactive-toggle').textContent = state.reactive ? '联动: 开' : '联动: 关';
       document.getElementById('lbl-blur').textContent = state.glassBlur + 'px';
-      document.getElementById('rng-op').value = String(Math.round(state.glassOpacity * 100));
       document.getElementById('lbl-op').textContent = Math.round(state.glassOpacity * 100) + '%';
+      document.getElementById('rng-blur').value = String(state.glassBlur);
+      document.getElementById('rng-op').value = String(Math.round(state.glassOpacity * 100));
 
-      const reactBtn = document.getElementById('btn-reactive');
-      reactBtn.textContent = state.reactive ? '⚡ 状态联动：开' : '⏸ 状态联动：关';
-      reactBtn.classList.toggle('active', state.reactive);
+      syncSeg('seg-beam', state.beamStyle);
+      syncSeg('seg-sky', state.atmosphere);
+      syncSeg('seg-core', state.core);
+      syncSeg('seg-companion', state.companion);
 
-      document.querySelectorAll('#preset-grid .btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.preset === state.preset);
-      });
-      document.querySelectorAll('[data-mode]').forEach(b => {
-        b.classList.toggle('active', b.dataset.mode === previewMode);
-      });
+      document.querySelectorAll('#preset-grid .preset-card').forEach(b => b.classList.toggle('active', b.dataset.preset === state.preset));
+      document.querySelectorAll('#mode-seg .seg-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === previewMode));
 
-      const cmd = '/aurora import ' + JSON.stringify(state);
+      const exportObj = { ...state };
+      if (!exportObj.customColors || Object.keys(exportObj.customColors).length === 0) delete exportObj.customColors;
+      const cmd = '/aurora import ' + JSON.stringify(exportObj);
       document.getElementById('cmd-out').textContent = cmd;
-      syncUrlHash();
+      try { history.replaceState(null, '', '#cfg=' + encodeURIComponent(JSON.stringify(exportObj))); } catch {}
     }
 
-    // Build preset buttons
+    // Build preset cards with luminous 2-tone gradient orbs
     const grid = document.getElementById('preset-grid');
-    PRESETS.forEach(p => {
-      const b = document.createElement('button');
-      b.className = 'btn';
-      b.dataset.preset = p.id;
-      const PRESET_GLYPHS = { 'pikachu-aurora': '⚡', 'gengar-neon': '◆', 'rayquaza-emerald': '✦', 'charizard-ember': '▲', 'umbreon-moonlight': '☾', 'sylveon-pastel': '❀' };
-      const cleanName = p.shortLabel.replace(/^[^A-Za-z0-9]+/, '');
-      b.textContent = (PRESET_GLYPHS[p.id] || '✦') + ' ' + cleanName + (p.mode === 'light' ? ' ☀' : '');
-      b.onclick = () => {
-        state = {
-          preset: p.id,
-          beamStyle: p.defaults.beamStyle,
-          core: p.defaults.core,
-          companion: p.defaults.companion,
-          atmosphere: p.defaults.atmosphere,
-          glassBlur: p.defaults.glassBlur,
-          glassOpacity: p.defaults.glassOpacity,
-          speed: state.speed,
-          reactive: state.reactive,
-        };
-        syncColorPickers(p);
+    BUILTIN_PRESETS.forEach(p => {
+      const btn = document.createElement('button');
+      btn.className = 'preset-card';
+      btn.dataset.preset = p.id;
+      const orb = document.createElement('span');
+      orb.className = 'p-orb';
+      orb.style.background = 'linear-gradient(135deg, ' + p.scene.beamA + ', ' + p.scene.beamB + ')';
+      const txt = document.createElement('span');
+      txt.textContent = p.shortLabel.replace(/^[^A-Za-z0-9]+/, '') + (p.mode === 'light' ? ' ☀' : '');
+      btn.appendChild(orb);
+      btn.appendChild(txt);
+      btn.onclick = () => {
+        state = configForPreset(p.id, customThemes, state.reactive);
         renderAll();
       };
-      grid.appendChild(b);
+      grid.appendChild(btn);
     });
 
-    document.querySelectorAll('[data-mode]').forEach(b => {
+    function bindSeg(id, field) {
+      document.querySelectorAll('#' + id + ' .seg-btn').forEach(b => {
+        b.onclick = () => { state[field] = b.dataset.val; renderAll(); };
+      });
+    }
+    bindSeg('seg-beam', 'beamStyle');
+    bindSeg('seg-sky', 'atmosphere');
+    bindSeg('seg-core', 'core');
+    bindSeg('seg-companion', 'companion');
+
+    document.querySelectorAll('#mode-seg .seg-btn').forEach(b => {
       b.onclick = () => {
         previewMode = b.dataset.mode;
         if (previewMode === 'waiting' || previewMode === 'error') burstCounter += 17;
@@ -865,17 +605,12 @@ function buildStudioSvg(cfg, mode, burstSeed) {
     document.getElementById('btn-glass').onclick = () => document.body.classList.toggle('no-glass');
     document.getElementById('btn-collapse').onclick = () => document.body.classList.add('studio-collapsed');
     document.getElementById('btn-expand').onclick = () => document.body.classList.remove('studio-collapsed');
-    document.getElementById('btn-reactive').onclick = () => { state.reactive = !state.reactive; renderAll(); };
-    document.getElementById('sel-beam').onchange = e => { state.beamStyle = e.target.value; renderAll(); };
-    document.getElementById('sel-core').onchange = e => { state.core = e.target.value; renderAll(); };
-    document.getElementById('sel-companion').onchange = e => { state.companion = e.target.value; renderAll(); };
-    document.getElementById('sel-sky').onchange = e => { state.atmosphere = e.target.value; renderAll(); };
-    document.getElementById('sel-speed').onchange = e => { state.speed = e.target.value; renderAll(); };
+    document.getElementById('reactive-toggle').onclick = () => { state.reactive = !state.reactive; renderAll(); };
     document.getElementById('rng-blur').oninput = e => { state.glassBlur = Number(e.target.value); renderAll(); };
-    document.getElementById('rng-op').oninput = e => { state.glassOpacity = Number((Number(e.target.value) / 100).toFixed(2)); renderAll(); };
+    document.getElementById('rng-op').oninput = e => { state.glassOpacity = Number(e.target.value) / 100; renderAll(); };
 
     function setCustomColor(key, val) {
-      state.customColors = Object.assign({}, state.customColors || {}, { [key]: val });
+      state.customColors = { ...(state.customColors || {}), [key]: val };
       renderAll();
     }
     document.getElementById('col-accent').oninput = e => setCustomColor('accent', e.target.value);
@@ -883,69 +618,75 @@ function buildStudioSvg(cfg, mode, burstSeed) {
     document.getElementById('col-b2').oninput = e => setCustomColor('beamSecondary', e.target.value);
     document.getElementById('col-wait').oninput = e => setCustomColor('waitingColor', e.target.value);
     document.getElementById('col-tint').oninput = e => setCustomColor('tint', e.target.value);
-    document.getElementById('clear-colors').onclick = e => {
-      e.preventDefault();
-      delete state.customColors;
-      syncColorPickers(PRESET_MAP.get(state.preset) || PRESETS[0]);
-      renderAll();
-    };
+    document.getElementById('clear-colors').onclick = () => { delete state.customColors; renderAll(); };
 
-    document.getElementById('btn-import').onclick = () => {
-      try {
-        applyImportedPayload(document.getElementById('imp-box').value);
-        showToast('✓ 已载入配置并同步预览');
-      } catch {
-        showToast('⚠ JSON 格式有误，请粘贴 /aurora export 或 .json 内容');
-      }
-    };
-
-    function showToast(msg) {
+    function flashToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
-      setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 2600);
+      setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 2800);
     }
 
-    document.getElementById('btn-copy').onclick = async () => {
-      const text = '/aurora import ' + JSON.stringify(state);
+    document.getElementById('btn-import').onclick = () => {
+      const raw = document.getElementById('imp-box').value.trim().replace(/^\/aurora\s+import\s+/i, '');
+      if (!raw) return;
       try {
-        await navigator.clipboard.writeText(text);
-        showToast('✓ 已复制！直接粘贴到 Claude Desktop 即可生效');
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed.id === 'string' && parsed.config) {
+          customThemes[parsed.id] = parsed;
+          state = configForPreset(parsed.id, customThemes, state.reactive);
+          flashToast('✓ 已导入主题: ' + (parsed.label || parsed.id));
+        } else if (parsed && typeof parsed === 'object') {
+          state = { ...state, ...parsed };
+          flashToast('✓ 已应用导入配置');
+        }
+        renderAll();
       } catch {
-        showToast('请手动复制上方命令行');
+        flashToast('× 无效 JSON 格式');
       }
+    };
+
+    document.getElementById('btn-copy').onclick = async () => {
+      const cmd = document.getElementById('cmd-out').textContent;
+      try { await navigator.clipboard.writeText(cmd); flashToast('✓ 已复制，直接粘贴到 Claude Desktop 即可生效'); }
+      catch { flashToast('请手动复制上方命令'); }
     };
 
     document.getElementById('btn-download').onclick = () => {
-      const preset = PRESET_MAP.get(state.preset) || PRESETS[0];
-      const id = 'custom-' + state.preset.split('-')[0];
-      const def = {
+      const resolved = resolveThemePreset(state.preset, customThemes);
+      const id = 'custom-' + state.preset.slice(0, 12);
+      const payload = {
         id,
-        label: preset.label + ' Custom',
-        basePreset: preset.id,
-        mode: preset.mode,
-        config: Object.assign({}, state, { preset: id }),
+        label: resolved.label + ' Remix',
+        description: 'Exported from Claude Aurora Studio',
+        basePreset: resolved.base.id,
+        mode: resolved.mode,
+        config: {
+          beamStyle: state.beamStyle,
+          core: state.core,
+          companion: state.companion,
+          atmosphere: state.atmosphere,
+          glassBlur: state.glassBlur,
+          glassOpacity: state.glassOpacity,
+          speed: state.speed,
+          reactive: state.reactive,
+          ...(state.customColors ? { customColors: state.customColors } : {}),
+        },
       };
-      const blob = new Blob([JSON.stringify(def, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = id + '.json';
       a.click();
-      URL.revokeObjectURL(a.href);
-      showToast('✓ 已下载 ' + id + '.json，可直接 /aurora import 或放入 ~/.claude/aurora-themes/');
+      flashToast('✓ 已导出 ' + id + '.json');
     };
 
-    // Restore from URL hash (#cfg=...) if present
+    // Hydrate from URL hash if present
     try {
-      if (typeof location !== 'undefined' && location.hash && location.hash.startsWith('#cfg=')) {
-        applyImportedPayload(decodeURIComponent(location.hash.slice(5)));
-      } else {
-        syncColorPickers(PRESETS[0]);
-        renderAll();
-      }
-    } catch {
-      syncColorPickers(PRESETS[0]);
-      renderAll();
-    }
+      const m = location.hash.match(/cfg=([^&]+)/);
+      if (m) { state = { ...state, ...JSON.parse(decodeURIComponent(m[1])) }; }
+    } catch {}
+
+    renderAll();
   </script>
 </body>
 </html>

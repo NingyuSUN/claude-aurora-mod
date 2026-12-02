@@ -324,7 +324,7 @@ test('end-to-end: /aurora commands, AbovePrompt Studio buttons, store persistenc
   } as any)
   const gengarBtn = (await strip.find({ key: 'preset-gengar-neon' })) as any
   expect(gengarBtn).toBeTruthy()
-  expect(gengarBtn.props.label).toBe('👻 Gengar')
+  expect(gengarBtn.props.label).toBe('◆ Amethyst')
   await (strip as any).press(gengarBtn)
   expect(store.get('theme-config-v1').preset).toBe('gengar-neon')
 
