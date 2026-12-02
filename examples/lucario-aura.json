@@ -1,0 +1,44 @@
+{
+  "id": "lucario-aura",
+  "label": "Lucario Wave Aura",
+  "description": "Deep cobalt dojo night with electric aura beams, Great Ball core, and falling stars.",
+  "basePreset": "pikachu-aurora",
+  "mode": "dark",
+  "roles": {
+    "accent": "#38bdf8",
+    "danger": "#f25767",
+    "success": "#4cd98c",
+    "warning": "#f5c23b",
+    "pro": "#7c83f8"
+  },
+  "surfaces": {
+    "surface-0": "#070c18",
+    "surface-1": "#0c1324",
+    "surface-2": "#10182b",
+    "surface-3": "#141f35",
+    "text-primary": "#f5f9ff",
+    "text-secondary": "#c2d4f0",
+    "text-muted": "#8ea5c9"
+  },
+  "sceneColors": {
+    "skyCenter": "#0f2d5e",
+    "skyMid": "#08142b",
+    "skyEdge": "#040814",
+    "beamA": "#38bdf8",
+    "beamB": "#6366f1",
+    "beamC": "#22d3ee",
+    "beamD": "#facc15",
+    "waitMain": "#facc15",
+    "waitHot": "#fef08a"
+  },
+  "config": {
+    "beamStyle": "cyber",
+    "core": "greatball",
+    "companion": "none",
+    "atmosphere": "starfall",
+    "glassBlur": 15,
+    "glassOpacity": 0.58,
+    "speed": "normal",
+    "reactive": true
+  }
+}

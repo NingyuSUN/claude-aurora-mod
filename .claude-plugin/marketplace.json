@@ -1,0 +1,26 @@
+{
+  "name": "pokemon-aurora-mods",
+  "description": "Pokémon Aurora Studio — Agy-Powertools style modular dynamic flowing-light Desktop theme engine for Claude Code with 6 presets, 7 live-mixable layers, AbovePrompt switcher strip, custom theme hot-reload, and AI theme creator.",
+  "owner": {
+    "name": "NingyuSUN"
+  },
+  "plugins": [
+    {
+      "name": "pokemon-aurora",
+      "description": "Agy-Powertools style dynamic flowing-light Theme Studio for Claude Desktop — 6 Dark/Light Anime & Pokémon presets, 7 mixable layers (beams, cores, companions, skies, glass, speed, custom hex), 4-state reactivity, /aurora live studio strip, and AI theme skill.",
+      "version": "1.0.0",
+      "source": "./mods/pokemon-aurora",
+      "category": "Themes (Desktop app)",
+      "tags": [
+        "theme",
+        "desktop",
+        "pokemon",
+        "anime",
+        "aurora",
+        "glow",
+        "studio",
+        "customizable"
+      ]
+    }
+  ]
+}

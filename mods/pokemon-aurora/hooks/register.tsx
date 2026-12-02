@@ -1,0 +1,736 @@
+// Registers Pokémon Aurora Studio: modular 7-dimension Desktop themes, 4-state reactive hooks,
+// /aurora slash command, compact narrow-safe AbovePrompt live switcher strip, $.store persistence
+// for both active config and custom themes, plus ~/.claude/aurora-themes/*.json hot-reload.
+
+import { atom, read, update } from 'claude-code'
+import type { Register } from 'claude-code'
+
+import type { CustomThemeDef, Signal, ThemeConfig } from '../types'
+import {
+  applySetting,
+  ATMOSPHERE_STYLES,
+  BEAM_STYLES,
+  COMPANION_STYLES,
+  CORE_STYLES,
+  cycleValue,
+  DEFAULT_CONFIG,
+  exportConfigJson,
+  GLASS_STEPS,
+  isCustomThemeDefPayload,
+  normalizeConfig,
+  parseCustomThemeDef,
+  SPEED_MODES,
+  THEME_ID_RE,
+} from './config.js'
+import { buildLook, SCENE_NAME } from './look.js'
+import { BUILTIN_PRESETS, configForPreset, PRESET_MAP, resolveThemePreset } from './presets.js'
+import { altFor, sceneFor } from './scene/index.js'
+import { INITIAL, transition, type SignalEvent } from './state.js'
+
+const ASK_DELAY_MS = 1500
+const STORE_KEY = 'theme-config-v1'
+const CUSTOM_THEMES_STORE_KEY = 'custom-themes-v1'
+const PREVIEW_CYCLE = ['working', 'tool', 'waiting', 'error'] as const
+
+const PRESET_ALIASES: Readonly<Record<string, string>> = {
+  pika: 'pikachu-aurora',
+  pikachu: 'pikachu-aurora',
+  dark: 'pikachu-aurora',
+  aurora: 'pikachu-aurora',
+  gengar: 'gengar-neon',
+  neon: 'gengar-neon',
+  ghost: 'gengar-neon',
+  rayquaza: 'rayquaza-emerald',
+  emerald: 'rayquaza-emerald',
+  jade: 'rayquaza-emerald',
+  charizard: 'charizard-ember',
+  ember: 'charizard-ember',
+  fire: 'charizard-ember',
+  umbreon: 'umbreon-moonlight',
+  moon: 'umbreon-moonlight',
+  eclipse: 'umbreon-moonlight',
+  sylveon: 'sylveon-pastel',
+  light: 'sylveon-pastel',
+  sakura: 'sylveon-pastel',
+  pastel: 'sylveon-pastel',
+  day: 'sylveon-pastel',
+}
+
+const seed = () => Math.floor(Math.random() * 2 ** 31)
+
+const signal = atom({ plugin: 'pokemon-aurora', key: 'signal' } as const, INITIAL)
+const configAtom = atom({ plugin: 'pokemon-aurora', key: 'config' } as const, DEFAULT_CONFIG)
+const studioOpenAtom = atom({ plugin: 'pokemon-aurora', key: 'studioOpen' } as const, false)
+const customThemesAtom = atom(
+  { plugin: 'pokemon-aurora', key: 'customThemes' } as const,
+  {} as Record<string, CustomThemeDef>,
+)
+
+type Engine = Parameters<typeof read>[0]
+
+async function send(engine: Engine, event: SignalEvent) {
+  const before = await read(engine, signal)
+  if (transition(before, event) === before) return
+  await update(engine, signal, state => transition(state, event))
+}
+
+function joinPath(base: string, ...segments: string[]): string {
+  const useBackslash = base.includes('\\') && !base.includes('/')
+  const sep = useBackslash ? '\\' : '/'
+  const cleanBase = base.replace(/[\\/]+$/, '')
+  return [cleanBase, ...segments.map(s => s.replace(/^[\\/]+|[\\/]+$/g, ''))].join(sep)
+}
+
+async function safeGetHome($: any): Promise<string | undefined> {
+  try {
+    const home = (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE'))
+    return typeof home === 'string' && home.trim().length > 0 ? home.trim().replace(/[\\/]+$/, '') : undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function customThemesDir($: any): Promise<string | undefined> {
+  const home = await safeGetHome($)
+  return home ? joinPath(home, '.claude', 'aurora-themes') : undefined
+}
+
+async function loadStoredCustomThemes($: any): Promise<Record<string, CustomThemeDef>> {
+  try {
+    const raw = await $.store.get(CUSTOM_THEMES_STORE_KEY)
+    if (!raw) return {}
+    const parsedObj = typeof raw === 'string' ? JSON.parse(raw) : raw
+    if (!parsedObj || typeof parsedObj !== 'object') return {}
+    const loaded: Record<string, CustomThemeDef> = {}
+    for (const [key, val] of Object.entries(parsedObj as Record<string, unknown>)) {
+      const def = parseCustomThemeDef(val, key)
+      if (def && !PRESET_MAP.has(def.id)) loaded[def.id] = def
+    }
+    return loaded
+  } catch {
+    return {}
+  }
+}
+
+async function saveStoredCustomThemes($: any, themes: Record<string, CustomThemeDef>): Promise<void> {
+  try {
+    await $.store.set(CUSTOM_THEMES_STORE_KEY, themes)
+  } catch {
+    // Store may be unavailable in minimal test harnesses
+  }
+}
+
+async function loadDiskCustomThemes($: any): Promise<Record<string, CustomThemeDef>> {
+  const dir = await customThemesDir($)
+  if (!dir) return {}
+  try {
+    const entries = await $.fs.list(dir)
+    if (!Array.isArray(entries)) return {}
+    const loaded: Record<string, CustomThemeDef> = {}
+    for (const entry of entries) {
+      const name = typeof entry === 'string' ? entry : entry?.name
+      if (typeof name !== 'string' || !name.endsWith('.json')) continue
+      const fallbackId = name.slice(0, -5).toLowerCase()
+      try {
+        const rawText = await $.fs.read(joinPath(dir, name))
+        const text = typeof rawText === 'string' ? rawText : rawText?.content ?? rawText?.text
+        if (typeof text !== 'string') continue
+        const parsed = parseCustomThemeDef(JSON.parse(text), fallbackId)
+        if (parsed && !PRESET_MAP.has(parsed.id)) loaded[parsed.id] = parsed
+      } catch {
+        // Ignore malformed user theme JSON files gracefully
+      }
+    }
+    return loaded
+  } catch {
+    return {}
+  }
+}
+
+async function loadAllCustomThemes($: any): Promise<Record<string, CustomThemeDef>> {
+  const [stored, disk] = await Promise.all([loadStoredCustomThemes($), loadDiskCustomThemes($)])
+  // Disk files override stored copies on matching IDs so manual edits + /aurora reload always win
+  return { ...stored, ...disk }
+}
+
+async function loadSavedConfig($: any): Promise<ThemeConfig> {
+  try {
+    const saved = await $.store.get(STORE_KEY)
+    if (!saved) return DEFAULT_CONFIG
+    const raw = typeof saved === 'string' ? JSON.parse(saved) : saved
+    return normalizeConfig(raw, DEFAULT_CONFIG)
+  } catch {
+    return DEFAULT_CONFIG
+  }
+}
+
+async function saveConfig($: any, cfg: ThemeConfig): Promise<void> {
+  try {
+    await $.store.set(STORE_KEY, cfg)
+  } catch {
+    // Store may be unavailable in minimal test harnesses
+  }
+}
+
+async function applyTheme($: any, nextCfg: ThemeConfig, customThemes: Record<string, CustomThemeDef>, persist = true) {
+  await update($, configAtom, () => nextCfg)
+  const built = buildLook(nextCfg, customThemes)
+  if (built.unpaintable !== undefined) {
+    try {
+      $.ui.toast(built.unpaintable)
+    } catch {}
+  }
+  await $.theme.set(built.look)
+  if (persist) await saveConfig($, nextCfg)
+  try {
+    await $.ui.invalidate('ui.render')
+  } catch {}
+  return built
+}
+
+export function findPresetId(query: string, customThemes: Record<string, CustomThemeDef>): string | undefined {
+  const q = query.trim().toLowerCase()
+  if (!q) return undefined
+  if (PRESET_MAP.has(q) || customThemes[q]) return q
+  if (PRESET_ALIASES[q]) return PRESET_ALIASES[q]
+  if (q.length < 2) return undefined
+  const builtMatch = BUILTIN_PRESETS.find(p => p.id.startsWith(q))
+  if (builtMatch) return builtMatch.id
+  const customMatch = Object.keys(customThemes).find(id => id.startsWith(q))
+  return customMatch
+}
+
+function formatSummary(cfg: ThemeConfig, customThemes: Record<string, CustomThemeDef>): string {
+  const { label, mode } = resolveThemePreset(cfg.preset, customThemes)
+  const builtList = BUILTIN_PRESETS.map(p => `  - ${p.id} (${p.mode}): ${p.label} — ${p.description}`).join('\n')
+  const customIds = Object.keys(customThemes)
+  const customSection =
+    customIds.length > 0
+      ? `\nUser custom themes (saved + ~/.claude/aurora-themes/):\n` +
+        customIds.map(id => `  - ${id}: ${customThemes[id]!.label}`).join('\n')
+      : `\nUser custom themes: none yet (run /aurora save <id>, /aurora import <theme-json>, or add ~/.claude/aurora-themes/*.json)`
+  return [
+    `Pokémon Aurora Studio — Active: ${label} (${cfg.preset}, ${mode})`,
+    `Layers: beam=${cfg.beamStyle} | core=${cfg.core} | companion=${cfg.companion} | sky=${cfg.atmosphere} | speed=${cfg.speed} | glass=${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}% | reactive=${cfg.reactive ? 'on' : 'off'}`,
+    cfg.customColors ? `Custom colors: ${JSON.stringify(cfg.customColors)}` : '',
+    '',
+    'Built-in presets:',
+    builtList,
+    customSection,
+    '',
+    'Commands:',
+    '  /aurora                  Toggle interactive Studio Strip above prompt',
+    '  /aurora <preset>         Switch preset (pikachu, gengar, rayquaza, charizard, umbreon, sylveon/light, or custom id)',
+    '  /aurora set <key> <val>  Mix any layer: beam, core, companion, sky, speed, blur, opacity, reactive, accent, beamPrimary, beamSecondary, waitingColor, surface, tint',
+    '  /aurora save <id> [name] Save current mix (persisted automatically + written to ~/.claude/aurora-themes/<id>.json)',
+    '  /aurora delete <id>      Remove a saved custom theme',
+    '  /aurora reload           Hot-reload ~/.claude/aurora-themes/*.json',
+    '  /aurora test <mode>      Preview reactive state: working | tool | waiting | error',
+    '  /aurora export           Export portable JSON config to share',
+    '  /aurora import <json>    Import shared ThemeConfig OR full CustomThemeDef JSON',
+    '  /aurora reset            Reset to default Pokémon Aurora',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+function nextGlassStep(cfg: ThemeConfig): { blur: number; opacity: number; label: string } {
+  const idx = GLASS_STEPS.findIndex(s => s.blur === cfg.glassBlur && Math.abs(s.opacity - cfg.glassOpacity) < 0.03)
+  return GLASS_STEPS[(idx + 1) % GLASS_STEPS.length]!
+}
+
+function activePreviewMode(s: Signal): 'working' | 'tool' | 'waiting' | 'error' {
+  return s.mode === 'asking' ? 'working' : s.mode
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    try {
+      await $.command.register({
+        name: 'aurora',
+        description: 'Open Pokémon Aurora Theme Studio or customize themes, beams, cores & companions live',
+        argumentHint:
+          '[preset | set <key> <val> | save <id> | delete <id> | list | export | import <json> | test <mode> | reload | reset]',
+      })
+    } catch {
+      // Tolerate environments or minimal tests where command.register is not implemented
+    }
+
+    const customThemes = await loadAllCustomThemes($)
+    if (Object.keys(customThemes).length > 0) {
+      await update($, customThemesAtom, () => customThemes)
+    }
+
+    const savedCfg = await loadSavedConfig($)
+    await applyTheme($, savedCfg, customThemes, false)
+    return next(e)
+  })
+
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) await send($, { type: 'turnStarted' }).catch(() => {})
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined) {
+      const ev: SignalEvent = e.isAborted
+        ? { type: 'turnAborted', seed: seed() }
+        : { type: 'turnEnded', seed: seed() }
+      await send($, ev).catch(() => {})
+    }
+    return next(e)
+  })
+
+  on('tool.check', async ($, e, next) => {
+    const verdict = await next(e)
+    try {
+      const askId = e.tool_use_id
+      const asksYou = e.approver === 'person' && verdict.decision === 'ask'
+      const fromClaude = e.agentId === undefined && next.origin.plugin === 'engine'
+      if (askId !== undefined && fromClaude && asksYou) {
+        await send($, { type: 'askRaised', askId }).catch(() => {})
+        $.clock.after(ASK_DELAY_MS, () => {
+          send($, { type: 'askUnanswered', askId, seed: seed() }).catch(() => {})
+        })
+      }
+    } catch {
+      // Never block tool checks on visual hook failure
+    }
+    return verdict
+  })
+
+  on('tool.call', async ($, e, next) => {
+    if (e.agentId !== undefined || next.origin.plugin !== 'engine') return next(e)
+    const question = e.tool === 'AskUserQuestion'
+    if (question) {
+      await send($, { type: 'questionOpened', seed: seed() }).catch(() => {})
+    } else {
+      await send($, { type: 'toolStarted', tool: String(e.tool ?? 'Tool') }).catch(() => {})
+    }
+    let result: Awaited<ReturnType<typeof next>>
+    try {
+      result = await next(e)
+    } catch (err) {
+      await send($, { type: 'toolFailed', seed: seed() }).catch(() => {})
+      throw err
+    }
+    const isErr = Boolean((result as any)?.isError || (result as any)?.result?.isError)
+    await send(
+      $,
+      question
+        ? { type: 'questionAnswered' }
+        : isErr
+          ? { type: 'toolFailed', seed: seed() }
+          : { type: 'toolRan' },
+    ).catch(() => {})
+    return result
+  })
+
+  on('command.run', { command: 'aurora' }, async ($, e) => {
+    const rawArgs = typeof (e as any).args === 'string' ? (e as any).args.trim() : ''
+    const customThemes = await read($, customThemesAtom)
+    const currentCfg = await read($, configAtom)
+
+    if (rawArgs === '' || rawArgs === 'studio' || rawArgs === 'ui' || rawArgs === 'toggle') {
+      const wasOpen = await read($, studioOpenAtom)
+      const nextOpen = !wasOpen
+      await update($, studioOpenAtom, () => nextOpen)
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
+      return {
+        text: nextOpen
+          ? 'Aurora Theme Studio opened above your prompt! Click presets or layer cyclers to customize live, or run `/aurora list` for CLI commands.'
+          : 'Aurora Theme Studio closed.',
+      }
+    }
+
+    if (rawArgs === 'open') {
+      await update($, studioOpenAtom, () => true)
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
+      return { text: 'Aurora Theme Studio opened above your prompt.' }
+    }
+
+    if (rawArgs === 'close' || rawArgs === 'hide') {
+      await update($, studioOpenAtom, () => false)
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
+      return { text: 'Aurora Theme Studio closed.' }
+    }
+
+    const parts = rawArgs.split(/\s+/)
+    const sub = parts[0]!.toLowerCase()
+
+    if (sub === 'list' || sub === 'ls' || sub === 'help' || sub === 'status') {
+      return { text: formatSummary(currentCfg, customThemes) }
+    }
+
+    if (sub === 'reset') {
+      await applyTheme($, DEFAULT_CONFIG, customThemes, true)
+      await send($, { type: 'preview', mode: 'working', seed: seed() })
+      return { text: 'Reset theme to default Pokémon Aurora.' }
+    }
+
+    if (sub === 'export') {
+      const json = exportConfigJson(currentCfg)
+      return { text: `Shareable config:\n${json}\n\nApply anywhere with:\n/aurora import ${json}` }
+    }
+
+    if (sub === 'import') {
+      const payload = rawArgs.slice(sub.length).trim()
+      if (!payload) {
+        return {
+          text: 'Usage: /aurora import <json> — accepts either a config from `/aurora export` or a full custom theme JSON (e.g. from preview.html).',
+        }
+      }
+      try {
+        const parsed = JSON.parse(payload)
+        if (isCustomThemeDefPayload(parsed)) {
+          const def = parseCustomThemeDef(parsed)
+          if (!def) {
+            return { text: 'Invalid custom theme JSON. Check that `id` starts with a-z and uses lowercase letters, digits, or hyphens.' }
+          }
+          if (PRESET_MAP.has(def.id)) {
+            return { text: `Cannot import custom theme with reserved built-in preset id "${def.id}". Rename its id first.` }
+          }
+          const nextCustom = { ...customThemes, [def.id]: def }
+          await update($, customThemesAtom, () => nextCustom)
+          await saveStoredCustomThemes($, nextCustom)
+          const nextCfg = configForPreset(def.id, nextCustom, currentCfg.reactive)
+          const built = await applyTheme($, nextCfg, nextCustom, true)
+          const note = built.fellBackToBase ? ' (palette fell back to base preset for contrast safety)' : ''
+          return {
+            text: `Imported & activated custom theme "${def.label}" (${def.id}, beam=${nextCfg.beamStyle}, core=${nextCfg.core}, companion=${nextCfg.companion})${note}.`,
+          }
+        }
+
+        const nextCfg = normalizeConfig(parsed, currentCfg)
+        const missingPreset = !PRESET_MAP.has(nextCfg.preset) && !customThemes[nextCfg.preset]
+        const built = await applyTheme($, nextCfg, customThemes, true)
+        const notes: string[] = []
+        if (missingPreset) {
+          notes.push(`preset "${nextCfg.preset}" is not installed locally, using default palette`)
+        }
+        if (built.fellBackToBase) {
+          notes.push('custom color fell back to base palette for contrast safety')
+        }
+        const suffix = notes.length > 0 ? ` (${notes.join('; ')})` : ''
+        return {
+          text: `Imported Aurora config (${nextCfg.preset}, beam=${nextCfg.beamStyle}, core=${nextCfg.core}, companion=${nextCfg.companion})${suffix}.`,
+        }
+      } catch {
+        return {
+          text: 'Could not parse JSON. Pass a valid JSON object exported by `/aurora export` or the browser Studio.',
+        }
+      }
+    }
+
+    if (sub === 'set') {
+      const key = parts[1]
+      const val = parts.slice(2).join(' ')
+      if (!key || !val) {
+        return {
+          text: 'Usage: /aurora set <key> <value>\nKeys: beam, core, companion, sky, speed, blur, opacity, reactive, accent, beamPrimary, beamSecondary, waitingColor, surface, tint',
+        }
+      }
+      const res = applySetting(currentCfg, key, val)
+      if (!res.ok) return { text: res.message }
+      const built = await applyTheme($, res.config, customThemes, true)
+      const warn = built.fellBackToBase
+        ? '\nNote: Custom color failed Desktop contrast checks, so UI palette stayed on base preset while scene updated.'
+        : ''
+      return { text: `Updated: ${res.message}${warn}` }
+    }
+
+    if (sub === 'test' || sub === 'preview') {
+      const mode = (parts[1] ?? 'waiting').toLowerCase()
+      if (mode !== 'working' && mode !== 'tool' && mode !== 'waiting' && mode !== 'error') {
+        return { text: 'Usage: /aurora test <working|tool|waiting|error>' }
+      }
+      await send($, { type: 'preview', mode, seed: seed() })
+      return { text: `Previewing reactive state: ${mode}` }
+    }
+
+    if (sub === 'reload') {
+      const fresh = await loadAllCustomThemes($)
+      await update($, customThemesAtom, () => fresh)
+      await applyTheme($, currentCfg, fresh, false)
+      const count = Object.keys(fresh).length
+      return { text: `Reloaded ${count} custom theme${count === 1 ? '' : 's'} (store + ~/.claude/aurora-themes/).` }
+    }
+
+    if (sub === 'save') {
+      const id = (parts[1] ?? '').trim().toLowerCase()
+      if (!THEME_ID_RE.test(id)) {
+        return {
+          text: 'Usage: /aurora save <id> [label] — id must start with a-z and use only lowercase letters, digits, hyphens.',
+        }
+      }
+      if (PRESET_MAP.has(id)) {
+        return {
+          text: `"${id}" is a built-in preset name and cannot be overwritten. Choose a custom id such as "my-${id.split('-')[0]}".`,
+        }
+      }
+      const label = parts.slice(2).join(' ').trim() || id
+      const existing = resolveThemePreset(currentCfg.preset, customThemes)
+      const prevCustom = existing.custom
+      const def: CustomThemeDef = {
+        id,
+        label,
+        ...(prevCustom?.description ? { description: prevCustom.description } : {}),
+        basePreset: existing.base.id,
+        mode: existing.mode,
+        ...(prevCustom?.roles ? { roles: prevCustom.roles } : {}),
+        ...(prevCustom?.surfaces ? { surfaces: prevCustom.surfaces } : {}),
+        ...(prevCustom?.sceneColors ? { sceneColors: prevCustom.sceneColors } : {}),
+        config: { ...currentCfg, preset: id },
+        ...(prevCustom?.customSvg ? { customSvg: prevCustom.customSvg } : {}),
+      }
+
+      // Always persist in $.store first so saving works even if ~/.claude/aurora-themes/ does not exist yet
+      const nextCustom = { ...customThemes, [id]: def }
+      await update($, customThemesAtom, () => nextCustom)
+      await saveStoredCustomThemes($, nextCustom)
+      await applyTheme($, { ...currentCfg, preset: id }, nextCustom, true)
+
+      const dir = await customThemesDir($)
+      if (dir) {
+        const target = joinPath(dir, `${id}.json`)
+        try {
+          await $.fs.write(target, JSON.stringify(def, null, 2))
+          return { text: `Saved custom theme "${label}" (${id}) to ${target} and activated it!` }
+        } catch {
+          return {
+            text: `Saved custom theme "${label}" (${id}) to Studio store and activated it! (To also export a file to disk, create ${dir} and re-run \`/aurora save ${id}\`.)`,
+          }
+        }
+      }
+      return { text: `Saved custom theme "${label}" (${id}) to Studio store and activated it!` }
+    }
+
+    if (sub === 'delete' || sub === 'rm' || sub === 'remove') {
+      const id = (parts[1] ?? '').trim().toLowerCase()
+      if (!id) return { text: 'Usage: /aurora delete <custom-theme-id>' }
+      if (PRESET_MAP.has(id)) {
+        return { text: `"${id}" is a built-in preset and cannot be deleted.` }
+      }
+      if (!customThemes[id]) {
+        return { text: `Custom theme "${id}" was not found. Run \`/aurora list\` to view saved themes.` }
+      }
+      const nextCustom = { ...customThemes }
+      delete nextCustom[id]
+      await update($, customThemesAtom, () => nextCustom)
+      await saveStoredCustomThemes($, nextCustom)
+      if (currentCfg.preset === id) {
+        await applyTheme($, DEFAULT_CONFIG, nextCustom, true)
+        return { text: `Deleted custom theme "${id}" and switched back to default Pokémon Aurora.` }
+      }
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
+      return { text: `Deleted custom theme "${id}" from Studio.` }
+    }
+
+    // Otherwise treat argument as preset id or alias
+    const matched = findPresetId(rawArgs, customThemes)
+    if (matched) {
+      const nextCfg = configForPreset(matched, customThemes, currentCfg.reactive)
+      await applyTheme($, nextCfg, customThemes, true)
+      const info = resolveThemePreset(matched, customThemes)
+      return { text: `Switched theme to ${info.label} (${matched}, ${info.mode} mode).` }
+    }
+
+    return {
+      text: `Unknown command or preset "${rawArgs}". Run \`/aurora list\` to see available presets and options.`,
+    }
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const open = await read($, studioOpenAtom)
+    if (!open) return next(e)
+
+    const cfg = await read($, configAtom)
+    const customThemes = await read($, customThemesAtom)
+    const sig = await read($, signal)
+    const { Box, Text, Button } = $.ui.resolve(e)
+
+    const { label, mode } = resolveThemePreset(cfg.preset, customThemes)
+    const customAll = Object.values(customThemes)
+    const presetsRow1 = BUILTIN_PRESETS.slice(0, 3)
+    const presetsRow2 = BUILTIN_PRESETS.slice(3, 6)
+
+    // Always read fresh state inside handlers to prevent stale-closure overwrites on rapid clicks
+    const selectPreset = async (id: string) => {
+      const [freshCfg, freshCustom] = await Promise.all([read($, configAtom), read($, customThemesAtom)])
+      const nextCfg = configForPreset(id, freshCustom, freshCfg.reactive)
+      await applyTheme($, nextCfg, freshCustom, true)
+    }
+
+    const updateLayer = async (updater: (cur: ThemeConfig) => Partial<ThemeConfig>) => {
+      const [freshCfg, freshCustom] = await Promise.all([read($, configAtom), read($, customThemesAtom)])
+      const nextCfg = { ...freshCfg, ...updater(freshCfg) }
+      await applyTheme($, nextCfg, freshCustom, true)
+    }
+
+    const curPreview = activePreviewMode(sig)
+
+    return (
+      <Box flexDirection="column" gap={1} paddingX={1}>
+        <Box flexDirection="row" gap={1}>
+          <Text bold>✦ Aurora Studio</Text>
+          <Text dimColor>{`${label} (${mode})`}</Text>
+          <Button
+            key="studio-reset"
+            label="↺ Reset"
+            onPress={() => {
+              read($, customThemesAtom)
+                .then(freshCustom => applyTheme($, DEFAULT_CONFIG, freshCustom, true))
+                .catch(() => {})
+            }}
+          />
+          <Button
+            key="studio-close"
+            label="✕"
+            onPress={() => {
+              update($, studioOpenAtom, () => false)
+                .then(() => $.ui.invalidate('ui.render'))
+                .catch(() => {})
+            }}
+          />
+        </Box>
+        <Box flexDirection="row" gap={1}>
+          {presetsRow1.map(p => (
+            <Button
+              key={`preset-${p.id}`}
+              label={cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel}
+              onPress={() => {
+                selectPreset(p.id).catch(() => {})
+              }}
+            />
+          ))}
+        </Box>
+        <Box flexDirection="row" gap={1}>
+          {presetsRow2.map(p => (
+            <Button
+              key={`preset-${p.id}`}
+              label={cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel}
+              onPress={() => {
+                selectPreset(p.id).catch(() => {})
+              }}
+            />
+          ))}
+        </Box>
+        {customAll.length > 0 && (
+          <Box flexDirection="row" gap={1}>
+            {customAll.slice(0, 3).map(c => (
+              <Button
+                key={`custom-${c.id}`}
+                label={cfg.preset === c.id ? `✓ ★ ${c.label}` : `★ ${c.label}`}
+                onPress={() => {
+                  selectPreset(c.id).catch(() => {})
+                }}
+              />
+            ))}
+            {customAll.length > 3 && (
+              <Button
+                key="custom-cycle"
+                label={`★ More (${customAll.length})`}
+                onPress={() => {
+                  Promise.all([read($, configAtom), read($, customThemesAtom)])
+                    .then(([freshCfg, freshCustom]) => {
+                      const ids = Object.keys(freshCustom)
+                      if (ids.length === 0) return
+                      const nextId = cycleValue(ids, freshCfg.preset)
+                      return applyTheme($, configForPreset(nextId, freshCustom, freshCfg.reactive), freshCustom, true)
+                    })
+                    .catch(() => {})
+                }}
+              />
+            )}
+          </Box>
+        )}
+        <Box flexDirection="row" gap={1}>
+          <Button
+            key="cyc-beam"
+            label={`Beam:${cfg.beamStyle}`}
+            onPress={() => {
+              updateLayer(cur => ({ beamStyle: cycleValue(BEAM_STYLES, cur.beamStyle) })).catch(() => {})
+            }}
+          />
+          <Button
+            key="cyc-core"
+            label={`Core:${cfg.core}`}
+            onPress={() => {
+              updateLayer(cur => ({ core: cycleValue(CORE_STYLES, cur.core) })).catch(() => {})
+            }}
+          />
+          <Button
+            key="cyc-companion"
+            label={`Buddy:${cfg.companion}`}
+            onPress={() => {
+              updateLayer(cur => ({ companion: cycleValue(COMPANION_STYLES, cur.companion) })).catch(() => {})
+            }}
+          />
+          <Button
+            key="cyc-sky"
+            label={`Sky:${cfg.atmosphere}`}
+            onPress={() => {
+              updateLayer(cur => ({ atmosphere: cycleValue(ATMOSPHERE_STYLES, cur.atmosphere) })).catch(() => {})
+            }}
+          />
+        </Box>
+        <Box flexDirection="row" gap={1}>
+          <Button
+            key="cyc-glass"
+            label={`Glass:${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}%`}
+            onPress={() => {
+              updateLayer(cur => {
+                const g = nextGlassStep(cur)
+                return { glassBlur: g.blur, glassOpacity: g.opacity }
+              }).catch(() => {})
+            }}
+          />
+          <Button
+            key="cyc-speed"
+            label={`Speed:${cfg.speed}`}
+            onPress={() => {
+              updateLayer(cur => ({ speed: cycleValue(SPEED_MODES, cur.speed) })).catch(() => {})
+            }}
+          />
+          <Button
+            key="tog-reactive"
+            label={`React:${cfg.reactive ? 'on' : 'off'}`}
+            onPress={() => {
+              updateLayer(cur => ({ reactive: !cur.reactive })).catch(() => {})
+            }}
+          />
+          <Button
+            key="cyc-preview"
+            label={`State:${curPreview}`}
+            onPress={() => {
+              read($, signal)
+                .then(freshSig => {
+                  const nextPreview = cycleValue(PREVIEW_CYCLE, activePreviewMode(freshSig))
+                  return send($, { type: 'preview', mode: nextPreview, seed: seed() })
+                })
+                .catch(() => {})
+            }}
+          />
+        </Box>
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
+    if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
+    if (e.props.plugin !== $.plugin.name || e.props.scene !== SCENE_NAME) return next(e)
+    const now = await read($, signal)
+    const cfg = await read($, configAtom)
+    const customThemes = await read($, customThemesAtom)
+    const { Svg } = $.ui.resolve(e)
+    return <Svg source={sceneFor(now, cfg, customThemes)} alt={altFor(now, cfg, customThemes)} isInteractive />
+  })
+}

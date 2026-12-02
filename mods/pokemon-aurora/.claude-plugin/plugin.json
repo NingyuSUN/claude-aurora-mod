@@ -1,0 +1,12 @@
+{
+  "name": "pokemon-aurora",
+  "version": "1.0.0",
+  "description": "Agy-Powertools style dynamic flowing-light Theme Studio for Claude Desktop — 6 Dark/Light Anime & Pokémon presets, 7 independently mixable layers, 4-state live reactivity, /aurora visual switcher strip, custom JSON/SVG themes, and AI theme generator skill.",
+  "license": "MIT",
+  "author": {
+    "name": "NingyuSUN",
+    "url": "https://github.com/NingyuSUN"
+  },
+  "icon": "./.claude-plugin/icon.png",
+  "types": "./types/index.d.ts"
+}
