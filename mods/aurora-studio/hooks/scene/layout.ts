@@ -1,6 +1,6 @@
 // Shared coordinates, Pokémon Aurora palette constants, scene context, and SVG geometry helpers.
 
-import type { BuddyTapState } from '../../types'
+import type { BuddyTapState, CustomBuddyDef } from '../../types'
 import type { ScenePalette } from '../presets.js'
 import { BUILTIN_PRESETS } from '../presets.js'
 
@@ -35,6 +35,8 @@ export interface SceneContext {
   speedScale: number
   /** Optional interactive Bongo-Cat tap state for companion animations & counter */
   buddyTap?: BuddyTapState
+  /** Optional sanitized user-authored custom SVG buddy */
+  customBuddy?: CustomBuddyDef
   /** Live active sidebar task statuses (up to 3 stacked PowerTools-style glowing cards) */
   activeTasks?: readonly ('running' | 'waiting' | 'error')[]
 }

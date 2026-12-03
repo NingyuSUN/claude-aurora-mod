@@ -15,10 +15,27 @@ Default to `config.glowZone: "composer-tasks"` for targeted composer and task gl
 - `beamStyle`: `liquid` | `industrial` | `pixel` | `swiss` | `phosphor` | `frost` | `aurora` | `pulse` | `cyber` | `minimal` | `off`
 - `atmosphere`: `apple` | `industrial` | `pixel` | `calm` | `cybergrid` | `aurora` | `starfall` | `swiss` | `phosphor` | `nordic`
 - `core`: `none` | `pokeball` | `masterball` | `greatball` | `ultraball`
-- `companion`: `none` | `pikachu` | `umbreon` | `gengar` | `eevee`
-- `speed`: `calm` | `normal` | `hyper` | `still`, `reactive` (`true`/`false`), `glassBlur` (`0`–`32`), `glassOpacity` (`0.20`–`0.88`), and `customColors`.
+- `companion`: `none` | `bongocat` | `pikachu` | `umbreon` | `gengar` | `eevee` | `custom`
+- `speed`: `calm` (low-memory default) | `normal` | `hyper` | `still` (0fps eco), `reactive` (`true`/`false`), `enabled` (`true`/`false`), `glassBlur` (`0`–`32`, default `0` for low memory), `glassOpacity` (`0.20`–`0.88`), and `customColors`.
 
 An optional `customSvg` is a static fragment in a 1600×1000 coordinate space. Keep decoration toward the right to leave the chat legible. Use groups, paths, basic shapes, and local gradients with quoted presentation attributes. Scripts, styles, classes, events, links, external assets, animation, filters, clipping, percentage dimensions, and full-backdrop elements fail validation.
+
+### Custom Clickable Buddy (`customBuddy`)
+
+Whenever the user asks to create their own interactive companion / Bongo-Cat-style clickable pet (e.g., *"帮我画一只柴犬 / 招财猫 / 库洛米 / 机器人当我的可点击 Buddy"* or *"make a custom clickable cat buddy"*), add a `customBuddy` object to the theme JSON:
+- `label`: short name shown on the clickable AbovePrompt tap pill (1–32 chars, e.g. `"Shiba"`).
+- `svg`: static vector markup drawn in local coordinates centered at `(0, 0)` (roughly `x: -60..60, y: -70..50` so it sits cleanly above the automatic 7-segment LED tap counter at `y=+60`).
+- `tapSvg` *(optional)*: alternate pose shown on tap (e.g. paws slapped down, happy `^ ω ^` eyes!). The engine automatically wraps any `customBuddy` with click-to-bounce physics, left/right paw impact ripples, floating `✦ +1` sparks, a persistent LED tap counter, and a 1-click AbovePrompt tap button!
+- Setting `customBuddy` automatically activates `companion: "custom"` when the theme loads.
+
+Example `customBuddy` snippet inside `~/.claude/aurora-themes/<id>.json`:
+```json
+  "customBuddy": {
+    "label": "Lucky Cat",
+    "svg": "<circle cx=\"0\" cy=\"-8\" r=\"36\" fill=\"#f8fafc\" stroke=\"#0f172a\" stroke-width=\"2.4\"/><circle cx=\"-12\" cy=\"-12\" r=\"3\" fill=\"#0f172a\"/><circle cx=\"12\" cy=\"-12\" r=\"3\" fill=\"#0f172a\"/>",
+    "tapSvg": "<circle cx=\"0\" cy=\"-12\" r=\"36\" fill=\"#fef3c7\" stroke=\"#0f172a\" stroke-width=\"2.4\"/><path d=\"M-16,-12 Q-12,-18 -8,-12 M8,-12 Q12,-18 16,-12\" fill=\"none\" stroke=\"#0f172a\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>"
+  }
+```
 
 ## 2. Write the theme file
 

@@ -107,8 +107,8 @@ function checkConfig(config, errors) {
       if (!Number.isInteger(value) || value < 0 || value > 32) errors.push('config.glassBlur must be an integer from 0 to 32')
     } else if (key === 'glassOpacity') {
       if (!Number.isFinite(value) || value < 0.2 || value > 0.88) errors.push('config.glassOpacity must be a number from 0.20 to 0.88')
-    } else if (key === 'reactive') {
-      if (typeof value !== 'boolean') errors.push('config.reactive must be a boolean')
+    } else if (key === 'reactive' || key === 'enabled') {
+      if (typeof value !== 'boolean') errors.push('config.' + key + ' must be a boolean')
     } else if (key === 'customColors') {
       checkHexFields('config.customColors', value, errors)
     } else {
@@ -207,6 +207,21 @@ export function validateThemeDef(raw) {
   if (raw.customSvg !== undefined) {
     const problem = svgProblem(raw.customSvg)
     if (problem) errors.push('customSvg: ' + problem)
+  }
+  if (raw.customBuddy !== undefined) {
+    if (!isRecord(raw.customBuddy)) {
+      errors.push('customBuddy must be an object with svg (and optional label, tapSvg)')
+    } else {
+      if (raw.customBuddy.label !== undefined && (typeof raw.customBuddy.label !== 'string' || !raw.customBuddy.label.trim() || raw.customBuddy.label.length > 32)) {
+        errors.push('customBuddy.label must contain 1 to 32 characters')
+      }
+      const pSvg = svgProblem(raw.customBuddy.svg)
+      if (pSvg) errors.push('customBuddy.svg: ' + pSvg)
+      if (raw.customBuddy.tapSvg !== undefined) {
+        const pTap = svgProblem(raw.customBuddy.tapSvg)
+        if (pTap) errors.push('customBuddy.tapSvg: ' + pTap)
+      }
+    }
   }
   if (!errors.length) {
     try {

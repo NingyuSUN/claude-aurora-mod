@@ -794,15 +794,17 @@ export function configForPreset(
       ? defaultPresetForMode(custom.mode)
       : getPreset(presetId)
   return {
+    enabled: custom?.config?.enabled ?? true,
     preset: custom ? custom.id : base.id,
     glowZone: custom?.config?.glowZone ?? base.defaults.glowZone,
     beamStyle: custom?.config?.beamStyle ?? base.defaults.beamStyle,
     core: custom?.config?.core ?? base.defaults.core,
-    companion: custom?.config?.companion ?? base.defaults.companion,
+    companion: custom?.config?.companion ?? (custom?.customBuddy ? 'custom' : base.defaults.companion),
     atmosphere: custom?.config?.atmosphere ?? base.defaults.atmosphere,
-    glassBlur: custom?.config?.glassBlur ?? base.defaults.glassBlur,
-    glassOpacity: custom?.config?.glassOpacity ?? base.defaults.glassOpacity,
-    speed: custom?.config?.speed ?? 'normal',
+    // Low-memory by default: 0px GPU blur + gentle calm motion unless overridden explicitly
+    glassBlur: custom?.config?.glassBlur ?? 0,
+    glassOpacity: custom?.config?.glassOpacity ?? Math.max(0.68, base.defaults.glassOpacity),
+    speed: custom?.config?.speed ?? 'calm',
     reactive: custom?.config?.reactive ?? keepReactive,
     ...(custom?.config?.customColors ? { customColors: custom.config.customColors } : {}),
   }

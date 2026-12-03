@@ -1,6 +1,6 @@
 {
   "name": "aurora-studio",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Claude Aurora Mod — Targeted dialog and running-task glow for Claude Desktop, with a multi-style Theme Studio. Build custom mods in chat and apply them instantly through .activate.json. Includes an optional Pokémon pack.",
   "license": "MIT",
   "author": {

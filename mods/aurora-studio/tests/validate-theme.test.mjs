@@ -30,7 +30,7 @@ function cli(args, input, entry = script) {
   return result
 }
 
-test('marketplace and installed plugin agree on Claude Aurora 3.2.0', () => {
+test('marketplace and installed plugin agree on Claude Aurora 3.3.0', () => {
   const readJson = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
   const marketplace = readJson('../../../.claude-plugin/marketplace.json')
   const plugin = readJson('../.claude-plugin/plugin.json')
@@ -38,7 +38,7 @@ test('marketplace and installed plugin agree on Claude Aurora 3.2.0', () => {
   assert.equal(marketplace.plugins[0].source, './mods/aurora-studio')
   for (const manifest of [plugin, marketplace.plugins[0]]) {
     assert.equal(manifest.name, 'aurora-studio')
-    assert.equal(manifest.version, '3.2.0')
+    assert.equal(manifest.version, '3.3.0')
   }
 })
 

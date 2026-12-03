@@ -429,10 +429,26 @@ function drawEevee(ctx: SceneContext): Part {
   }
 }
 
+function drawCustomBuddy(ctx: SceneContext): Part {
+  const custom = ctx.customBuddy
+  if (!custom?.svg) return drawBongoCat(ctx)
+  const tapped = (ctx.buddyTap?.seq ?? 0) > 0 && ctx.buddyTap?.paw === 'left'
+  const artwork = tapped && custom.tapSvg ? custom.tapSvg : custom.svg
+  return {
+    defs: '',
+    css: '',
+    animated: [],
+    svg: `<g id="custom-buddy-art">${artwork}</g>`,
+  }
+}
+
 export function companion(ctx: SceneContext, style: CompanionStyle): Part {
   if (style === 'none') return EMPTY_PART
   let base: Part
   switch (style) {
+    case 'custom':
+      base = drawCustomBuddy(ctx)
+      break
     case 'bongocat':
       base = drawBongoCat(ctx)
       break

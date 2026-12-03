@@ -17,7 +17,13 @@ export type GlowZone = 'composer-tasks' | 'composer' | 'tasks' | 'frame' | 'all'
 
 export type CoreStyle = 'none' | 'pokeball' | 'masterball' | 'greatball' | 'ultraball'
 
-export type CompanionStyle = 'none' | 'bongocat' | 'pikachu' | 'umbreon' | 'gengar' | 'eevee'
+export type CompanionStyle = 'none' | 'bongocat' | 'pikachu' | 'umbreon' | 'gengar' | 'eevee' | 'custom'
+
+export interface CustomBuddyDef {
+  label?: string
+  svg: string
+  tapSvg?: string
+}
 
 export type StudioTab = 'browse' | 'create'
 
@@ -64,6 +70,7 @@ export interface CustomColorOverrides {
 }
 
 export interface ThemeConfig {
+  enabled: boolean
   preset: string
   glowZone: GlowZone
   beamStyle: BeamStyle
@@ -124,6 +131,7 @@ export interface CustomThemeDef {
   }
   config?: Partial<Omit<ThemeConfig, 'preset'>>
   customSvg?: string
+  customBuddy?: CustomBuddyDef
 }
 
 export type Signal =

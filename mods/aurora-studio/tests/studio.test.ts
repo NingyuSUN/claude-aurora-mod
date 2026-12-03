@@ -672,6 +672,7 @@ test('activation payloads normalize sparse patches and preserve explicit color r
     accent: '#ffcc99', beamPrimary: '#aabbcc', beamSecondary: '#abcdef', waitingColor: '#ddeeff', surface: '#001122',
   }
   const expected = {
+    enabled: true,
     preset: 'pixel-craft', glowZone: 'tasks', beamStyle: 'pixel', atmosphere: 'starfall', glassBlur: 12,
     glassOpacity: 0.45, core: 'greatball', companion: 'eevee', speed: 'hyper', reactive: true, customColors: expectedColors,
   }
@@ -1080,4 +1081,72 @@ test('interactive Create Mode, Bongo-Cat click-counter Buddy, and multi-task Pow
   expect(multiSvg).toContain('class="tsk-sweep"')
   expect(multiSvg).toContain('class="tsk-sweep-1"')
   expect(multiSvg).toContain('url(#task-bloom-run)')
+})
+
+test('v3.3.0 UX: low-memory default, always-visible Quick Dock, Turn ON/OFF power switch & custom 2-pose clickable Buddy', async ($, on) => {
+  const h = activationSession($, on)
+  let cleared = 0
+  on('theme.clear', () => {
+    cleared++
+    return { value: {} as any }
+  })
+  await h.start()
+
+  // 1. Default config starts in low-memory mode (0px blur, calm speed, enabled=true)
+  expect(DEFAULT_CONFIG.glassBlur).toBe(0)
+  expect(DEFAULT_CONFIG.speed).toBe('calm')
+  expect(DEFAULT_CONFIG.enabled).toBe(true)
+
+  // 2. Without typing /aurora, Quick Dock exposes 1-click Aurora, Create & ON/OFF buttons
+  const dock = await $.ui.mount({
+    plugin: 'aurora-studio',
+    component: 'AbovePrompt',
+    requestId: 'ap-dock',
+    surface: 'desktop',
+    viewport: { columns: 120, rows: 30 },
+    props: {},
+  } as any)
+  const dockCreate = (await dock.find({ key: 'dock-create' })) as any
+  expect(dockCreate).toBeTruthy()
+  await (dock as any).press(dockCreate)
+  expect(h.atoms.get('studioOpen')).toBe(true)
+  expect(h.atoms.get('studioTab')).toBe('create')
+
+  // 3. Turn OFF via power-toggle clears theme, disables Backdrop, and collapses dock to Turn On pill
+  const powerBtn = (await dock.find({ key: 'power-toggle' })) as any
+  expect(powerBtn).toBeTruthy()
+  await (dock as any).press(powerBtn)
+  expect(h.store.get('theme-config-v1').enabled).toBe(false)
+  expect(cleared).toBe(1)
+  const turnOnBtn = (await dock.find({ key: 'power-toggle' })) as any
+  expect(turnOnBtn.props.label).toContain('Turn On')
+
+  // 4. Turn back ON restores theme cleanly
+  await (dock as any).press(turnOnBtn)
+  expect(h.store.get('theme-config-v1').enabled).toBe(true)
+  expect(h.themes.length).toBeGreaterThan(1)
+
+  // 5. Custom 2-pose clickable vector Buddy validates, auto-activates, and swaps pose on tap
+  const shibaTheme = {
+    id: 'shiba-neon',
+    label: 'Shiba Neon',
+    mode: 'dark' as const,
+    basePreset: 'apple-glass',
+    customBuddy: {
+      label: 'Shiba',
+      svg: '<circle cx="0" cy="0" r="34" fill="#f59e0b"/>',
+      tapSvg: '<circle cx="0" cy="-6" r="36" fill="#fde68a"/>',
+    },
+  }
+  expect(validateThemeDef(shibaTheme).ok).toBe(true)
+  h.files.set('shiba-neon.json', JSON.stringify(shibaTheme))
+  h.activate({ ts: 900, id: 'shiba-neon' })
+  await h.complete()
+  expect(h.store.get('theme-config-v1').companion).toBe('custom')
+  const tapBtn = (await dock.find({ key: 'buddy-tap' })) as any
+  expect(tapBtn.props.label).toContain('Shiba')
+  expect(await h.svg()).toContain('id="custom-buddy-art"')
+  await (dock as any).press(tapBtn)
+  expect(h.store.get('buddy-taps-v1')).toBe(1)
+  expect(await h.svg()).toContain('class="bt-hop"')
 })

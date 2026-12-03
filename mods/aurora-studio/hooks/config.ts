@@ -30,7 +30,7 @@ export const BEAM_STYLES: readonly BeamStyle[] = [
   'off',
 ]
 export const CORE_STYLES: readonly CoreStyle[] = ['none', 'pokeball', 'masterball', 'greatball', 'ultraball']
-export const COMPANION_STYLES: readonly CompanionStyle[] = ['none', 'bongocat', 'pikachu', 'umbreon', 'gengar', 'eevee']
+export const COMPANION_STYLES: readonly CompanionStyle[] = ['none', 'bongocat', 'pikachu', 'umbreon', 'gengar', 'eevee', 'custom']
 
 export const CREATE_SWATCHES: readonly { id: string; label: string; accent: string; beamPrimary: string; beamSecondary: string }[] = [
   { id: 'cyan', label: 'Cyan', accent: '#38bdf8', beamPrimary: '#38bdf8', beamSecondary: '#818cf8' },
@@ -55,16 +55,19 @@ export const ATMOSPHERE_STYLES: readonly AtmosphereStyle[] = [
 ]
 export const SPEED_MODES: readonly SpeedMode[] = ['calm', 'normal', 'hyper', 'still']
 
+// Low-memory by default: 0px GPU backdrop-blur + gentle calm motion keeps Electron RAM minimal
+// while preserving crisp targeted dialog & sidebar glow. Users can opt into frosted blur anytime.
 export const DEFAULT_CONFIG: ThemeConfig = {
+  enabled: true,
   preset: 'apple-glass',
   glowZone: 'composer-tasks',
   beamStyle: 'liquid',
   core: 'none',
   companion: 'none',
   atmosphere: 'apple',
-  glassBlur: 12,
-  glassOpacity: 0.62,
-  speed: 'normal',
+  glassBlur: 0,
+  glassOpacity: 0.72,
+  speed: 'calm',
   reactive: true,
 }
 
@@ -157,6 +160,7 @@ export function normalizeConfig(raw: unknown, fallback: ThemeConfig = DEFAULT_CO
   const preset = typeof obj.preset === 'string' && ID_RE.test(obj.preset.trim()) ? obj.preset.trim() : fallback.preset
   const customColors = sanitizeCustomColors(obj.customColors)
   return {
+    enabled: typeof obj.enabled === 'boolean' ? obj.enabled : fallback.enabled,
     preset,
     glowZone: pickEnum(obj.glowZone, GLOW_ZONES, fallback.glowZone),
     beamStyle: pickEnum(obj.beamStyle, BEAM_STYLES, fallback.beamStyle),
@@ -192,6 +196,7 @@ function parseConfigPatch(raw: unknown): ThemeConfigPatch | undefined {
     const result = applySetting(DEFAULT_CONFIG, key, String(value))
     if (result.ok) patch[key] = result.config[key]
   }
+  setting('enabled', raw.enabled)
   setting('glowZone', raw.glowZone ?? raw.zone)
   setting('beamStyle', raw.beamStyle ?? raw.beam)
   setting('core', raw.core)
@@ -336,6 +341,16 @@ export function parseCustomThemeDef(raw: unknown, fallbackId?: string): CustomTh
   }
 
   const customSvg = sanitizeCustomSvg(obj.customSvg)
+  let customBuddy: CustomThemeDef['customBuddy']
+  if (obj.customBuddy && typeof obj.customBuddy === 'object' && !Array.isArray(obj.customBuddy)) {
+    const b = obj.customBuddy as Record<string, unknown>
+    const svg = sanitizeCustomSvg(b.svg)
+    if (svg) {
+      const tapSvg = sanitizeCustomSvg(b.tapSvg)
+      const bLabel = typeof b.label === 'string' && b.label.trim() ? b.label.trim().slice(0, 32) : undefined
+      customBuddy = { ...(bLabel ? { label: bLabel } : {}), svg, ...(tapSvg ? { tapSvg } : {}) }
+    }
+  }
 
   return {
     id: idRaw,
@@ -348,6 +363,7 @@ export function parseCustomThemeDef(raw: unknown, fallbackId?: string): CustomTh
     ...(sceneColors ? { sceneColors } : {}),
     ...(config ? { config } : {}),
     ...(customSvg ? { customSvg } : {}),
+    ...(customBuddy ? { customBuddy } : {}),
   }
 }
 
@@ -362,6 +378,7 @@ export function isCustomThemeDefPayload(raw: unknown): boolean {
       obj.surfaces !== undefined ||
       obj.sceneColors !== undefined ||
       obj.customSvg !== undefined ||
+      obj.customBuddy !== undefined ||
       obj.basePreset !== undefined)
   )
 }
@@ -374,6 +391,14 @@ export function applySetting(
   const key = rawKey.trim().toLowerCase()
   const val = rawValue.trim()
   const low = val.toLowerCase()
+
+  if (key === 'enabled' || key === 'power' || key === 'on') {
+    if (!['on', 'off', 'true', 'false', '1', '0'].includes(low)) {
+      return { ok: false, config: current, message: `Enabled must be on/off (got "${val}").` }
+    }
+    const enabled = low === 'on' || low === 'true' || low === '1'
+    return { ok: true, config: { ...current, enabled }, message: `Claude Aurora -> ${enabled ? 'ON' : 'OFF'}` }
+  }
 
   if (key === 'zone' || key === 'glow' || key === 'glowzone' || key === 'target' || key === 'scope') {
     const mapped =

@@ -69,6 +69,7 @@ export function buildScene(burstOrOptions?: number | BuildSceneOptions): string 
     palette,
     speedScale: scale,
     ...(opts.buddyTap ? { buddyTap: opts.buddyTap } : {}),
+    ...(resolved.custom?.customBuddy ? { customBuddy: resolved.custom.customBuddy } : {}),
     ...(effectiveTasks ? { activeTasks: effectiveTasks } : {}),
   }
 
@@ -155,7 +156,7 @@ function sceneCacheKey(
 ): string {
   const cc = config.customColors ? hashRecord(config.customColors as Record<string, string | undefined>) : ''
   const customPart = activeCustom
-    ? `${activeCustom.id}|${activeCustom.basePreset ?? ''}|${activeCustom.mode ?? ''}|${hashRecord(activeCustom.sceneColors)}|${activeCustom.customSvg ? hashString(activeCustom.customSvg) : ''}`
+    ? `${activeCustom.id}|${activeCustom.basePreset ?? ''}|${activeCustom.mode ?? ''}|${hashRecord(activeCustom.sceneColors)}|${activeCustom.customSvg ? hashString(activeCustom.customSvg) : ''}|${activeCustom.customBuddy ? hashString(activeCustom.customBuddy.svg + (activeCustom.customBuddy.tapSvg ?? '')) : ''}`
     : ''
   const tapPart = config.companion !== 'none' && buddyTap ? `${buddyTap.count}:${buddyTap.seq}:${buddyTap.paw}` : ''
   const taskPart = activeTasks && activeTasks.length > 0 ? activeTasks.join(',') : ''
