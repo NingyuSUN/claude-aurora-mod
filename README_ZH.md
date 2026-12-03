@@ -10,7 +10,7 @@
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Styles-10%20WCAG--AA%20Presets-38bdf8?style=flat-square" alt="10 Presets" />
-    <img src="https://img.shields.io/badge/Tests-46%2F46%20Passing-10b981?style=flat-square" alt="Tests" />
+    <img src="https://img.shields.io/badge/Tests-47%2F47%20Passing-10b981?style=flat-square" alt="Tests" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 </div>
@@ -126,9 +126,10 @@ claude --plugin-dir ./claude-aurora-mod/mods/aurora-studio
 
 | 命令 | 作用 |
 | --- | --- |
-| `/aurora` | 打开 / 关闭输入框上方的 **Aurora Studio 可视化切换条**（10 套风格直达、循环切 `Zone` 光影区域、一键开 `Eco` 低内存模式、流光与磨砂） |
+| `/aurora` | 打开 / 关闭输入框上方的 **Aurora Studio 可视化工作台**（内置 **Browse 浏览** + **✦ Create 可视化编辑模式**、`Zone`、`Eco` 与 **Buddy**） |
+| `/aurora create [想法]` | 直接打开输入框上方的 **Create / Edit 创作模式**（选基底、点色板实时改色、混搭图层并一键保存 Mod；别名 `make` / `build`） |
+| `/aurora tap [reset]` | 拍打当前 **Buddy**（类 Steam **Bongo Cat** 弹跳拍桌、波纹 `+1` 特效与持久化 LED 计数器；别名 `bongo` / `pet`） |
 | `/aurora eco [on\|off]` | 一键开关 **低内存省电模式**（`0px` 模糊、`0fps` 静态微光、零 CSS 动画计时器；支持别名 `lite` / `lowmem`） |
-| `/aurora make <想法>` | 对话式造 Mod 引导入口（支持别名 `create` / `build`）—— 也可以直接在聊天框对 Claude 说出想法！ |
 | `/aurora <风格>` | 秒切风格（支持简写：`apple` / `industrial` / `braun` / `pixel` / `swiss` / `phosphor` / `crt` / `obsidian` / `linear` / `kyoto` / `light` / `nordic` / `pokemon` 或自定义 ID） |
 | `/aurora set zone <区域>` | 指定局部发光区域：`composer-tasks` · `composer` · `tasks` · `frame` · `all` · `off` |
 | `/aurora set <项> <值>` | 单独微调任意图层，不覆盖其他配置 |

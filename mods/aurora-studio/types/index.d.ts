@@ -17,7 +17,15 @@ export type GlowZone = 'composer-tasks' | 'composer' | 'tasks' | 'frame' | 'all'
 
 export type CoreStyle = 'none' | 'pokeball' | 'masterball' | 'greatball' | 'ultraball'
 
-export type CompanionStyle = 'none' | 'pikachu' | 'umbreon' | 'gengar' | 'eevee'
+export type CompanionStyle = 'none' | 'bongocat' | 'pikachu' | 'umbreon' | 'gengar' | 'eevee'
+
+export type StudioTab = 'browse' | 'create'
+
+export interface BuddyTapState {
+  count: number
+  seq: number
+  paw: 'left' | 'right'
+}
 
 export type AtmosphereStyle =
   | 'apple'
@@ -131,6 +139,8 @@ declare module 'claude-code' {
       signal: Signal
       config: ThemeConfig
       studioOpen: boolean
+      studioTab: StudioTab
+      buddyTap: BuddyTapState
       customThemes: Record<string, CustomThemeDef>
       tasks: TrackedTask[]
       lastActivatedTs: number

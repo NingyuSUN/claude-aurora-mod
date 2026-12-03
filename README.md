@@ -10,7 +10,7 @@
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Styles-10%20WCAG--AA%20Presets-38bdf8?style=flat-square" alt="10 Presets" />
-    <img src="https://img.shields.io/badge/Tests-46%2F46%20Passing-10b981?style=flat-square" alt="Tests" />
+    <img src="https://img.shields.io/badge/Tests-47%2F47%20Passing-10b981?style=flat-square" alt="Tests" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 </div>
@@ -126,9 +126,10 @@ Every change is automatically persisted via `$.store` across restarts:
 
 | Command | Description |
 | --- | --- |
-| `/aurora` | Toggle the interactive **Aurora Studio** switcher strip right above your prompt (10 presets, cycle **Zone**, **Eco**, beam, sky, glass, speed) |
+| `/aurora` | Toggle the interactive **Aurora Studio** switcher strip right above your prompt (**Browse** + **✦ Create** visual editor, **Zone**, **Eco**, **Buddy**, glass, speed) |
+| `/aurora create [idea]` | Open visual **Create / Edit Mode** directly above your prompt (pick base, click live color swatches, mix layers & one-click Save Mod; aliases: `make`, `build`) |
+| `/aurora tap [reset]` | Tap your active **Buddy** (Steam **Bongo Cat** style bounce, paw-slap ripple, `+1` spark & persistent LED counter — aliases: `bongo`, `pet`) |
 | `/aurora eco [on\|off]` | Toggle **Low-Memory Eco Mode** (`0px` blur, `0fps` static glow, zero CSS animation timers — aliases: `lite`, `lowmem`) |
-| `/aurora make <idea>` | Guided entry point for conversational mod creation (`create`, `build` aliases) — or just ask Claude directly in chat! |
 | `/aurora <style>` | Switch instantly (`apple` / `industrial` / `braun` / `pixel` / `swiss` / `phosphor` / `crt` / `obsidian` / `linear` / `kyoto` / `light` / `nordic` / `pokemon` or any custom ID) |
 | `/aurora set zone <zone>` | Choose exact glow target: `composer-tasks` · `composer` · `tasks` · `frame` · `all` · `off` |
 | `/aurora set <key> <value>` | Fine-tune any single layer without resetting the rest |

@@ -1014,3 +1014,70 @@ test('performance & Claude Code 2.1.335+ compat: /aurora eco strips animations, 
   // 5. session.stop hook runs cleanly to release caches
   await ($.session as any).stop({ source: 'user', via: 'cli' })
 })
+
+test('interactive Create Mode, Bongo-Cat click-counter Buddy, and multi-task PowerTools sidebar glow', async ($, on) => {
+  const h = activationSession($, on)
+  const written = new Map<string, string>()
+  on('fs.write', (_$: any, e: any) => {
+    written.set(String(e.path), String(e.content))
+    return { value: undefined }
+  })
+  on('agent.spawn', () => ({ agentId: 'sub-pt-1', model: 'sonnet' }))
+  on('turn.start', (_$: any, e: any) => ({ turnId: e.turnId }))
+  await h.start()
+
+  // 1. /aurora opens Browse mode with a ✦ Create entry button; clicking switches to Create Mode
+  await $.command.run({ command: 'aurora', args: '' } as any)
+  const strip = await $.ui.mount({
+    plugin: 'aurora-studio',
+    component: 'AbovePrompt',
+    requestId: 'ap-create',
+    surface: 'desktop',
+    viewport: { columns: 120, rows: 30 },
+    props: {},
+  } as any)
+  const createTabBtn = (await strip.find({ key: 'studio-tab-create' })) as any
+  expect(createTabBtn).toBeTruthy()
+  await (strip as any).press(createTabBtn)
+  expect(h.atoms.get('studioTab')).toBe('create')
+
+  // 2. Click live color swatch (Mint) & Save Mod -> persists my-aurora-1.json and activates it
+  const mintBtn = (await strip.find({ key: 'swatch-mint' })) as any
+  expect(mintBtn).toBeTruthy()
+  await (strip as any).press(mintBtn)
+  expect(h.store.get('theme-config-v1').customColors?.accent).toBe('#37e1be')
+  const saveBtn = (await strip.find({ key: 'create-save' })) as any
+  expect(saveBtn).toBeTruthy()
+  await (strip as any).press(saveBtn)
+  expect(h.store.get('theme-config-v1').preset).toBe('my-aurora-1')
+  expect(Boolean(h.store.get('custom-themes-v1')?.['my-aurora-1'])).toBe(true)
+  expect([...written.keys()].some(p => p.endsWith('/my-aurora-1.json'))).toBe(true)
+
+  // 3. /aurora bongo summons Bongo Cat, increments persistent tap counter, and renders bounce + LED counter
+  const tapRes = await $.command.run({ command: 'aurora', args: 'bongo' } as any)
+  expect(tapRes.text).toContain('Bongo Cat')
+  expect(tapRes.text).toContain('Total taps: 1')
+  expect(h.store.get('buddy-taps-v1')).toBe(1)
+  const bongoSvg = await h.svg()
+  expect(bongoSvg).toContain('id="buddy-counter"')
+  expect(bongoSvg).toContain('class="bt-hop"')
+
+  // 4. Clicking the AbovePrompt Buddy Tap button increments count to 2 and alternates paw
+  const tapBtn = (await strip.find({ key: 'buddy-tap' })) as any
+  expect(tapBtn).toBeTruthy()
+  await (strip as any).press(tapBtn)
+  expect(h.store.get('buddy-taps-v1')).toBe(2)
+  expect(h.atoms.get('buddyTap').paw).toBe('left')
+
+  // 5. /aurora tap reset clears counter cleanly
+  await $.command.run({ command: 'aurora', args: 'tap reset' } as any)
+  expect(h.store.get('buddy-taps-v1')).toBe(0)
+
+  // 6. Parallel running main + subagent renders stacked PowerTools-style sidebar aurora cards (tsk-sweep + tsk-sweep-1)
+  await $.turn.start({ turnId: 't-pt', prompt: 'build' } as any)
+  await ($.agent as any).spawn({ description: 'Sidebar Worker' })
+  const multiSvg = await h.svg()
+  expect(multiSvg).toContain('class="tsk-sweep"')
+  expect(multiSvg).toContain('class="tsk-sweep-1"')
+  expect(multiSvg).toContain('url(#task-bloom-run)')
+})

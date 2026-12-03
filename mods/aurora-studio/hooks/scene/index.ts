@@ -9,7 +9,7 @@
 // - Emits zero @keyframes / animation timers in `still` (Eco) mode so Chromium's GPU compositor stays idle at 0 fps.
 // - Exposes `clearSceneCache()` for clean session.stop teardown.
 
-import type { AtmosphereStyle, CustomThemeDef, Signal, ThemeConfig } from '../../types'
+import type { AtmosphereStyle, BuddyTapState, CustomThemeDef, Signal, ThemeConfig } from '../../types'
 import { DEFAULT_CONFIG, speedFactor } from '../config.js'
 import { resolveThemePreset, type ScenePalette } from '../presets.js'
 import { beams } from './beams.js'
@@ -27,6 +27,8 @@ export interface BuildSceneOptions {
   burst?: number
   config?: ThemeConfig
   customThemes?: Record<string, CustomThemeDef>
+  buddyTap?: BuddyTapState
+  activeTasks?: readonly ('running' | 'waiting' | 'error')[]
 }
 
 function effectivePalette(base: ScenePalette, config: ThemeConfig): ScenePalette {
@@ -59,7 +61,16 @@ export function buildScene(burstOrOptions?: number | BuildSceneOptions): string 
   const palette = effectivePalette(resolved.scene, config)
   const scale = speedFactor(config.speed)
 
-  const ctx: SceneContext = { mode, palette, speedScale: scale }
+  const effectiveTasks = opts.activeTasks && opts.activeTasks.length > 0
+    ? (config.reactive ? opts.activeTasks : opts.activeTasks.map(() => 'running' as const))
+    : undefined
+  const ctx: SceneContext = {
+    mode,
+    palette,
+    speedScale: scale,
+    ...(opts.buddyTap ? { buddyTap: opts.buddyTap } : {}),
+    ...(effectiveTasks ? { activeTasks: effectiveTasks } : {}),
+  }
 
   const skyPart = sky(ctx, config.atmosphere)
   const beamPart = beams(ctx, config.beamStyle, config.glowZone)
@@ -134,12 +145,21 @@ function hashRecord(rec?: Readonly<Record<string, string | undefined>>): string 
   return out
 }
 
-function sceneCacheKey(mode: SceneMode, burst: number, config: ThemeConfig, activeCustom?: CustomThemeDef): string {
+function sceneCacheKey(
+  mode: SceneMode,
+  burst: number,
+  config: ThemeConfig,
+  activeCustom?: CustomThemeDef,
+  buddyTap?: BuddyTapState,
+  activeTasks?: readonly ('running' | 'waiting' | 'error')[],
+): string {
   const cc = config.customColors ? hashRecord(config.customColors as Record<string, string | undefined>) : ''
   const customPart = activeCustom
     ? `${activeCustom.id}|${activeCustom.basePreset ?? ''}|${activeCustom.mode ?? ''}|${hashRecord(activeCustom.sceneColors)}|${activeCustom.customSvg ? hashString(activeCustom.customSvg) : ''}`
     : ''
-  return `${mode}|${burst}|${config.preset}|${config.glowZone}|${config.beamStyle}|${config.core}|${config.companion}|${config.atmosphere}|${config.speed}|${config.reactive ? 1 : 0}|${cc}|${customPart}`
+  const tapPart = config.companion !== 'none' && buddyTap ? `${buddyTap.count}:${buddyTap.seq}:${buddyTap.paw}` : ''
+  const taskPart = activeTasks && activeTasks.length > 0 ? activeTasks.join(',') : ''
+  return `${mode}|${burst}|${config.preset}|${config.glowZone}|${config.beamStyle}|${config.core}|${config.companion}|${config.atmosphere}|${config.speed}|${config.reactive ? 1 : 0}|${cc}|${customPart}|${tapPart}|${taskPart}`
 }
 
 let cachedKey = ''
@@ -151,13 +171,19 @@ export function clearSceneCache(): void {
   cachedSvg = ''
 }
 
-export function sceneFor(signal: Signal, config: ThemeConfig = DEFAULT_CONFIG, customThemes?: Record<string, CustomThemeDef>): string {
+export function sceneFor(
+  signal: Signal,
+  config: ThemeConfig = DEFAULT_CONFIG,
+  customThemes?: Record<string, CustomThemeDef>,
+  buddyTap?: BuddyTapState,
+  activeTasks?: readonly ('running' | 'waiting' | 'error')[],
+): string {
   const { mode, burst } = signalMode(signal)
   const activeCustom = customThemes?.[config.preset]
-  const key = sceneCacheKey(mode, burst ?? 0, config, activeCustom)
+  const key = sceneCacheKey(mode, burst ?? 0, config, activeCustom, buddyTap, activeTasks)
   if (key !== cachedKey) {
     cachedKey = key
-    cachedSvg = buildScene({ mode, burst, config, customThemes })
+    cachedSvg = buildScene({ mode, burst, config, customThemes, buddyTap, activeTasks })
   }
   return cachedSvg
 }

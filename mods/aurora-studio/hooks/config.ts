@@ -30,7 +30,17 @@ export const BEAM_STYLES: readonly BeamStyle[] = [
   'off',
 ]
 export const CORE_STYLES: readonly CoreStyle[] = ['none', 'pokeball', 'masterball', 'greatball', 'ultraball']
-export const COMPANION_STYLES: readonly CompanionStyle[] = ['none', 'pikachu', 'umbreon', 'gengar', 'eevee']
+export const COMPANION_STYLES: readonly CompanionStyle[] = ['none', 'bongocat', 'pikachu', 'umbreon', 'gengar', 'eevee']
+
+export const CREATE_SWATCHES: readonly { id: string; label: string; accent: string; beamPrimary: string; beamSecondary: string }[] = [
+  { id: 'cyan', label: 'Cyan', accent: '#38bdf8', beamPrimary: '#38bdf8', beamSecondary: '#818cf8' },
+  { id: 'violet', label: 'Violet', accent: '#a855f7', beamPrimary: '#a855f7', beamSecondary: '#38bdf8' },
+  { id: 'mint', label: 'Mint', accent: '#37e1be', beamPrimary: '#37e1be', beamSecondary: '#4d6bfe' },
+  { id: 'cobalt', label: 'Cobalt', accent: '#4d6bfe', beamPrimary: '#4d6bfe', beamSecondary: '#38bdf8' },
+  { id: 'amber', label: 'Amber', accent: '#f59e0b', beamPrimary: '#f59e0b', beamSecondary: '#fb923c' },
+  { id: 'rose', label: 'Rose', accent: '#fb7185', beamPrimary: '#fb7185', beamSecondary: '#c084fc' },
+  { id: 'orange', label: 'Orange', accent: '#ff6a00', beamPrimary: '#ff6a00', beamSecondary: '#fbbf24' },
+]
 export const ATMOSPHERE_STYLES: readonly AtmosphereStyle[] = [
   'apple',
   'industrial',
@@ -397,10 +407,20 @@ export function applySetting(
   }
 
   if (key === 'companion' || key === 'buddy' || key === 'pet') {
-    if (!(COMPANION_STYLES as readonly string[]).includes(low)) {
+    const aliasMap: Record<string, CompanionStyle> = {
+      bongo: 'bongocat',
+      cat: 'bongocat',
+      'bongo-cat': 'bongocat',
+      pika: 'pikachu',
+      umb: 'umbreon',
+      gen: 'gengar',
+      off: 'none',
+    }
+    const mapped = aliasMap[low] ?? low
+    if (!(COMPANION_STYLES as readonly string[]).includes(mapped)) {
       return { ok: false, config: current, message: `Unknown companion "${val}". Choose: ${COMPANION_STYLES.join(', ')}` }
     }
-    return { ok: true, config: { ...current, companion: low as CompanionStyle }, message: `Companion -> ${low}` }
+    return { ok: true, config: { ...current, companion: mapped as CompanionStyle }, message: `Companion -> ${mapped}` }
   }
 
   if (key === 'atmosphere' || key === 'sky' || key === 'bg' || key === 'style') {

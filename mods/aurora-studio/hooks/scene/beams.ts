@@ -354,6 +354,16 @@ export function beams(ctx: SceneContext, style: BeamStyle, zone: GlowZone = 'com
   const hasTasks = zone === 'composer-tasks' || zone === 'tasks' || zone === 'all'
   const hasFrame = zone === 'frame' || zone === 'all'
 
+  const fallbackStatus: 'running' | 'waiting' | 'error' = isErr ? 'error' : isWait ? 'waiting' : 'running'
+  const taskSlots: readonly ('running' | 'waiting' | 'error')[] = hasTasks
+    ? ctx.activeTasks && ctx.activeTasks.length > 0
+      ? ctx.activeTasks.slice(0, 3)
+      : [fallbackStatus]
+    : []
+  const hasRunSlot = taskSlots.includes('running')
+  const hasWaitSlot = taskSlots.includes('waiting')
+  const hasErrSlot = taskSlots.includes('error')
+
   const defs =
     `<linearGradient id="beam-h" x1="0%" y1="0%" x2="100%" y2="0%">${c.stopsH}</linearGradient>` +
     `<linearGradient id="spec-h" x1="0%" y1="0%" x2="100%" y2="0%">${c.specH}</linearGradient>` +
@@ -363,10 +373,49 @@ export function beams(ctx: SceneContext, style: BeamStyle, zone: GlowZone = 'com
     `<stop offset="0.55" stop-color="${c.halo2}" stop-opacity="${isLight ? 0.05 : 0.07}"/>` +
     `<stop offset="1" stop-color="${c.halo2}" stop-opacity="0"/>` +
     `</radialGradient>` +
-    `<radialGradient id="task-aura" cx="50%" cy="50%" r="50%">` +
-    `<stop offset="0" stop-color="${c.halo1}" stop-opacity="${alertState ? 0.34 : isLight ? 0.18 : 0.24}"/>` +
-    `<stop offset="1" stop-color="${c.halo1}" stop-opacity="0"/>` +
-    `</radialGradient>` +
+    (hasRunSlot
+      ? `<radialGradient id="task-bloom-run" cx="50%" cy="92%" r="62%">` +
+        `<stop offset="0" stop-color="${p.beamC}" stop-opacity="${isLight ? 0.34 : 0.48}"/>` +
+        `<stop offset="0.38" stop-color="${p.beamA}" stop-opacity="${isLight ? 0.18 : 0.3}"/>` +
+        `<stop offset="0.72" stop-color="${p.beamB}" stop-opacity="${isLight ? 0.08 : 0.16}"/>` +
+        `<stop offset="1" stop-color="${p.beamB}" stop-opacity="0"/>` +
+        `</radialGradient>` +
+        `<linearGradient id="pt-bar-run" x1="0%" y1="0%" x2="100%" y2="0%">` +
+        `<stop offset="0" stop-color="${p.beamC}" stop-opacity="0"/>` +
+        `<stop offset="0.22" stop-color="${p.beamC}" stop-opacity="0.95"/>` +
+        `<stop offset="0.52" stop-color="${p.beamA}" stop-opacity="1"/>` +
+        `<stop offset="0.78" stop-color="${p.beamB}" stop-opacity="0.95"/>` +
+        `<stop offset="1" stop-color="${p.beamD}" stop-opacity="0"/>` +
+        `</linearGradient>`
+      : '') +
+    (hasWaitSlot
+      ? `<radialGradient id="task-bloom-wait" cx="50%" cy="92%" r="62%">` +
+        `<stop offset="0" stop-color="${p.waitHot}" stop-opacity="0.45"/>` +
+        `<stop offset="0.45" stop-color="${p.waitMain}" stop-opacity="0.26"/>` +
+        `<stop offset="1" stop-color="${p.waitSub}" stop-opacity="0"/>` +
+        `</radialGradient>` +
+        `<linearGradient id="pt-bar-wait" x1="0%" y1="0%" x2="100%" y2="0%">` +
+        `<stop offset="0" stop-color="${p.waitSub}" stop-opacity="0"/>` +
+        `<stop offset="0.3" stop-color="${p.waitMain}" stop-opacity="0.95"/>` +
+        `<stop offset="0.55" stop-color="${p.waitHot}" stop-opacity="1"/>` +
+        `<stop offset="0.82" stop-color="${p.waitMain}" stop-opacity="0.92"/>` +
+        `<stop offset="1" stop-color="${p.waitSub}" stop-opacity="0"/>` +
+        `</linearGradient>`
+      : '') +
+    (hasErrSlot
+      ? `<radialGradient id="task-bloom-err" cx="50%" cy="92%" r="62%">` +
+        `<stop offset="0" stop-color="${p.errHot}" stop-opacity="0.45"/>` +
+        `<stop offset="0.45" stop-color="${p.errMain}" stop-opacity="0.26"/>` +
+        `<stop offset="1" stop-color="${p.errMain}" stop-opacity="0"/>` +
+        `</radialGradient>` +
+        `<linearGradient id="pt-bar-err" x1="0%" y1="0%" x2="100%" y2="0%">` +
+        `<stop offset="0" stop-color="${p.errMain}" stop-opacity="0"/>` +
+        `<stop offset="0.35" stop-color="${p.errMain}" stop-opacity="0.95"/>` +
+        `<stop offset="0.55" stop-color="${p.errHot}" stop-opacity="1"/>` +
+        `<stop offset="0.8" stop-color="${p.errMain}" stop-opacity="0.95"/>` +
+        `<stop offset="1" stop-color="${p.errMain}" stop-opacity="0"/>` +
+        `</linearGradient>`
+      : '') +
     (hasFrame
       ? `<radialGradient id="corner-a" cx="50%" cy="50%" r="50%">` +
         `<stop offset="0" stop-color="${c.halo1}" stop-opacity="${isLight ? 0.14 : 0.2}"/>` +
@@ -456,54 +505,80 @@ export function beams(ctx: SceneContext, style: BeamStyle, zone: GlowZone = 'com
       `</g>`
   }
 
-  // ── ZONE B: Running Task / Active Subagent Slot (left rail) ──
+  // ── ZONE B: PowerTools-Style Running Sidebar Task Cards (left rail) ──
+  // Renders 1..3 stacked active sidebar cards with silky multi-color bottom-edge aurora sweeps
+  // and upward-bleeding volumetric underglow, dynamically mirroring live running/waiting tasks.
   if (hasTasks) {
-    const tw = 196
-    const th = 56
+    const tw = 244
+    const th = 62
+    const gap = 14
     const r = cornerRadius(style, 12)
-    const L = runnerLength(style, 92)
-    const taskDur = isErr ? 1.4 : isTool ? 1.7 : isWait ? 2.2 : 3.2
+    const L = runnerLength(style, 136)
+    const taskDur = isErr ? 1.5 : isTool ? 1.8 : isWait ? 2.4 : 3.2
+    const slots = taskSlots
+
     if (!still) {
       css +=
-        `@keyframes tsk-sweep{0%{transform:translate(${-L}px,0px);opacity:0}18%{opacity:1}82%{opacity:1}100%{transform:translate(${tw + 14}px,0px);opacity:0}}` +
+        `@keyframes tsk-sweep{0%{transform:translate(${-Math.round(L * 0.65)}px,0px);opacity:0}16%{opacity:1}84%{opacity:1}100%{transform:translate(${tw - Math.round(L * 0.35)}px,0px);opacity:0}}` +
         `.tsk-sweep{animation:tsk-sweep ${dur(taskDur, s)} ${ease} infinite}` +
+        (slots.length > 1 ? `.tsk-sweep-1{animation:tsk-sweep ${dur(taskDur * 1.12, s)} ${ease} ${delay(0.85)} infinite}` : '') +
+        (slots.length > 2 ? `.tsk-sweep-2{animation:tsk-sweep ${dur(taskDur * 1.24, s)} ${ease} ${delay(1.7)} infinite}` : '') +
         `.tsk-pulse{animation:g-breathe ${dur(taskDur * 0.85, s)} ${style === 'pixel' ? 'steps(1)' : 'ease-in-out'} infinite}`
       animated.push('.tsk-sweep', '.tsk-pulse')
-      stillCss += '.tsk-sweep,.tsk-pulse{opacity:0.75}'
+      if (slots.length > 1) animated.push('.tsk-sweep-1')
+      if (slots.length > 2) animated.push('.tsk-sweep-2')
+      stillCss += '.tsk-sweep,.tsk-sweep-1,.tsk-sweep-2,.tsk-pulse{opacity:0.78}'
     }
     const restX = still ? Math.round((tw - L) / 2) : 0
 
-    let state = ''
-    if (isWait) {
-      if (!still) {
-        css +=
-          `.tsk-ring{animation:w-ring ${dur(1.9, s)} ease-out ${delay(0.25)} infinite}` +
-          `.tsk-beacon{animation:g-breathe ${dur(1.2, s)} ease-in-out infinite}`
-        animated.push('.tsk-ring', '.tsk-beacon')
-        stillCss += '.tsk-ring{opacity:0.7}.tsk-beacon{opacity:1}'
-      }
-      state +=
-        `<rect class="tsk-ring" x="-6" y="-6" width="${tw + 12}" height="${th + 12}" rx="${r ? r + 6 : 0}" fill="none" stroke="${p.waitMain}" stroke-width="1.6"/>` +
-        `<g transform="translate(${tw - 18} ${th / 2})"><g class="tsk-beacon">` +
-        `<circle r="10" fill="${p.waitMain}" opacity="0.3"/><circle r="4" fill="${p.waitHot}"/>` +
-        `</g></g>`
-    } else if (isErr) {
-      if (!still) {
-        css += `.tsk-alert{animation:e-alert ${dur(0.8, s)} ease-in-out infinite}`
-        animated.push('.tsk-alert')
-        stillCss += '.tsk-alert{opacity:1}'
-      }
-      state += alertBrackets('tsk-alert', tw, th, p.errMain, 14, 6)
-    }
+    for (let idx = 0; idx < slots.length; idx++) {
+      const slotStatus = slots[idx]!
+      const slotWait = slotStatus === 'waiting'
+      const slotErr = slotStatus === 'error'
+      const sy = 92 + idx * (th + gap)
+      const sweepCls = idx === 0 ? 'tsk-sweep' : idx === 1 ? 'tsk-sweep-1' : 'tsk-sweep-2'
+      const bloomId = slotErr ? 'task-bloom-err' : slotWait ? 'task-bloom-wait' : 'task-bloom-run'
+      const barId = slotErr ? 'pt-bar-err' : slotWait ? 'pt-bar-wait' : 'pt-bar-run'
+      const slotStroke = slotErr ? p.errMain : slotWait ? p.waitMain : c.track
 
-    svg +=
-      `<g transform="translate(26 96)">` +
-      `<ellipse class="tsk-pulse" cx="${tw / 2}" cy="${th / 2}" rx="115" ry="42" fill="url(#task-aura)"/>` +
-      `<rect x="0" y="0" width="${tw}" height="${th}" rx="${r}" fill="none" stroke="${c.track}" stroke-opacity="${alertState ? 0.6 : 0.42}" stroke-width="${style === 'swiss' ? 1 : 1.4}"${style === 'pixel' || style === 'swiss' ? ' shape-rendering="crispEdges"' : ''}/>` +
-      `<rect class="tsk-pulse" x="0" y="8" width="3.5" height="40" rx="${r ? 1.75 : 0}" fill="${c.bright}"/>` +
-      state +
-      `<g transform="translate(${restX} ${th})"><g class="tsk-sweep">${runner(style, L, c, isTool, isLight)}</g></g>` +
-      `</g>`
+      let state = ''
+      if (slotWait) {
+        if (!still && idx === 0) {
+          css +=
+            `.tsk-ring{animation:w-ring ${dur(1.9, s)} ease-out ${delay(0.25)} infinite}` +
+            `.tsk-beacon{animation:g-breathe ${dur(1.2, s)} ease-in-out infinite}`
+          animated.push('.tsk-ring', '.tsk-beacon')
+          stillCss += '.tsk-ring{opacity:0.7}.tsk-beacon{opacity:1}'
+        }
+        state +=
+          `<rect class="tsk-ring" x="-4" y="-4" width="${tw + 8}" height="${th + 8}" rx="${r ? r + 4 : 0}" fill="none" stroke="${p.waitMain}" stroke-width="1.4"/>` +
+          `<g transform="translate(${tw - 16} 18)"><g class="tsk-beacon">` +
+          `<circle r="8" fill="${p.waitMain}" opacity="0.3"/><circle r="3.2" fill="${p.waitHot}"/>` +
+          `</g></g>`
+      } else if (slotErr) {
+        if (!still && idx === 0) {
+          css += `.tsk-alert{animation:e-alert ${dur(0.8, s)} ease-in-out infinite}`
+          animated.push('.tsk-alert')
+          stillCss += '.tsk-alert{opacity:1}'
+        }
+        state += alertBrackets('tsk-alert', tw, th, p.errMain, 14, 5)
+      }
+
+      // PowerTools signature: subtle glass card + gliding bottom-edge aurora filament + upward-only bloom
+      const halfSpan = Math.round(tw * 0.44)
+      const sweepRx = Math.round(L * 0.5)
+      svg +=
+        `<g transform="translate(16 ${sy})">` +
+        `<rect x="0" y="0" width="${tw}" height="${th}" rx="${r}" fill="${isLight ? '#ffffff' : '#0b0e18'}" fill-opacity="${isLight ? 0.24 : 0.24}" stroke="${slotStroke}" stroke-opacity="${slotWait || slotErr ? 0.55 : 0.22}" stroke-width="${style === 'swiss' ? 1 : 1.1}"${style === 'pixel' || style === 'swiss' ? ' shape-rendering="crispEdges"' : ''}/>` +
+        `<path class="tsk-pulse" d="M${tw / 2 - halfSpan},${th} A${halfSpan},30 0 0,1 ${tw / 2 + halfSpan},${th} Z" fill="url(#${bloomId})" opacity="0.62"/>` +
+        state +
+        `<g transform="translate(${restX} ${th})"><g class="${sweepCls}">` +
+        `<path d="M0,0 A${sweepRx},28 0 0,1 ${L},0 Z" fill="url(#${bloomId})"/>` +
+        `<rect x="0" y="-2.2" width="${L}" height="2.4" rx="1.2" fill="url(#${barId})"/>` +
+        `<rect x="${Math.round(L * 0.24)}" y="-1.1" width="${Math.round(L * 0.52)}" height="1.1" rx="0.55" fill="url(#spec-h)" opacity="0.92"/>` +
+        `</g></g>` +
+        `</g>`
+    }
   }
 
   // ── ZONE C: Optional Full-Window Perimeter Beam (`frame` or `all`) ──

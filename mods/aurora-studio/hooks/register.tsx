@@ -5,7 +5,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { ActivatePayload, CustomThemeDef, Signal, ThemeConfig, TrackedTask } from '../types'
+import type { ActivatePayload, BuddyTapState, CompanionStyle, CustomThemeDef, Signal, StudioTab, ThemeConfig, TrackedTask } from '../types'
 import {
   applyConfigPatch,
   applySetting,
@@ -13,6 +13,7 @@ import {
   BEAM_STYLES,
   COMPANION_STYLES,
   CORE_STYLES,
+  CREATE_SWATCHES,
   cycleValue,
   DEFAULT_CONFIG,
   ECO_PRESET_OVERRIDES,
@@ -36,6 +37,7 @@ const DONE_SHOW_MS = 20_000
 const MAX_TRACKED_TASKS = 6
 const STORE_KEY = 'theme-config-v1'
 const CUSTOM_THEMES_STORE_KEY = 'custom-themes-v1'
+const BUDDY_TAPS_STORE_KEY = 'buddy-taps-v1'
 export const LAST_ACTIVATED_TS_STORE_KEY = 'aurora-studio.lastActivatedTs'
 export const ACTIVATE_FILENAME = '.activate.json'
 const PREVIEW_CYCLE = ['working', 'tool', 'waiting', 'error'] as const
@@ -113,9 +115,13 @@ const PRESET_ALIASES: Readonly<Record<string, string>> = {
 
 const seed = () => Math.floor(Math.random() * 2 ** 31)
 
+const INITIAL_BUDDY_TAP: BuddyTapState = { count: 0, seq: 0, paw: 'left' }
+
 const signal = atom({ plugin: 'aurora-studio', key: 'signal' } as const, INITIAL)
 const configAtom = atom({ plugin: 'aurora-studio', key: 'config' } as const, DEFAULT_CONFIG)
 const studioOpenAtom = atom({ plugin: 'aurora-studio', key: 'studioOpen' } as const, false)
+const studioTabAtom = atom({ plugin: 'aurora-studio', key: 'studioTab' } as const, 'browse' as StudioTab)
+const buddyTapAtom = atom({ plugin: 'aurora-studio', key: 'buddyTap' } as const, INITIAL_BUDDY_TAP)
 const customThemesAtom = atom(
   { plugin: 'aurora-studio', key: 'customThemes' } as const,
   {} as Record<string, CustomThemeDef>,
@@ -234,6 +240,118 @@ async function saveConfig($: any, cfg: ThemeConfig): Promise<void> {
   } catch {
     // Store may be unavailable in minimal test harnesses
   }
+}
+
+function buddyDisplayName(style: CompanionStyle): string {
+  switch (style) {
+    case 'bongocat':
+      return 'Bongo Cat'
+    case 'pikachu':
+      return 'Pikachu'
+    case 'umbreon':
+      return 'Umbreon'
+    case 'gengar':
+      return 'Gengar'
+    case 'eevee':
+      return 'Eevee'
+    default:
+      return 'Buddy'
+  }
+}
+
+async function loadBuddyTaps($: any): Promise<number> {
+  try {
+    const raw = await $.store.get(BUDDY_TAPS_STORE_KEY)
+    const n = typeof raw === 'number' ? raw : Number(raw)
+    return Number.isFinite(n) && n >= 0 ? Math.min(999999, Math.floor(n)) : 0
+  } catch {
+    return 0
+  }
+}
+
+async function tapBuddy($: any, invalidate = true): Promise<BuddyTapState> {
+  let nextTap: BuddyTapState = INITIAL_BUDDY_TAP
+  await update($, buddyTapAtom, prev => {
+    const nextCount = Math.min(999999, prev.count + 1)
+    nextTap = {
+      count: nextCount,
+      seq: prev.seq + 1,
+      paw: prev.paw === 'left' ? 'right' : 'left',
+    }
+    return nextTap
+  })
+  try {
+    await $.store.set(BUDDY_TAPS_STORE_KEY, nextTap.count)
+  } catch {}
+  if (invalidate) {
+    try {
+      await $.ui.invalidate('ui.render')
+    } catch {}
+  }
+  return nextTap
+}
+
+async function resetBuddyTaps($: any): Promise<void> {
+  await update($, buddyTapAtom, () => INITIAL_BUDDY_TAP)
+  try {
+    await $.store.set(BUDDY_TAPS_STORE_KEY, 0)
+  } catch {}
+  try {
+    await $.ui.invalidate('ui.render')
+  } catch {}
+}
+
+async function saveQuickCustomMod($: any, cfg: ThemeConfig, customThemes: Record<string, CustomThemeDef>): Promise<{ id: string; label: string; target?: string }> {
+  const existing = resolveThemePreset(cfg.preset, customThemes)
+  const prevCustom = existing.custom
+  let id = prevCustom ? prevCustom.id : ''
+  if (!id || isReservedPreset(id)) {
+    let n = 1
+    while (customThemes[`my-aurora-${n}`] || isReservedPreset(`my-aurora-${n}`)) n++
+    id = `my-aurora-${n}`
+  }
+  const label = prevCustom?.label ?? `My Aurora #${id.replace(/^my-aurora-/, '')}`
+  const def: CustomThemeDef = {
+    id,
+    label,
+    ...(prevCustom?.description ? { description: prevCustom.description } : { description: `Custom mod created in Aurora Studio (${cfg.beamStyle} · ${cfg.glowZone})` }),
+    basePreset: existing.base.id,
+    mode: existing.mode,
+    ...(prevCustom?.roles ? { roles: prevCustom.roles } : {}),
+    ...(prevCustom?.surfaces ? { surfaces: prevCustom.surfaces } : {}),
+    ...(prevCustom?.sceneColors ? { sceneColors: prevCustom.sceneColors } : {}),
+    config: {
+      glowZone: cfg.glowZone,
+      beamStyle: cfg.beamStyle,
+      core: cfg.core,
+      companion: cfg.companion,
+      atmosphere: cfg.atmosphere,
+      glassBlur: cfg.glassBlur,
+      glassOpacity: cfg.glassOpacity,
+      speed: cfg.speed,
+      reactive: cfg.reactive,
+      ...(cfg.customColors ? { customColors: cfg.customColors } : {}),
+    },
+    ...(prevCustom?.customSvg ? { customSvg: prevCustom.customSvg } : {}),
+  }
+  const nextCustom = { ...customThemes, [id]: def }
+  await update($, customThemesAtom, () => nextCustom)
+  await saveStoredCustomThemes($, nextCustom)
+  await applyTheme($, { ...cfg, preset: id }, nextCustom, true)
+
+  let target: string | undefined
+  const dir = await customThemesDir($)
+  if (dir) {
+    const filePath = joinPath(dir, `${id}.json`)
+    try {
+      await $.fs.write(filePath, JSON.stringify(def, null, 2))
+      target = filePath
+    } catch {}
+  }
+  try {
+    await $.ui.toast(`Saved custom mod: ${label} (${id})`)
+  } catch {}
+  return { id, label, target }
 }
 
 async function applyTheme($: any, nextCfg: ThemeConfig, customThemes: Record<string, CustomThemeDef>, persist = true) {
@@ -361,9 +479,10 @@ function formatSummary(cfg: ThemeConfig, customThemes: Record<string, CustomThem
     customSection,
     '',
     'Commands:',
-    '  /aurora                  Toggle interactive Studio Strip above prompt',
+    '  /aurora                  Toggle interactive Studio Strip above prompt (Browse + Create mode)',
+    '  /aurora create [idea]    Open visual Create / Edit Mode right above your prompt (aliases: make, build)',
+    '  /aurora tap [reset]      Tap your Buddy (Bongo Cat style bounce + persistent counter; aliases: pet, bongo)',
     '  /aurora eco [on|off]     Toggle low-memory Eco mode (0px blur, 0fps static glow)',
-    '  /aurora make <idea>      Create a custom mod in chat (also: create, build)',
     '  /aurora <preset>         Switch style (apple, industrial, pixel, obsidian, linear, kyoto/light, swiss, phosphor, nordic, pokemon, or custom id)',
     '  /aurora set <key> <val>  Mix any layer: zone, beam, sky, core, companion, speed, blur, opacity, reactive, accent, beam1, beam2, wait, surface, tint',
     '  /aurora save <id> [name] Save current mix (persisted automatically + written to ~/.claude/aurora-themes/<id>.json)',
@@ -444,6 +563,10 @@ export const register: Register = on => {
 
     const savedCfg = await loadSavedConfig($)
     await update($, configAtom, () => savedCfg)
+    const savedTaps = await loadBuddyTaps($)
+    if (savedTaps > 0) {
+      await update($, buddyTapAtom, () => ({ count: savedTaps, seq: 0, paw: savedTaps % 2 === 0 ? 'left' : 'right' }))
+    }
     const activated = await maybeAutoActivate($)
     if (!activated) await applyTheme($, savedCfg, customThemes, false)
     return next(e)
@@ -472,6 +595,8 @@ export const register: Register = on => {
     if (e.agentId === undefined) {
       await send($, { type: 'turnStarted' }).catch(() => {})
       await upsertTask($, 'main', { label: 'Main Dialog', kind: 'main', status: 'running', startedAt: Date.now(), endedAt: undefined }).catch(() => {})
+      const cfg = await read($, configAtom).catch(() => DEFAULT_CONFIG)
+      if (cfg.companion !== 'none') await tapBuddy($, false).catch(() => {})
     }
     return next(e)
   })
@@ -580,12 +705,13 @@ export const register: Register = on => {
       const wasOpen = await read($, studioOpenAtom)
       const nextOpen = !wasOpen
       await update($, studioOpenAtom, () => nextOpen)
+      if (nextOpen) await update($, studioTabAtom, () => 'browse')
       try {
         await $.ui.invalidate('ui.render')
       } catch {}
       return {
         text: nextOpen
-          ? 'Aurora Theme Studio opened above your prompt! Click presets or layer cyclers to customize live, or run `/aurora list` for CLI commands.'
+          ? 'Aurora Theme Studio opened above your prompt! Click presets, switch to ✦ Create to design your own mod, or run `/aurora list`.'
           : 'Aurora Theme Studio closed.',
       }
     }
@@ -632,13 +758,35 @@ export const register: Register = on => {
       }
     }
 
+    if (sub === 'tap' || sub === 'pet' || sub === 'bongo' || sub === 'boop') {
+      const arg = (parts[1] ?? '').toLowerCase()
+      if (arg === 'reset' || arg === 'clear') {
+        await resetBuddyTaps($)
+        return { text: 'Reset Buddy tap counter to 0.' }
+      }
+      let activeCompanion = currentCfg.companion
+      if (activeCompanion === 'none') {
+        activeCompanion = 'bongocat'
+        await applyTheme($, { ...currentCfg, companion: 'bongocat' }, customThemes, true)
+      }
+      const nextTap = await tapBuddy($, true)
+      return {
+        text: `Tapped ${buddyDisplayName(activeCompanion)} (${nextTap.paw} paw)! Total taps: ${nextTap.count}`,
+      }
+    }
+
     if (sub === 'make' || sub === 'create' || sub === 'build') {
       const idea = rawArgs.slice(sub.length).trim()
+      await update($, studioOpenAtom, () => true)
+      await update($, studioTabAtom, () => 'create')
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
       return {
         text: [
-          idea ? `Your mod idea: ${idea}` : 'What would you like your workspace to look like?',
-          'Describe it to Claude in chat. The create-aurora-theme skill builds your mod and writes .activate.json to apply it instantly in this session.',
-          'You can also tune a layer with /aurora set <key> <value> and keep your mix with /aurora save <id>.',
+          idea ? `Opened Aurora Create Mode — your mod idea: ${idea}` : 'Opened Aurora Create Mode right above your prompt! Pick a base, click color swatches, mix layers & click Save Mod.',
+          'Or describe any look directly to Claude in chat — the create-aurora-theme skill builds your mod and writes .activate.json to apply it instantly in this session.',
+          'You can also tune any layer with /aurora set <key> <value> and keep your mix with /aurora save <id>.',
         ].join('\n'),
       }
     }
@@ -840,38 +988,53 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     // Fast path: avoid reading customThemesAtom (potentially multi-KB SVGs) or signal while Studio is closed.
-    const [open, cfg, allTasks] = await Promise.all([
+    const [open, cfg, allTasks, tapState] = await Promise.all([
       read($, studioOpenAtom),
       read($, configAtom),
       read($, tasksAtom),
+      read($, buddyTapAtom),
     ])
 
     const showTaskBar = cfg.glowZone === 'composer-tasks' || cfg.glowZone === 'tasks' || cfg.glowZone === 'all'
     const liveTasks = showTaskBar ? visibleTasks(allTasks) : []
-    if (!open && liveTasks.length === 0) return next(e)
+    const hasBuddy = cfg.companion !== 'none'
+    if (!open && liveTasks.length === 0 && !hasBuddy) return next(e)
 
     const { Box, Text, Button } = $.ui.resolve(e)
 
+    const subCount = liveTasks.filter(t => t.kind === 'agent' && (t.status === 'running' || t.status === 'waiting')).length
+    const buddyTapPill = hasBuddy ? (
+      <Button
+        key="buddy-tap"
+        label={`✦ ${buddyDisplayName(cfg.companion)} · Tap ${tapState.count}`}
+        onPress={() => {
+          tapBuddy($, true).catch(() => {})
+        }}
+      />
+    ) : null
+
     const taskStatusBar =
-      liveTasks.length > 0 ? (
+      liveTasks.length > 0 || buddyTapPill ? (
         <Box flexDirection="column" paddingX={1}>
           {liveTasks.slice(0, 3).map(t => {
             const color = t.status === 'waiting' ? 'yellow' : t.status === 'error' ? 'red' : t.status === 'done' ? 'green' : 'cyan'
             const glyph = t.status === 'waiting' ? '◐' : t.status === 'error' ? '✕' : t.status === 'done' ? '✓' : '●'
             const tag = t.status === 'waiting' ? 'WAITING' : t.status === 'error' ? 'ERROR' : t.status === 'done' ? 'DONE' : 'RUNNING'
+            const subBadge = t.kind === 'main' && subCount > 0 ? ` · ${subCount} sub` : ''
             return (
               <Text wrap="truncate-end">
                 <Text color={color} bold>{`${glyph} ${t.label}`}</Text>
-                <Text dimColor>{`  [${tag}]${t.tool ? ` · ${t.tool}` : ''}${t.tools > 0 ? ` · ${t.tools} tools` : ''}`}</Text>
+                <Text dimColor>{`  [${tag}]${t.tool ? ` · ${t.tool}` : ''}${t.tools > 0 ? ` · ${t.tools} steps` : ''}${subBadge}`}</Text>
               </Text>
             )
           })}
+          {buddyTapPill && <Box flexDirection="row" gap={1}>{buddyTapPill}</Box>}
         </Box>
       ) : null
 
     if (!open) return taskStatusBar ?? next(e)
 
-    const [customThemes, sig] = await Promise.all([read($, customThemesAtom), read($, signal)])
+    const [tab, customThemes, sig] = await Promise.all([read($, studioTabAtom), read($, customThemesAtom), read($, signal)])
     const { label, mode } = resolveThemePreset(cfg.preset, customThemes)
     const customAll = Object.values(customThemes)
     const presetsRow1 = BUILTIN_PRESETS.slice(0, 5)
@@ -889,7 +1052,169 @@ export const register: Register = on => {
       await applyTheme($, nextCfg, freshCustom, true)
     }
 
+    const switchTab = async (nextTab: StudioTab) => {
+      await update($, studioTabAtom, () => nextTab)
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
+    }
+
     const curPreview = activePreviewMode(sig)
+
+    // ── CREATE / EDIT MODE inside /aurora Studio Strip ──
+    if (tab === 'create') {
+      const starterIds = ['apple-glass', 'braun-industrial', 'pixel-craft', 'swiss-bauhaus', 'crt-phosphor', 'nordic-frost']
+      const starters = starterIds.map(id => PRESET_MAP.get(id)!).filter(Boolean)
+      const activeAccent = cfg.customColors?.accent?.toLowerCase()
+
+      return (
+        <Box flexDirection="column" gap={1} paddingX={1}>
+          {taskStatusBar}
+          <Box flexDirection="row" gap={1}>
+            <Text bold>✦ Create / Edit Mod</Text>
+            <Text dimColor>{`${label} (${mode})`}</Text>
+            <Button
+              key="studio-tab-browse"
+              label="← Browse"
+              onPress={() => {
+                switchTab('browse').catch(() => {})
+              }}
+            />
+            <Button
+              key="create-save"
+              label="Save Mod"
+              onPress={() => {
+                Promise.all([read($, configAtom), read($, customThemesAtom)])
+                  .then(([freshCfg, freshCustom]) => saveQuickCustomMod($, freshCfg, freshCustom))
+                  .catch(() => {})
+              }}
+            />
+            <Button
+              key="studio-close"
+              label="✕"
+              onPress={() => {
+                update($, studioOpenAtom, () => false)
+                  .then(() => $.ui.invalidate('ui.render'))
+                  .catch(() => {})
+              }}
+            />
+          </Box>
+          <Box flexDirection="row" gap={1}>
+            {starters.map(p => (
+              <Button
+                key={`create-base-${p.id}`}
+                label={cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel}
+                onPress={() => {
+                  selectPreset(p.id).catch(() => {})
+                }}
+              />
+            ))}
+          </Box>
+          <Box flexDirection="row" gap={1}>
+            {CREATE_SWATCHES.map(sw => (
+              <Button
+                key={`swatch-${sw.id}`}
+                label={activeAccent === sw.accent ? `✓ ${sw.label}` : sw.label}
+                onPress={() => {
+                  updateLayer(cur => ({
+                    customColors: {
+                      ...(cur.customColors ?? {}),
+                      accent: sw.accent,
+                      beamPrimary: sw.beamPrimary,
+                      beamSecondary: sw.beamSecondary,
+                    },
+                  })).catch(() => {})
+                }}
+              />
+            ))}
+            <Button
+              key="swatch-clear"
+              label="Reset Color"
+              onPress={() => {
+                Promise.all([read($, configAtom), read($, customThemesAtom)])
+                  .then(([freshCfg, freshCustom]) => {
+                    const nextCfg: ThemeConfig = { ...freshCfg }
+                    delete nextCfg.customColors
+                    return applyTheme($, nextCfg, freshCustom, true)
+                  })
+                  .catch(() => {})
+              }}
+            />
+          </Box>
+          <Box flexDirection="row" gap={1}>
+            <Button
+              key="cyc-zone"
+              label={`Zone:${cfg.glowZone}`}
+              onPress={() => {
+                updateLayer(cur => ({ glowZone: cycleValue(GLOW_ZONES, cur.glowZone) })).catch(() => {})
+              }}
+            />
+            <Button
+              key="cyc-beam"
+              label={`Beam:${cfg.beamStyle}`}
+              onPress={() => {
+                updateLayer(cur => ({ beamStyle: cycleValue(BEAM_STYLES, cur.beamStyle) })).catch(() => {})
+              }}
+            />
+            <Button
+              key="cyc-sky"
+              label={`Style:${cfg.atmosphere}`}
+              onPress={() => {
+                updateLayer(cur => ({ atmosphere: cycleValue(ATMOSPHERE_STYLES, cur.atmosphere) })).catch(() => {})
+              }}
+            />
+            <Button
+              key="cyc-companion"
+              label={`Buddy:${cfg.companion}`}
+              onPress={() => {
+                updateLayer(cur => ({ companion: cycleValue(COMPANION_STYLES, cur.companion) })).catch(() => {})
+              }}
+            />
+            <Button
+              key="cyc-glass"
+              label={`Glass:${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}%`}
+              onPress={() => {
+                updateLayer(cur => {
+                  const g = nextGlassStep(cur)
+                  return { glassBlur: g.blur, glassOpacity: g.opacity }
+                }).catch(() => {})
+              }}
+            />
+          </Box>
+          <Box flexDirection="row" gap={1}>
+            <Button
+              key="create-surprise"
+              label="✦ Surprise Mix"
+              onPress={() => {
+                Promise.all([read($, configAtom), read($, customThemesAtom)])
+                  .then(([freshCfg, freshCustom]) => {
+                    const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)]!
+                    const base = pick(BUILTIN_PRESETS.slice(0, 9))
+                    const sw = pick(CREATE_SWATCHES)
+                    const nextCfg: ThemeConfig = {
+                      ...configForPreset(base.id, freshCustom, freshCfg.reactive),
+                      glowZone: 'composer-tasks',
+                      customColors: { accent: sw.accent, beamPrimary: sw.beamPrimary, beamSecondary: sw.beamSecondary },
+                    }
+                    return applyTheme($, nextCfg, freshCustom, true)
+                  })
+                  .catch(() => {})
+              }}
+            />
+            <Button
+              key="create-export"
+              label="Export JSON"
+              onPress={() => {
+                read($, configAtom)
+                  .then(freshCfg => $.ui.toast(`/aurora import ${exportConfigJson(freshCfg)}`))
+                  .catch(() => {})
+              }}
+            />
+            <Text dimColor>Or describe any logo/vibe in chat to build &amp; auto-apply live!</Text>
+          </Box>
+        </Box>
+      )
+    }
 
     return (
       <Box flexDirection="column" gap={1} paddingX={1}>
@@ -897,6 +1222,13 @@ export const register: Register = on => {
         <Box flexDirection="row" gap={1}>
           <Text bold>✦ Claude Aurora</Text>
           <Text dimColor>{`${label} (${mode})`}</Text>
+          <Button
+            key="studio-tab-create"
+            label="✦ Create"
+            onPress={() => {
+              switchTab('create').catch(() => {})
+            }}
+          />
           <Button
             key="studio-eco"
             label={isEcoActive(cfg) ? '✓ Eco' : 'Eco'}
@@ -1061,8 +1393,26 @@ export const register: Register = on => {
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
     if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
     if (!e.props || e.props.plugin !== $.plugin.name || e.props.scene !== SCENE_NAME) return next(e)
-    const [now, cfg, customThemes] = await Promise.all([read($, signal), read($, configAtom), read($, customThemesAtom)])
+    const [now, cfg, customThemes, tapState, allTasks] = await Promise.all([
+      read($, signal),
+      read($, configAtom),
+      read($, customThemesAtom),
+      read($, buddyTapAtom),
+      read($, tasksAtom),
+    ])
+    const activeStatuses = allTasks
+      .filter((t): t is TrackedTask & { status: 'running' | 'waiting' | 'error' } =>
+        t.status === 'running' || t.status === 'waiting' || t.status === 'error',
+      )
+      .slice(0, 3)
+      .map(t => t.status)
     const { Svg } = $.ui.resolve(e)
-    return <Svg source={sceneFor(now, cfg, customThemes)} alt={altFor(now, cfg, customThemes)} isInteractive />
+    return (
+      <Svg
+        source={sceneFor(now, cfg, customThemes, cfg.companion !== 'none' ? tapState : undefined, activeStatuses)}
+        alt={altFor(now, cfg, customThemes)}
+        isInteractive
+      />
+    )
   })
 }
