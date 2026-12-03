@@ -17,7 +17,7 @@
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Memory-Low--Memory%20Default-14b8a6?style=flat-square" alt="Low-Memory Default" />
-    <img src="https://img.shields.io/badge/Tests-56%2F56%20Passing-10b981?style=flat-square" alt="56/56 Tests Passing" />
+    <img src="https://img.shields.io/badge/Tests-59%2F59%20Passing-10b981?style=flat-square" alt="59/59 Tests Passing" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 </div>

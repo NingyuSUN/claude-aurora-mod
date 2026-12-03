@@ -1,3 +1,33 @@
 {
-  "extends": "./.claude-plugin/types/tsconfig.json"
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "claude-code",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowJs": true,
+    "paths": {
+      "claude-code": [
+        "./.claude-plugin/types/claude-code/index.d.ts",
+        "../../types/claude-code-ambient.d.ts"
+      ],
+      "claude-code/jsx-runtime": [
+        "./.claude-plugin/types/claude-code/jsx-runtime.d.ts",
+        "../../types/claude-code-jsx.d.ts"
+      ],
+      "claude-code/shader": [
+        "./.claude-plugin/types/claude-code/shader.d.ts",
+        "../../types/claude-code-shader.d.ts"
+      ],
+      "claude-code/testing": [
+        "./.claude-plugin/types/claude-code/testing.d.ts",
+        "../../types/claude-code-testing.d.ts"
+      ]
+    }
+  },
+  "include": ["hooks/**/*", "tests/**/*", "types/**/*"]
 }

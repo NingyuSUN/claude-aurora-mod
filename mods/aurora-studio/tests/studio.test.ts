@@ -14,12 +14,21 @@ import {
   normalizeConfig,
   parseActivatePayload,
   parseCustomThemeDef,
+  parseStandaloneBuddyDef,
   sanitizeCustomSvg,
   SPEED_MODES,
 } from '../hooks/config.js'
 import { auditBuiltinPresets, buildLook, SCENE_NAME } from '../hooks/look.js'
 import { BUILTIN_PRESETS, configForPreset } from '../hooks/presets.js'
-import { ACTIVATE_FILENAME, findPresetId, LAST_ACTIVATED_TS_STORE_KEY } from '../hooks/register.js'
+import {
+  ACTIVATE_FILENAME,
+  DELETED_BUDDY_IDS_STORE_KEY,
+  DELETED_THEME_IDS_STORE_KEY,
+  findPresetId,
+  joinPath,
+  LAST_ACTIVATED_TS_STORE_KEY,
+  safeGetHome,
+} from '../hooks/register.js'
 import { buildScene, sceneFor } from '../hooks/scene/index.js'
 import { INITIAL, transition } from '../hooks/state.js'
 import { runValidatorArgs, validateThemeDef } from '../hooks/validate.js'
@@ -191,18 +200,14 @@ test('config parsing, setting mutations, custom color fallback, and custom SVG s
   expect(brokenLook.fellBackToBase).toBe(true)
   expect(brokenLook.unpaintable).toBe(undefined)
 
-  // Malicious custom SVG gets strictly sanitized
+  // Malicious custom SVG is strictly rejected by the whitelist sandbox parser
   const dirty =
     `<svg><script>alert(1)</script><foreignObject>bad</foreignObject>` +
     `<rect width="1600" height="1000" fill="red"/>` +
     `<circle cx="1200" cy="300" r="24" onclick="evil()" clip-path="url(#x)" fill="#38bdf8"/></svg>`
-  const clean = sanitizeCustomSvg(dirty)!
-  expect(clean).not.toContain('<script')
-  expect(clean).not.toContain('foreignObject')
-  expect(clean).not.toContain('onclick')
-  expect(clean).not.toContain('clip-path')
-  expect(clean).not.toContain('width="1600"')
-  expect(clean).toContain('<circle cx="1200" cy="300" r="24"')
+  expect(sanitizeCustomSvg(dirty)).toBe(undefined)
+  const validFragment = '  <circle cx="1200" cy="300" r="24" fill="#38bdf8"/>  '
+  expect(sanitizeCustomSvg(validFragment)).toBe('<circle cx="1200" cy="300" r="24" fill="#38bdf8"/>')
 
   const parsed = parseCustomThemeDef({
     id: 'miku-neon',
@@ -509,15 +514,15 @@ test('regression: lucario-aura contrast, custom surface, custom light theme, SVG
   const fromWaiting = transition({ mode: 'waiting', burst: 9 }, { type: 'toolStarted', tool: 'Edit' })
   expect(fromWaiting).toEqual({ mode: 'tool', tool: 'Edit' })
 
-  // 6. Hardened sanitizeCustomSvg defeats inline styles, SMIL animations, whitespace javascript:, nested scripts, single-quote full rects, and class hijacks
-  expect(sanitizeCustomSvg('<circle cx="1200" cy="200" r="10" style="animation: x 1s; clip-path: url(#a)"/>')).not.toContain('style=')
+  // 6. Strict whitelist sanitizeCustomSvg rejects inline styles, SMIL animations, whitespace javascript:, nested scripts, full rects, and class hijacks
+  expect(sanitizeCustomSvg('<circle cx="1200" cy="200" r="10" style="animation: x 1s; clip-path: url(#a)"/>')).toBe(undefined)
   expect(
     sanitizeCustomSvg('<circle cx="1200" cy="200" r="10"><animate attributeName="r" from="10" to="50" dur="1s"/></circle>'),
-  ).not.toContain('animate')
-  expect(sanitizeCustomSvg('<a href="  javascript:alert(1)"><circle cx="1200" cy="200" r="10"/></a>')).not.toContain('javascript:')
+  ).toBe(undefined)
+  expect(sanitizeCustomSvg('<a href="  javascript:alert(1)"><circle cx="1200" cy="200" r="10"/></a>')).toBe(undefined)
   expect(sanitizeCustomSvg('<scr<script></script>ipt>alert(1)</scr<script></script>ipt>')).toBe(undefined)
   expect(sanitizeCustomSvg(`<rect width='100%' height='100%' fill="red"/>`)).toBe(undefined)
-  expect(sanitizeCustomSvg('<circle class="pb-body" cx="1200" cy="200" r="10"/>')).not.toContain('class=')
+  expect(sanitizeCustomSvg('<circle class="pb-body" cx="1200" cy="200" r="10"/>')).toBe(undefined)
 
   // 7. findPresetId handles friendly aliases and rejects single-letter / substring typos
   expect(findPresetId('light', {})).toBe('kyoto-paper')
@@ -1666,4 +1671,269 @@ test('v3.7.0 PowerTools Sidebar Running Card & live `$.ui.status(...)` lifecycle
   // 3. session.stop also clears status cleanly
   await ($.session as any).stop({ source: 'user', via: 'cli' })
   expect(statuses[statuses.length - 1]).toBeUndefined()
+})
+
+test('regression: whitelist XSS sandbox, theme & buddy delete tombstones, ASK_DELAY_MS race & DONE_SHOW_MS expiry, root/Windows homedir, and legacy preset CLI/import', async ($, on) => {
+  // 1. P0 XSS & Desktop SVG sandbox bypass payloads are rejected everywhere at runtime (themes, embedded buddies, and v3.4.0 standalone buddies)
+  const xssPayloads = [
+    '<circle cx="10"onload="alert(1)"onmouseover="alert(2)"r="20"/>',
+    '<circle/onload="alert(1)"/>',
+    '<circle cx="10"style="animation:x 1s forwards;transform:scale(9)"class="pb-body"clip-path="url(#x)"vector-effect="non-scaling-stroke"r="20"/>',
+    '<rect width="1600px" height="1000px" fill="#ff0000"/>',
+    '<rect width=100% height=100% fill="#ff0000"/>',
+  ]
+  for (const payload of xssPayloads) {
+    expect([payload, sanitizeCustomSvg(payload)]).toEqual([payload, undefined])
+    const def = parseCustomThemeDef({
+      id: 'evil-mod',
+      label: 'Evil Mod',
+      customSvg: payload,
+      customBuddy: { label: 'Evil', svg: payload, tapSvg: payload },
+    })
+    expect(def?.customSvg).toBe(undefined)
+    expect(def?.customBuddy).toBe(undefined)
+    expect(parseStandaloneBuddyDef({ id: 'evil-buddy', label: 'Evil', svg: payload })).toBe(undefined)
+    const cleanWithEvilTap = parseStandaloneBuddyDef({
+      id: 'partial-buddy',
+      label: 'Clean Idle',
+      svg: '<circle cx="0" cy="0" r="18" fill="#38bdf8"/>',
+      tapSvg: payload,
+    })
+    expect(cleanWithEvilTap?.svg).toContain('#38bdf8')
+    expect(cleanWithEvilTap?.tapSvg).toBe(undefined)
+  }
+
+  // 2. P1 Cross-platform path handling: HOME="/" and Windows USERPROFILE vs HOME precedence (shared by aurora-themes and aurora-buddies)
+  expect(joinPath('/', '.claude', 'aurora-themes')).toBe('/.claude/aurora-themes')
+  expect(joinPath('///', '.claude', 'aurora-buddies')).toBe('/.claude/aurora-buddies')
+  expect(joinPath('C:\\', '.claude', 'aurora-themes')).toBe('C:\\.claude\\aurora-themes')
+  expect(joinPath('C:\\', '.claude', 'aurora-buddies')).toBe('C:\\.claude\\aurora-buddies')
+  expect(
+    await safeGetHome({
+      env: { get: async (k: string) => (k === 'HOME' ? '/' : undefined) },
+    }),
+  ).toBe('/')
+  expect(
+    await safeGetHome({
+      env: { get: async (k: string) => (k === 'USERPROFILE' ? 'C:\\Users\\Alice' : k === 'HOME' ? '/c/Users/Alice' : undefined) },
+    }),
+  ).toBe('C:\\Users\\Alice')
+
+  // 3. P2 Legacy preset ID mapping in findPresetId & normalizeConfig
+  expect(findPresetId('pikachu-aurora', {})).toBe('pokemon-volt')
+  expect(findPresetId('sylveon-pastel', {})).toBe('kyoto-paper')
+  expect(normalizeConfig({ preset: 'sylveon-pastel' }).preset).toBe('kyoto-paper')
+  expect(normalizeConfig({ preset: 'charizard-ember' }).preset).toBe('braun-industrial')
+
+  // 4. End-to-end runtime checks in root container (HOME="/"): delete tombstones + fs.exists neutralization (themes & buddies), ASK_DELAY_MS race, DONE_SHOW_MS expiry, and legacy CLI
+  const store = new Map<string, any>()
+  const files = new Map<string, { content: string; mtimeMs: number }>()
+  const buddyFiles = new Map<string, { content: string; mtimeMs: number }>()
+  const timers: { ms: number; fired: boolean; fire: () => void }[] = []
+  let invalidations = 0
+  let allowFsExists = true
+  const atoms = new Map<string, any>()
+  const prefix = '/.claude/aurora-themes/'
+  const buddyPrefix = '/.claude/aurora-buddies/'
+
+  buddyFiles.set('fox.json', {
+    content: JSON.stringify({ id: 'fox', label: 'Arctic Fox', svg: '<circle cx="0" cy="-6" r="24" fill="#38bdf8"/>' }),
+    mtimeMs: 1000,
+  })
+
+  on('command.register', () => ({ value: {} as any }))
+  on('env.get', (_$: unknown, e: any) => ({ value: e.name === 'HOME' ? '/' : undefined }))
+  on('fs.exists', (_$: unknown, e: any) => {
+    if (!allowFsExists) return { value: false }
+    const p = String(e.path)
+    if (p.startsWith(prefix)) return { value: files.has(p.slice(prefix.length)) }
+    if (p.startsWith(buddyPrefix)) return { value: buddyFiles.has(p.slice(buddyPrefix.length)) }
+    return { value: false }
+  })
+  on('fs.list', (_$: unknown, e: any) => ({
+    value:
+      e.path === '/.claude/aurora-themes'
+        ? [...files.entries()].map(([name, rec]) => ({
+            name,
+            kind: 'file' as const,
+            size: rec.content.length,
+            mtimeMs: rec.mtimeMs,
+            isLink: false,
+          }))
+        : e.path === '/.claude/aurora-buddies'
+          ? [...buddyFiles.entries()].map(([name, rec]) => ({
+              name,
+              kind: 'file' as const,
+              size: rec.content.length,
+              mtimeMs: rec.mtimeMs,
+              isLink: false,
+            }))
+          : [],
+  }))
+  on('fs.read', (_$: unknown, e: any) => {
+    const p = String(e.path)
+    if (p.startsWith(prefix)) return { value: files.get(p.slice(prefix.length))?.content ?? '' }
+    if (p.startsWith(buddyPrefix)) return { value: buddyFiles.get(p.slice(buddyPrefix.length))?.content ?? '' }
+    return { value: '' }
+  })
+  on('fs.write', (_$: unknown, e: any) => {
+    const p = String(e.path)
+    const content = String(e.text ?? e.content ?? '')
+    if (p.startsWith(prefix)) files.set(p.slice(prefix.length), { content, mtimeMs: 1000 })
+    else if (p.startsWith(buddyPrefix)) buddyFiles.set(p.slice(buddyPrefix.length), { content, mtimeMs: 1000 })
+    return { value: undefined }
+  })
+  on('store.get', (_$: unknown, e: any) => ({ value: store.get(e.key) }))
+  on('store.set', (_$: unknown, e: any) => {
+    store.set(e.key, e.value)
+    return { value: undefined }
+  })
+  on('theme.set', () => ({ value: { isDrawn: true } as any }))
+  on('ui.toast', () => ({ value: undefined }))
+  on('ui.invalidate', () => {
+    invalidations++
+    return { value: undefined }
+  })
+  on(
+    'clock.after',
+    (_$: unknown, e: { ms: number }) =>
+      new Promise(resolve => {
+        const entry = {
+          ms: e.ms,
+          fired: false,
+          fire: () => {
+            entry.fired = true
+            resolve({ value: undefined } as any)
+          },
+        }
+        timers.push(entry)
+      }),
+  )
+  on('state.set', async (_$: any, e: any, next: any) => {
+    const result = await next(e)
+    if (e.plugin === 'aurora-studio') atoms.set(e.key, e.value)
+    return result
+  })
+  on('session.start', () => ({ cwd: '/work' }))
+  on('turn.start', (_$: any, e: any) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  on('tool.check', () => ({ decision: 'ask' }))
+  on('tool.call', () => ({ result: { content: 'ok' } }))
+
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  expect(atoms.get('customBuddies')?.fox?.label).toBe('Arctic Fox')
+
+  // 4a. Save custom theme into /.claude/aurora-themes/my-mix.json, then delete when fs.exists is true -> writes {deleted: true} AND sets tombstone
+  const saveRes = await $.command.run({ command: 'aurora', args: 'save my-mix My Root Mix' } as any)
+  expect(saveRes.text).toContain('/.claude/aurora-themes/my-mix.json')
+  expect(files.has('my-mix.json')).toBe(true)
+  const originalMixJson = files.get('my-mix.json')!.content
+  expect(JSON.parse(originalMixJson).label).toBe('My Root Mix')
+
+  const delRes = await $.command.run({ command: 'aurora', args: 'delete my-mix' } as any)
+  expect(delRes.text).toContain('Deleted custom theme "my-mix"')
+  expect(JSON.parse(files.get('my-mix.json')!.content).deleted).toBe(true)
+  expect(Boolean(store.get(DELETED_THEME_IDS_STORE_KEY)?.['my-mix'])).toBe(true)
+
+  // Standalone buddy delete ALSO writes {deleted: true} on disk and sets deletedBuddyIds tombstone
+  const delBuddyRes = await $.command.run({ command: 'aurora', args: 'delete-buddy fox' } as any)
+  expect(delBuddyRes.text).toContain('Deleted custom buddy "fox"')
+  expect(JSON.parse(buddyFiles.get('fox.json')!.content).deleted).toBe(true)
+  expect(Boolean(store.get(DELETED_BUDDY_IDS_STORE_KEY)?.fox)).toBe(true)
+
+  // Even if store tombstones were cleared, the {deleted: true} disk markers prevent resurrection
+  const savedTombstones = store.get(DELETED_THEME_IDS_STORE_KEY)
+  const savedBuddyTombstones = store.get(DELETED_BUDDY_IDS_STORE_KEY)
+  store.set(DELETED_THEME_IDS_STORE_KEY, {})
+  store.set(DELETED_BUDDY_IDS_STORE_KEY, {})
+  const reloadNeutralized = await $.command.run({ command: 'aurora', args: 'reload' } as any)
+  expect(reloadNeutralized.text).toContain('Reloaded 0 custom themes')
+  expect(reloadNeutralized.text).toContain('0 custom buddies')
+  expect(atoms.get('customThemes')?.['my-mix']).toBe(undefined)
+  expect(atoms.get('customBuddies')?.fox).toBe(undefined)
+
+  // 4b. Restore tombstones AND restore raw un-neutralized files on disk (simulating read-only/unwritable disk) -> tombstones STILL prevent resurrection
+  store.set(DELETED_THEME_IDS_STORE_KEY, savedTombstones)
+  store.set(DELETED_BUDDY_IDS_STORE_KEY, savedBuddyTombstones)
+  allowFsExists = false
+  files.set('my-mix.json', { content: originalMixJson, mtimeMs: 1000 })
+  buddyFiles.set('fox.json', {
+    content: JSON.stringify({ id: 'fox', label: 'Arctic Fox', svg: '<circle cx="0" cy="-6" r="24" fill="#38bdf8"/>' }),
+    mtimeMs: 1000,
+  })
+
+  const reloadRes = await $.command.run({ command: 'aurora', args: 'reload' } as any)
+  expect(reloadRes.text).toContain('Reloaded 0 custom themes')
+  expect(reloadRes.text).toContain('0 custom buddies')
+  expect(atoms.get('customThemes')?.['my-mix']).toBe(undefined)
+  expect(atoms.get('customBuddies')?.fox).toBe(undefined)
+
+  files.set(ACTIVATE_FILENAME, { content: JSON.stringify({ ts: 500, id: 'swiss' }), mtimeMs: 2000 })
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  expect(atoms.get('customThemes')?.['my-mix']).toBe(undefined)
+  expect(atoms.get('customBuddies')?.fox).toBe(undefined)
+  expect(store.get('theme-config-v1').preset).toBe('swiss-bauhaus')
+
+  // Editing my-mix.json & fox.json on disk with a newer mtimeMs > deletedAt revives them cleanly on /aurora reload
+  files.set('my-mix.json', {
+    content: originalMixJson,
+    mtimeMs: Date.now() + 60_000,
+  })
+  buddyFiles.set('fox.json', {
+    content: JSON.stringify({ id: 'fox', label: 'Arctic Fox', svg: '<circle cx="0" cy="-6" r="24" fill="#38bdf8"/>' }),
+    mtimeMs: Date.now() + 60_000,
+  })
+  const reloadNewer = await $.command.run({ command: 'aurora', args: 'reload' } as any)
+  expect(reloadNewer.text).toContain('Reloaded 1 custom theme')
+  expect(reloadNewer.text).toContain('1 custom buddy')
+  expect(atoms.get('customThemes')?.['my-mix']?.label).toBe('My Root Mix')
+  expect(atoms.get('customBuddies')?.fox?.label).toBe('Arctic Fox')
+
+  // Legacy preset CLI & /aurora import without false missingPreset warning & /aurora set help includes zone
+  const legacyCmd = await $.command.run({ command: 'aurora', args: 'pikachu-aurora' } as any)
+  expect(legacyCmd.text).toContain('pokemon-volt')
+  const legacyImp = await $.command.run({ command: 'aurora', args: 'import {"preset":"sylveon-pastel"}' } as any)
+  expect(legacyImp.text).toContain('kyoto-paper')
+  expect(legacyImp.text).not.toContain('not installed locally')
+  const setHelp = await $.command.run({ command: 'aurora', args: 'set' } as any)
+  expect(setHelp.text).toContain('zone')
+
+  // 4c. ASK_DELAY_MS timer race & DONE_SHOW_MS expiry (non-vacuous deferred clock.after verification)
+  const settle = () => new Promise<void>(r => (globalThis as any).setTimeout(r, 25))
+
+  await $.turn.start({ turnId: 't-race', prompt: 'go' } as any)
+  await ($.tool as any).check({ tool: 'Bash', tool_use_id: 'ask-stale', approver: 'person' })
+  expect(atoms.get('signal')).toEqual({ mode: 'asking', askId: 'ask-stale' })
+  const staleAskTimers = timers.filter(t => t.ms === 1500 && !t.fired)
+  expect(staleAskTimers.length).toBe(1)
+
+  // User approves and tool + turn complete before the 1500ms timer settles
+  await $.tool.call({ tool: 'Bash' } as any)
+  await $.turn.complete({ turnId: 't-race', answer: 'done', durationMs: 10, isAborted: false, usage: null } as any)
+  expect(atoms.get('tasks')?.find((t: any) => t.id === 'main')?.status).toBe('done')
+
+  const doneTimers = timers.filter(t => t.ms === 20_050 && !t.fired)
+  expect(doneTimers.length).toBe(1)
+
+  // Firing the stale 1500ms ask timer MUST NOT overwrite main task from 'done' back to 'waiting'
+  staleAskTimers[0]!.fire()
+  await settle()
+  expect(atoms.get('tasks')?.find((t: any) => t.id === 'main')?.status).toBe('done')
+
+  // Firing the 20050ms DONE_SHOW_MS expiry timer MUST unconditionally trigger ui.invalidate('ui.render')
+  const invBeforeDoneExpiry = invalidations
+  doneTimers[0]!.fire()
+  await settle()
+  expect(invalidations).toBe(invBeforeDoneExpiry + 1)
+
+  // Positive control: an unanswered ask whose 1500ms timer fires while still asking DOES switch main task + signal to 'waiting'
+  await $.turn.start({ turnId: 't-unanswered', prompt: 'wait' } as any)
+  await ($.tool as any).check({ tool: 'Bash', tool_use_id: 'ask-live', approver: 'person' })
+  expect(atoms.get('signal')).toEqual({ mode: 'asking', askId: 'ask-live' })
+  const liveAskTimers = timers.filter(t => t.ms === 1500 && !t.fired)
+  expect(liveAskTimers.length).toBe(1)
+  liveAskTimers[0]!.fire()
+  await settle()
+  expect(atoms.get('signal')?.mode).toBe('waiting')
+  expect(atoms.get('tasks')?.find((t: any) => t.id === 'main')?.status).toBe('waiting')
 })

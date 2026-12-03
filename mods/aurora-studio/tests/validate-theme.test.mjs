@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { validateBuddyDef, validateThemeDef } from '../scripts/validate-theme.mjs'
+import { svgSandboxProblem, validateBuddyDef, validateThemeDef } from '../scripts/validate-theme.mjs'
 
 const script = fileURLToPath(new URL('../scripts/validate-theme.mjs', import.meta.url))
 const dark = {
@@ -160,4 +160,37 @@ test('standalone update-safe buddies (examples + --buddy CLI) validate SVG sandb
   const badCli = cli(['--buddy', '--json', JSON.stringify({ id: 'bongocat', svg: '<circle cx="0" cy="0" r="8"/>' })])
   assert.equal(badCli.status, 1)
   assert.match(badCli.stderr, /reserved/)
+})
+
+test('SVG whitelist sandbox rejects all unspaced/slash event handlers, CSS tokens, and px/% full-backdrop bypasses in sync with hooks/svg-sandbox.js', async () => {
+  const { svgSandboxProblem: hookSandboxProblem } = await import('../hooks/svg-sandbox.js')
+  const bypassPayloads = [
+    '<circle cx="10"onload="alert(1)"onmouseover="alert(2)"r="20"/>',
+    '<circle/onload="alert(1)"/>',
+    '<circle cx="10"style="animation:x 1s forwards;transform:scale(9)"class="pb-body"clip-path="url(#x)"vector-effect="non-scaling-stroke"r="20"/>',
+    '<rect width="1600px" height="1000px" fill="#ff0000"/>',
+    '<rect width=100% height=100% fill="#ff0000"/>',
+  ]
+  const validFragment = '<g id="aura"><circle cx="1200" cy="260" r="18" fill="#38bdf8"/></g>'
+  for (const payload of bypassPayloads) {
+    const cliProblem = svgSandboxProblem(payload)
+    const hookProblem = hookSandboxProblem(payload)
+    assert.ok(cliProblem, `CLI sandbox must reject: ${payload}`)
+    assert.equal(cliProblem, hookProblem, `CLI and hook sandbox diagnostics must stay in sync for: ${payload}`)
+    assert.equal(validateThemeDef({ ...dark, customSvg: payload }).ok, false)
+    assert.equal(validateBuddyDef({ id: 'custom-fox', label: 'Fox', svg: payload }).ok, false)
+    assert.equal(validateBuddyDef({ id: 'custom-fox', label: 'Fox', svg: validFragment, tapSvg: payload }).ok, false)
+  }
+  assert.equal(svgSandboxProblem(validFragment), undefined)
+  assert.equal(hookSandboxProblem(validFragment), undefined)
+})
+
+test('preview.html exports full CustomThemeDef payloads (roles, surfaces, sceneColors, customSvg) and revokes blob URLs', () => {
+  const previewHtml = readFileSync(new URL('../../../preview.html', import.meta.url), 'utf8')
+  assert.match(previewHtml, /buildExportableCustomTheme\(activeCustom\)/)
+  assert.match(previewHtml, /URL\.revokeObjectURL\(url\)/)
+  assert.match(previewHtml, /customDef\.roles/)
+  assert.match(previewHtml, /customDef\.surfaces/)
+  assert.match(previewHtml, /customDef\.sceneColors/)
+  assert.match(previewHtml, /customDef\.customSvg/)
 })

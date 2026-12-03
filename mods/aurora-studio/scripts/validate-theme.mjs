@@ -25,7 +25,7 @@ const enums = {
   glowZone: enumValues('GLOW_ZONES', ['composer-tasks', 'composer', 'tasks', 'frame', 'all', 'off']),
   beamStyle: enumValues('BEAM_STYLES', ['liquid', 'industrial', 'pixel', 'swiss', 'phosphor', 'frost', 'aurora', 'pulse', 'cyber', 'minimal', 'off']),
   core: enumValues('CORE_STYLES', ['none', 'pokeball', 'masterball', 'greatball', 'ultraball']),
-  companion: enumValues('COMPANION_STYLES', ['none', 'pikachu', 'umbreon', 'gengar', 'eevee']),
+  companion: enumValues('COMPANION_STYLES', ['none', 'bongocat', 'pikachu', 'umbreon', 'gengar', 'eevee', 'custom']),
   atmosphere: enumValues('ATMOSPHERE_STYLES', ['apple', 'industrial', 'pixel', 'calm', 'cybergrid', 'aurora', 'starfall', 'swiss', 'phosphor', 'nordic']),
   speed: enumValues('SPEED_MODES', ['calm', 'normal', 'hyper', 'still']),
 }
@@ -126,7 +126,7 @@ const svgAttrs = new Set([
   'opacity', 'color', 'shape-rendering', 'gradientUnits', 'gradientTransform', 'spreadMethod', 'offset', 'stop-color', 'stop-opacity',
 ])
 
-function svgProblem(raw) {
+export function svgSandboxProblem(raw) {
   if (typeof raw !== 'string' || !raw.trim() || raw.length > 16384) return 'expected a static SVG fragment of 1 to 16384 characters'
   const svg = raw.trim()
   const tag = /\s*<(\/?)([a-zA-Z][\w-]*)([^<>]*?)(\/?)>/gy
@@ -168,6 +168,7 @@ function svgProblem(raw) {
   }
   if (stack.length) return 'unclosed tag <' + stack.pop() + '>'
 }
+const svgProblem = svgSandboxProblem
 
 function checkPalette(theme) {
   const base = presets.get(legacyIds.get(theme.basePreset) ?? theme.basePreset)

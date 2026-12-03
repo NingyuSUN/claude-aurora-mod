@@ -1,6 +1,6 @@
 # Claude Aurora Mod (`aurora-studio` v3.7.0)
 
-Native Desktop **1-Click Quick Dock**, **Independent `Bg / Chat / Sidebar / Buddy` Per-Effect Toggles**, **Clickable 30fps GPU Buddies with `10 / 100 / 200 / 500` Milestone Celebrations**, **PowerTools-Style Running Task Glow + `$.ui.status(...)`**, **Update-Safe User Folders** (`~/.claude/aurora-themes/` & `~/.claude/aurora-buddies/`), and **10 WCAG-AA Curated Design Styles** for **Claude Desktop (Code tab)** — built 100% on official Claude Code Function Hooks, `Backdrop`, and `Shader` APIs, **low-memory by default** (`56/56` tests passing, `0` strict validation warnings).
+Native Desktop **1-Click Quick Dock**, **Independent `Bg / Chat / Sidebar / Buddy` Per-Effect Toggles**, **Clickable 30fps GPU Buddies with `10 / 100 / 200 / 500` Milestone Celebrations**, **PowerTools-Style Running Task Glow + `$.ui.status(...)`**, **Update-Safe User Folders** (`~/.claude/aurora-themes/` & `~/.claude/aurora-buddies/`), and **10 WCAG-AA Curated Design Styles** for **Claude Desktop (Code tab)** — built 100% on official Claude Code Function Hooks, `Backdrop`, and `Shader` APIs, **low-memory by default** (`59/59` tests passing, `0` strict validation warnings).
 
 Full step-by-step visual tutorials: **[English (`README.md`)](../../README.md)** · **[简体中文 (`README_ZH.md`)](../../README_ZH.md)** · **[Interactive Browser Preview (`preview.html`)](../../preview.html)**
 

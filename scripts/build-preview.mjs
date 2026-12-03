@@ -6,8 +6,8 @@
  * preloading the update-safe custom theme & Buddy examples from `examples/`.
  */
 
-import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '..')
@@ -48,26 +48,30 @@ export {
 export { makeColors } from './make-colors.js';
 `
 
-const bundledEngine = execFileSync(
-  'npx',
-  [
-    '--yes',
-    'esbuild',
-    '--bundle',
-    '--format=iife',
-    '--global-name=AuroraEngine',
-    '--loader=ts',
-    '--target=es2022',
-    '--tsconfig-raw={}',
-    '--minify-whitespace',
-  ],
-  {
-    cwd: MOD_HOOKS,
-    input: entrySource,
-    encoding: 'utf8',
-    maxBuffer: 10 * 1024 * 1024,
-  },
-)
+const esbuildFlags = [
+  '--bundle',
+  '--format=iife',
+  '--global-name=AuroraEngine',
+  '--loader=ts',
+  '--target=es2022',
+  '--tsconfig-raw={}',
+  '--minify-whitespace',
+]
+
+const localEsbuild = resolve(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild')
+const hasGlobalEsbuild = !existsSync(localEsbuild) && spawnSync('esbuild', ['--version'], { stdio: 'ignore' }).status === 0
+const [esbuildCmd, esbuildArgs] = existsSync(localEsbuild)
+  ? [localEsbuild, esbuildFlags]
+  : hasGlobalEsbuild
+    ? ['esbuild', esbuildFlags]
+    : ['npx', ['--yes', 'esbuild@0.28.2', ...esbuildFlags]]
+
+const bundledEngine = execFileSync(esbuildCmd, esbuildArgs, {
+  cwd: MOD_HOOKS,
+  input: entrySource,
+  encoding: 'utf8',
+  maxBuffer: 10 * 1024 * 1024,
+})
 
 const html = `<!doctype html>
 <html lang="en">
@@ -2186,17 +2190,47 @@ ${bundledEngine}
       catch { flashToast('Copy command from box above'); }
     };
 
-    document.getElementById('btn-download').onclick = () => {
+    function cleanConfigFromState(cfg) {
+      const out = { ...cfg };
+      delete out.preset;
+      delete out.effects;
+      if (typeof out.glassOpacity === 'number' && Number.isFinite(out.glassOpacity)) {
+        out.glassOpacity = Math.round(out.glassOpacity * 100) / 100;
+      }
+      if (!out.customColors || Object.keys(out.customColors).length === 0) delete out.customColors;
+      return out;
+    }
+
+    function buildExportableCustomTheme(customDef, overrideId, overrideLabel) {
       const resolved = resolveThemePreset(state.preset, customThemes);
-      const id = 'custom-' + state.preset.slice(0, 12);
-      const payload = { id, label: resolved.label + ' Remix', basePreset: resolved.base.id, mode: resolved.mode, config: { ...state } };
-      delete payload.config.preset;
+      const id = overrideId || (customDef && customDef.id) || ('custom-' + state.preset.slice(0, 12).replace(/-+$/, ''));
+      const label = (overrideLabel || (customDef && customDef.label) || (resolved.label + ' Remix')).slice(0, 48);
+      return {
+        id,
+        label,
+        ...(customDef && customDef.description ? { description: customDef.description } : {}),
+        basePreset: (customDef && customDef.basePreset) || resolved.base.id,
+        mode: (customDef && customDef.mode) || resolved.mode,
+        ...(customDef && customDef.roles ? { roles: { ...customDef.roles } } : {}),
+        ...(customDef && customDef.surfaces ? { surfaces: { ...customDef.surfaces } } : {}),
+        ...(customDef && customDef.sceneColors ? { sceneColors: { ...customDef.sceneColors } } : {}),
+        config: cleanConfigFromState(state),
+        ...(customDef && customDef.customSvg ? { customSvg: customDef.customSvg } : {}),
+        ...(customDef && customDef.customBuddy ? { customBuddy: customDef.customBuddy } : {}),
+      };
+    }
+
+    document.getElementById('btn-download').onclick = () => {
+      const activeCustom = Object.prototype.hasOwnProperty.call(customThemes, state.preset) ? customThemes[state.preset] : null;
+      const payload = activeCustom ? buildExportableCustomTheme(activeCustom) : buildExportableCustomTheme(null);
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = id + '.json';
+      a.href = url;
+      a.download = payload.id + '.json';
       a.click();
-      flashToast('✓ Exported ' + id + '.json');
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+      flashToast('✓ Exported ' + payload.id + '.json');
     };
 
     // ── Chat-to-Mod Live Synthesis Demo ──

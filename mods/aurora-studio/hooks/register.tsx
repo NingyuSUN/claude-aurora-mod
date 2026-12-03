@@ -43,7 +43,9 @@ const DONE_SHOW_MS = 20_000
 const MAX_TRACKED_TASKS = 6
 const STORE_KEY = 'theme-config-v1'
 const CUSTOM_THEMES_STORE_KEY = 'custom-themes-v1'
+export const DELETED_THEME_IDS_STORE_KEY = 'deletedThemeIds'
 const CUSTOM_BUDDIES_STORE_KEY = 'custom-buddies-v1'
+export const DELETED_BUDDY_IDS_STORE_KEY = 'deletedBuddyIds'
 const BUDDY_TAPS_STORE_KEY = 'buddy-taps-v1'
 const DOCK_CARD_ID = 'aurora-dock'
 const STUDIO_PANE_ID = 'aurora-studio'
@@ -157,17 +159,41 @@ async function send(engine: Engine, event: SignalEvent) {
   await update(engine, signal, state => transition(state, event))
 }
 
-function joinPath(base: string, ...segments: string[]): string {
-  const useBackslash = base.includes('\\') && !base.includes('/')
+export function joinPath(base: string, ...segments: string[]): string {
+  const useBackslash = (base.includes('\\') && !base.includes('/')) || /^[a-zA-Z]:$/.test(base)
   const sep = useBackslash ? '\\' : '/'
+  const cleanSegs = segments.map(s => s.replace(/^[\\/]+|[\\/]+$/g, '')).filter(Boolean)
+  if (/^\/+$/.test(base)) {
+    return cleanSegs.length > 0 ? '/' + cleanSegs.join('/') : '/'
+  }
+  if (/^[a-zA-Z]:[\\/]*$/.test(base)) {
+    const drive = base.slice(0, 2)
+    const driveSep = base.includes('/') && !base.includes('\\') ? '/' : '\\'
+    return cleanSegs.length > 0 ? `${drive}${driveSep}${cleanSegs.join(driveSep)}` : `${drive}${driveSep}`
+  }
   const cleanBase = base.replace(/[\\/]+$/, '')
-  return [cleanBase, ...segments.map(s => s.replace(/^[\\/]+|[\\/]+$/g, ''))].join(sep)
+  return cleanSegs.length > 0 ? [cleanBase, ...cleanSegs].join(sep) : cleanBase
 }
 
-async function safeGetHome($: any): Promise<string | undefined> {
+function normalizeHomeDir(raw: string): string | undefined {
+  const s = raw.trim()
+  if (!s) return undefined
+  if (/^\/+$/.test(s)) return '/'
+  if (/^[a-zA-Z]:[\\/]*$/.test(s)) {
+    const sep = s.includes('/') && !s.includes('\\') ? '/' : '\\'
+    return `${s.slice(0, 2)}${sep}`
+  }
+  return s.replace(/[\\/]+$/, '')
+}
+
+export async function safeGetHome($: any): Promise<string | undefined> {
   try {
-    const home = (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE'))
-    return typeof home === 'string' && home.trim().length > 0 ? home.trim().replace(/[\\/]+$/, '') : undefined
+    const [userProfileRaw, homeRaw] = await Promise.all([$.env.get('USERPROFILE'), $.env.get('HOME')])
+    const userProfile = typeof userProfileRaw === 'string' ? normalizeHomeDir(userProfileRaw) : undefined
+    const home = typeof homeRaw === 'string' ? normalizeHomeDir(homeRaw) : undefined
+    const isWinProfile =
+      userProfile !== undefined && (/^[a-zA-Z]:(?:[\\/]|$)/.test(userProfile) || userProfile.startsWith('\\\\'))
+    return (isWinProfile ? userProfile : undefined) ?? home ?? userProfile
   } catch {
     return undefined
   }
@@ -191,6 +217,86 @@ async function readThemeJson($: any, path: string): Promise<unknown> {
   const raw = await $.fs.read(path)
   const text = typeof raw === 'string' ? raw : raw?.content ?? raw?.text
   return typeof text === 'string' ? JSON.parse(text) : undefined
+}
+
+async function loadDeletedIds($: any, storeKey: string): Promise<Record<string, number>> {
+  try {
+    const raw = await $.store.get(storeKey)
+    if (!raw) return {}
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+    const out: Record<string, number> = {}
+    if (Array.isArray(parsed)) {
+      for (const item of parsed) {
+        const id = typeof item === 'string' ? item.trim().toLowerCase() : ''
+        if (THEME_ID_RE.test(id)) out[id] = Number.MAX_SAFE_INTEGER
+      }
+      return out
+    }
+    if (!parsed || typeof parsed !== 'object') return {}
+    for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
+      const id = key.trim().toLowerCase()
+      const ts = typeof val === 'number' ? val : Number(val)
+      if (THEME_ID_RE.test(id) && Number.isFinite(ts) && ts > 0) out[id] = ts
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+async function saveDeletedIds($: any, storeKey: string, deleted: Record<string, number>): Promise<void> {
+  try {
+    await $.store.set(storeKey, deleted)
+  } catch {
+    // Store may be unavailable in minimal test harnesses
+  }
+}
+
+async function markThemeDeleted($: any, id: string, ts = Date.now()): Promise<void> {
+  const deleted = await loadDeletedIds($, DELETED_THEME_IDS_STORE_KEY)
+  deleted[id] = Math.max(1, ts)
+  await saveDeletedIds($, DELETED_THEME_IDS_STORE_KEY, deleted)
+}
+
+async function clearThemeDeleted($: any, id: string): Promise<void> {
+  const deleted = await loadDeletedIds($, DELETED_THEME_IDS_STORE_KEY)
+  if (!Object.hasOwn(deleted, id)) return
+  delete deleted[id]
+  await saveDeletedIds($, DELETED_THEME_IDS_STORE_KEY, deleted)
+}
+
+async function markBuddyDeleted($: any, id: string, ts = Date.now()): Promise<void> {
+  const deleted = await loadDeletedIds($, DELETED_BUDDY_IDS_STORE_KEY)
+  deleted[id] = Math.max(1, ts)
+  await saveDeletedIds($, DELETED_BUDDY_IDS_STORE_KEY, deleted)
+}
+
+async function clearBuddyDeleted($: any, id: string): Promise<void> {
+  const deleted = await loadDeletedIds($, DELETED_BUDDY_IDS_STORE_KEY)
+  if (!Object.hasOwn(deleted, id)) return
+  delete deleted[id]
+  await saveDeletedIds($, DELETED_BUDDY_IDS_STORE_KEY, deleted)
+}
+
+async function neutralizeDiskJson($: any, dir: string | undefined, id: string, deletedAt = Date.now()): Promise<void> {
+  // Claude Code Function Hooks expose $.fs.{read,write,list,exists,stat,ancestors} (no fs.unlink/rm),
+  // so when the file exists and $.fs.write is permitted we write a deleted marker in addition
+  // to the $.store tombstone.
+  if (!dir) return
+  const target = joinPath(dir, `${id}.json`)
+  try {
+    if (await $.fs.exists(target)) {
+      await $.fs.write(target, JSON.stringify({ deleted: true, id, deletedAt }))
+    }
+  } catch {}
+}
+
+async function neutralizeDiskTheme($: any, id: string, deletedAt = Date.now()): Promise<void> {
+  await neutralizeDiskJson($, await customThemesDir($), id, deletedAt)
+}
+
+async function neutralizeDiskBuddy($: any, id: string, deletedAt = Date.now()): Promise<void> {
+  await neutralizeDiskJson($, await customBuddiesDir($), id, deletedAt)
 }
 
 async function loadStoredCustomThemes($: any): Promise<Record<string, CustomThemeDef>> {
@@ -222,16 +328,21 @@ async function loadDiskCustomThemes($: any): Promise<Record<string, CustomThemeD
   const dir = await customThemesDir($)
   if (!dir) return {}
   try {
-    const entries = await $.fs.list(dir)
+    const [entries, deleted] = await Promise.all([$.fs.list(dir), loadDeletedIds($, DELETED_THEME_IDS_STORE_KEY)])
     if (!Array.isArray(entries)) return {}
     const loaded: Record<string, CustomThemeDef> = {}
     for (const entry of entries) {
       const name = typeof entry === 'string' ? entry : entry?.name
       if (typeof name !== 'string' || name.startsWith('.') || !name.endsWith('.json')) continue
+      const rawMtime = typeof entry === 'object' && entry !== null ? (entry as { mtimeMs?: unknown }).mtimeMs : undefined
+      const entryMtime = typeof rawMtime === 'number' && Number.isFinite(rawMtime) && rawMtime > 0 ? rawMtime : 0
       const fallbackId = name.slice(0, -5).toLowerCase()
       try {
         const parsed = parseCustomThemeDef(await readThemeJson($, joinPath(dir, name)), fallbackId)
-        if (parsed && !isReservedPreset(parsed.id)) loaded[parsed.id] = parsed
+        if (!parsed || isReservedPreset(parsed.id)) continue
+        const deletedAt = Object.hasOwn(deleted, parsed.id) ? deleted[parsed.id] : undefined
+        if (deletedAt !== undefined && !(entryMtime > deletedAt)) continue
+        loaded[parsed.id] = parsed
       } catch {
         // Ignore malformed user theme JSON files gracefully
       }
@@ -275,16 +386,21 @@ async function loadDiskCustomBuddies($: any): Promise<Record<string, StandaloneB
   const dir = await customBuddiesDir($)
   if (!dir) return {}
   try {
-    const entries = await $.fs.list(dir)
+    const [entries, deleted] = await Promise.all([$.fs.list(dir), loadDeletedIds($, DELETED_BUDDY_IDS_STORE_KEY)])
     if (!Array.isArray(entries)) return {}
     const loaded: Record<string, StandaloneBuddyDef> = {}
     for (const entry of entries) {
       const name = typeof entry === 'string' ? entry : entry?.name
       if (typeof name !== 'string' || name.startsWith('.') || !name.endsWith('.json')) continue
+      const rawMtime = typeof entry === 'object' && entry !== null ? (entry as { mtimeMs?: unknown }).mtimeMs : undefined
+      const entryMtime = typeof rawMtime === 'number' && Number.isFinite(rawMtime) && rawMtime > 0 ? rawMtime : 0
       const fallbackId = name.slice(0, -5).toLowerCase()
       try {
         const parsed = parseStandaloneBuddyDef(await readThemeJson($, joinPath(dir, name)), fallbackId)
-        if (parsed) loaded[parsed.id] = parsed
+        if (!parsed) continue
+        const deletedAt = Object.hasOwn(deleted, parsed.id) ? deleted[parsed.id] : undefined
+        if (deletedAt !== undefined && !(entryMtime > deletedAt)) continue
+        loaded[parsed.id] = parsed
       } catch {
         // Ignore malformed user buddy JSON files gracefully
       }
@@ -471,7 +587,7 @@ async function saveQuickCustomMod($: any, cfg: ThemeConfig, customThemes: Record
   }
   const nextCustom = { ...customThemes, [id]: def }
   await update($, customThemesAtom, () => nextCustom)
-  await saveStoredCustomThemes($, nextCustom)
+  await Promise.all([saveStoredCustomThemes($, nextCustom), clearThemeDeleted($, id)])
   await applyTheme($, { ...cfg, preset: id }, nextCustom, true)
 
   let target: string | undefined
@@ -606,6 +722,14 @@ async function activateFromDisk($: any): Promise<boolean> {
     return false
   }
 
+  const explicitCustomId = payload.theme && !isReservedPreset(payload.theme.id)
+    ? payload.theme.id
+    : payload.id && !isReservedPreset(payload.id) && !Object.hasOwn(PRESET_ALIASES, payload.id)
+      ? payload.id
+      : undefined
+  if (explicitCustomId) await clearThemeDeleted($, explicitCustomId)
+  if (payload.buddy) await clearBuddyDeleted($, payload.buddy.id)
+
   const needsBuddyScan =
     payload.buddy !== undefined ||
     (typeof payload.configPatch?.companion === 'string' && !isBuiltinCompanion(payload.configPatch.companion))
@@ -679,6 +803,7 @@ export function maybeAutoActivate($: any): Promise<boolean> {
 export function findPresetId(query: string, customThemes: Record<string, CustomThemeDef>): string | undefined {
   const q = query.trim().toLowerCase()
   if (!q) return undefined
+  if (Object.hasOwn(LEGACY_PRESET_MAP, q)) return LEGACY_PRESET_MAP[q]
   if (PRESET_MAP.has(q) || Object.hasOwn(customThemes, q)) return q
   if (Object.hasOwn(PRESET_ALIASES, q)) return PRESET_ALIASES[q]
   if (q.length < 2) return undefined
@@ -1562,6 +1687,13 @@ export const register: Register = on => {
       await upsertTask($, e.agentId, { status: failed ? 'error' : 'done', tool: undefined, endedAt: Date.now() }).catch(() => {})
     }
     await syncStatusLine($)
+    try {
+      $.clock.after(DONE_SHOW_MS + 50, () => {
+        try {
+          Promise.resolve($.ui.invalidate('ui.render')).catch(() => {})
+        } catch {}
+      })
+    } catch {}
     const activated = await maybeAutoActivate($).catch(() => false)
     if (!activated) {
       try {
@@ -1580,10 +1712,16 @@ export const register: Register = on => {
       if (askId !== undefined && fromClaude && asksYou) {
         await send($, { type: 'askRaised', askId }).catch(() => {})
         $.clock.after(ASK_DELAY_MS, () => {
-          send($, { type: 'askUnanswered', askId, seed: seed() })
-            .then(() => upsertTask($, 'main', { status: 'waiting', tool: String(e.tool ?? 'Approval') }))
-            .then(() => syncStatusLine($))
-            .then(() => $.ui.invalidate('ui.render'))
+          read($, signal)
+            .then(async sig => {
+              if (sig.mode !== 'asking' || sig.askId !== askId) return
+              await send($, { type: 'askUnanswered', askId, seed: seed() }).catch(() => {})
+              await upsertTask($, 'main', { status: 'waiting', tool: String(e.tool ?? 'Approval'), endedAt: undefined }).catch(() => {})
+              await syncStatusLine($).catch(() => {})
+              try {
+                await $.ui.invalidate('ui.render')
+              } catch {}
+            })
             .catch(() => {})
         })
       }
@@ -1605,7 +1743,7 @@ export const register: Register = on => {
     if (e.agentId !== undefined) {
       await update($, tasksAtom, list => {
         if (!list.some(t => t.id === e.agentId)) return list
-        return list.map(t => (t.id === e.agentId ? { ...t, status: 'running', tool: toolName, tools: t.tools + 1 } : t))
+        return list.map(t => (t.id === e.agentId ? { ...t, status: 'running' as const, tool: toolName, tools: t.tools + 1 } : t))
       }).catch(() => {})
       await syncStatusLine($)
       return runTool()
@@ -1856,7 +1994,7 @@ export const register: Register = on => {
           }
           const nextCustom = { ...customThemes, [def.id]: def }
           await update($, customThemesAtom, () => nextCustom)
-          await saveStoredCustomThemes($, nextCustom)
+          await Promise.all([saveStoredCustomThemes($, nextCustom), clearThemeDeleted($, def.id)])
           const nextCfg = configForPreset(def.id, nextCustom, currentCfg.reactive)
           const built = await applyTheme($, nextCfg, nextCustom, true)
           const note = built.fellBackToBase ? ' (palette fell back to base preset for contrast safety)' : ''
@@ -1866,7 +2004,8 @@ export const register: Register = on => {
         }
 
         const nextCfg = normalizeConfig(parsed, currentCfg)
-        const missingPreset = !PRESET_MAP.has(nextCfg.preset) && !customThemes[nextCfg.preset]
+        const missingPreset =
+          !PRESET_MAP.has(nextCfg.preset) && !Object.hasOwn(LEGACY_PRESET_MAP, nextCfg.preset) && !customThemes[nextCfg.preset]
         const built = await applyTheme($, nextCfg, customThemes, true)
         const notes: string[] = []
         if (missingPreset) {
@@ -1891,7 +2030,7 @@ export const register: Register = on => {
       const val = parts.slice(2).join(' ')
       if (!key || !val) {
         return {
-          text: 'Usage: /aurora set <key> <value>\nKeys: beam, core, companion, sky, speed, blur, opacity, reactive, accent, beamPrimary, beamSecondary, waitingColor, surface, tint',
+          text: 'Usage: /aurora set <key> <value>\nKeys: enabled, zone, beam, core, companion, sky, speed, blur, opacity, reactive, bg, chat, sidebar, accent, beamPrimary, beamSecondary, waitingColor, surface, tint',
         }
       }
       const res = applySetting(currentCfg, key, val, Object.keys(customBuddies))
@@ -1961,12 +2100,13 @@ export const register: Register = on => {
           ...(currentCfg.customColors ? { customColors: currentCfg.customColors } : {}),
         },
         ...(prevCustom?.customSvg ? { customSvg: prevCustom.customSvg } : {}),
+        ...(prevCustom?.customBuddy ? { customBuddy: prevCustom.customBuddy } : {}),
       }
 
       // Always persist in $.store first so saving works even if ~/.claude/aurora-themes/ does not exist yet
       const nextCustom = { ...customThemes, [id]: def }
       await update($, customThemesAtom, () => nextCustom)
-      await saveStoredCustomThemes($, nextCustom)
+      await Promise.all([saveStoredCustomThemes($, nextCustom), clearThemeDeleted($, id)])
       await applyTheme($, { ...currentCfg, preset: id }, nextCustom, true)
 
       const dir = await customThemesDir($)
@@ -1993,10 +2133,15 @@ export const register: Register = on => {
       if (!customBuddies[id]) {
         return { text: `Custom buddy "${id}" was not found. Run \`/aurora list\` to view saved buddies.` }
       }
+      const deletedAt = Date.now()
       const nextBuddies = { ...customBuddies }
       delete nextBuddies[id]
       await update($, customBuddiesAtom, () => nextBuddies)
-      await saveStoredCustomBuddies($, nextBuddies)
+      await Promise.all([
+        saveStoredCustomBuddies($, nextBuddies),
+        markBuddyDeleted($, id, deletedAt),
+        neutralizeDiskBuddy($, id, deletedAt),
+      ])
       if (currentCfg.companion === id) {
         await applyTheme($, { ...currentCfg, companion: 'none' }, customThemes, true)
         return { text: `Deleted custom buddy "${id}" from Studio store and turned companion off.` }
@@ -2016,10 +2161,15 @@ export const register: Register = on => {
       if (!customThemes[id]) {
         return { text: `Custom theme "${id}" was not found. Run \`/aurora list\` to view saved themes.` }
       }
+      const deletedAt = Date.now()
       const nextCustom = { ...customThemes }
       delete nextCustom[id]
       await update($, customThemesAtom, () => nextCustom)
-      await saveStoredCustomThemes($, nextCustom)
+      await Promise.all([
+        saveStoredCustomThemes($, nextCustom),
+        markThemeDeleted($, id, deletedAt),
+        neutralizeDiskTheme($, id, deletedAt),
+      ])
       if (currentCfg.preset === id) {
         await applyTheme($, DEFAULT_CONFIG, nextCustom, true)
         return { text: `Deleted custom theme "${id}" and switched back to default Claude Aurora.` }

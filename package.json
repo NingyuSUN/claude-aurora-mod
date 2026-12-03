@@ -1,0 +1,18 @@
+{
+  "name": "claude-aurora-mod",
+  "version": "3.7.0",
+  "private": true,
+  "type": "module",
+  "description": "Targeted dialog and running-task glow for Claude Desktop, with a multi-style Theme Studio.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test mods/aurora-studio/tests/validate-theme.test.mjs",
+    "build:preview": "node scripts/build-preview.mjs",
+    "check:preview": "node -e \"import('node:fs').then(async fs => { const before = fs.readFileSync('preview.html', 'utf8'); const { execFileSync } = await import('node:child_process'); execFileSync(process.execPath, ['scripts/build-preview.mjs'], { stdio: 'inherit' }); const after = fs.readFileSync('preview.html', 'utf8'); if (before !== after) { fs.writeFileSync('preview.html', before); console.error('preview.html is out of sync with scripts/build-preview.mjs'); process.exit(1); } })\"",
+    "typecheck": "tsc -p mods/aurora-studio/tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "typescript": "5.8.2"
+  }
+}
