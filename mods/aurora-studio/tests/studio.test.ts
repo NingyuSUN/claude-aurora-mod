@@ -5,8 +5,11 @@ import {
   applySetting,
   ATMOSPHERE_STYLES,
   BEAM_STYLES,
+  buddyMilestoneFor,
+  buddyMilestoneRank,
   COMPANION_STYLES,
   CORE_STYLES,
+  crossedBuddyMilestone,
   DEFAULT_CONFIG,
   normalizeConfig,
   parseActivatePayload,
@@ -1462,4 +1465,205 @@ test('v3.6.0 independent per-effect toggles (Bg/Chat/Sidebar/Buddy), clean Home 
   expect(await ui.find({ key: 'cyc-sky' })).toBeTruthy()
   expect(await ui.find({ key: 'cyc-speed' })).toBeTruthy()
   expect(await ui.find({ key: 'cyc-reactive' })).toBeTruthy()
+})
+
+test('v3.7.0 Dedicated Buddy Picker (`🐾 Buddies` tab), custom buddy pagination, Theme Buddy & action controls', async ($, on) => {
+  const h = activationSession($, on)
+  // Populate 7 standalone custom buddies in ~/.claude/aurora-buddies/*.json to exercise >6 pagination
+  for (let i = 1; i <= 7; i++) {
+    const id = `buddy-0${i}`
+    h.buddyFiles.set(
+      `${id}.json`,
+      JSON.stringify({
+        id,
+        label: i === 1 ? 'Doubao' : i === 2 ? 'DeepSeek' : `Pet ${i}`,
+        svg: `<circle cx="0" cy="-8" r="${20 + i}" fill="#37e1be"/>`,
+      }),
+    )
+  }
+  const themeWithBuddy = {
+    id: 'mascot-theme',
+    label: 'Mascot Theme',
+    mode: 'dark' as const,
+    basePreset: 'apple-glass',
+    customBuddy: {
+      label: 'Neko',
+      svg: '<circle cx="0" cy="-10" r="28" fill="#fb7185"/>',
+    },
+  }
+  h.files.set('mascot-theme.json', JSON.stringify(themeWithBuddy))
+  await h.start()
+
+  const ui = await $.ui.mount({
+    plugin: 'aurora-studio',
+    component: 'AbovePrompt',
+    requestId: 'ap-v370-buddies',
+    surface: 'terminal',
+    viewport: { columns: 120, rows: 30 },
+    props: {},
+  } as any)
+
+  // 1. Quick Dock exposes direct 1-click [🐾 Buddies] button
+  const dockBuddies = (await ui.find({ key: 'dock-buddies' })) as any
+  expect(dockBuddies).toBeTruthy()
+  expect(dockBuddies.props.label).toBe('🐾 Buddies')
+  await (ui as any).press(dockBuddies)
+  expect(h.atoms.get('studioOpen')).toBe(true)
+  expect(h.atoms.get('studioTab')).toBe('buddies')
+
+  // 2. Disable fxBuddy via [● ON / ○ OFF] toggle, then 1-click Pikachu -> auto-enables fxBuddy!
+  await (ui as any).press(await ui.find({ key: 'buddy-pick-pikachu' }))
+  expect(h.store.get('theme-config-v1').companion).toBe('pikachu')
+  await (ui as any).press(await ui.find({ key: 'buddy-toggle' }))
+  expect(h.store.get('theme-config-v1').effects?.buddy).toBe(false)
+  await (ui as any).press(await ui.find({ key: 'buddy-pick-bongocat' }))
+  expect(h.store.get('theme-config-v1').companion).toBe('bongocat')
+  expect(h.store.get('theme-config-v1').effects?.buddy).toBeUndefined()
+
+  // 3. Custom buddies row shows ★ Doubao / ★ DeepSeek and paginates (>6 entries)
+  const pickDoubao = (await ui.find({ key: 'buddy-pick-buddy-01' })) as any
+  expect(pickDoubao).toBeTruthy()
+  expect(pickDoubao.props.label).toContain('★ Doubao')
+  await (ui as any).press(pickDoubao)
+  expect(h.store.get('theme-config-v1').companion).toBe('buddy-01')
+
+  const nextBuddiesPage = (await ui.find({ key: 'buddies-next' })) as any
+  expect(nextBuddiesPage).toBeTruthy()
+  await (ui as any).press(nextBuddiesPage)
+  expect(await ui.find({ key: 'buddy-pick-buddy-07' })).toBeTruthy()
+
+  // 4. Switching to a theme with customBuddy shows `★ Theme Buddy` on page 1 of Buddies tab
+  await $.command.run({ command: 'aurora', args: 'mascot-theme' } as any)
+  const cmdBuddy = await $.command.run({ command: 'aurora', args: 'buddy' } as any)
+  expect(cmdBuddy.text).toContain('Buddy Gallery')
+  const themeBuddyBtn = (await ui.find({ key: 'buddy-pick-custom' })) as any
+  expect(themeBuddyBtn).toBeTruthy()
+  expect(themeBuddyBtn.props.label).toContain('★ Theme Buddy')
+
+  // 5. Action row: [✦ Tap +1], [↺ Reset Taps], [+ Create Buddy Tip], and Studio Home [🐾 Buddies] portal
+  await (ui as any).press(await ui.find({ key: 'buddy-action-tap' }))
+  expect(h.store.get('buddy-taps-v1')).toBe(1)
+  await (ui as any).press(await ui.find({ key: 'buddy-action-tip' }))
+  expect(h.toasts.some(t => t.includes('aurora-buddies'))).toBe(true)
+  await (ui as any).press(await ui.find({ key: 'buddy-action-reset' }))
+  expect(h.store.get('buddy-taps-v1')).toBe(0)
+
+  await (ui as any).press(await ui.find({ key: 'studio-tab-browse' }))
+  expect(h.atoms.get('studioTab')).toBe('browse')
+  const homeBuddiesBtn = (await ui.find({ key: 'studio-tab-buddies' })) as any
+  expect(homeBuddiesBtn).toBeTruthy()
+  await (ui as any).press(homeBuddiesBtn)
+  expect(h.atoms.get('studioTab')).toBe('buddies')
+})
+
+test('v3.7.0 Buddy Tap Milestones (`10`, `100`, `200`, `500`, `1000+`): tier badges, celebratory toasts & sanitizer-clean SVG unlocks', async ($, on) => {
+  // 1. Pure milestone rank, badge & crossing thresholds
+  expect(buddyMilestoneRank(0)).toBe(0)
+  expect(buddyMilestoneFor(9)).toEqual({ tier: 0, name: 'Starter', badge: 'Next: 10', nextAt: 10 })
+  expect(buddyMilestoneFor(10)).toEqual({ tier: 1, name: 'Golden Spark', badge: '★ Tier 1 · 10+', nextAt: 100 })
+  expect(buddyMilestoneFor(100)).toEqual({ tier: 2, name: 'Neon Prism', badge: '★ Tier 2 · 100+', nextAt: 200 })
+  expect(buddyMilestoneFor(200)).toEqual({ tier: 3, name: 'Solar Crown', badge: '★ Tier 3 · 200+', nextAt: 500 })
+  expect(buddyMilestoneFor(500)).toEqual({ tier: 4, name: 'Celestial Supernova', badge: '★ Tier 4 · 500+', nextAt: 1000 })
+  expect(buddyMilestoneFor(1000).badge).toBe('★ Tier 4 · 1000+')
+  expect(crossedBuddyMilestone(9, 10)?.tier).toBe(1)
+  expect(crossedBuddyMilestone(99, 100)?.tier).toBe(2)
+  expect(crossedBuddyMilestone(199, 200)?.tier).toBe(3)
+  expect(crossedBuddyMilestone(499, 500)?.tier).toBe(4)
+  expect(crossedBuddyMilestone(999, 1000)?.threshold).toBe(1000)
+  expect(crossedBuddyMilestone(1499, 1500)?.threshold).toBe(1500)
+  expect(crossedBuddyMilestone(10, 11)).toBeUndefined()
+
+  // 2. All 4 milestone tiers produce sanitizer-clean Desktop SVGs (normal & still Eco mode) with unlocked crown/aura/pill-glow
+  const buddyCfg = { ...DEFAULT_CONFIG, companion: 'bongocat' as const }
+  const svgT1 = buildScene({ config: buddyCfg, buddyTap: { count: 10, seq: 10, paw: 'right' } })
+  assertValidDesktopSvg(svgT1, 'milestone:10')
+  expect(svgT1).toContain('id="buddy-tier-1-rim"')
+  expect(svgT1).toContain('id="buddy-milestone-burst"')
+  expect(svgT1).not.toContain('id="buddy-tier-aura"')
+
+  const svgT2 = buildScene({ config: buddyCfg, buddyTap: { count: 100, seq: 100, paw: 'right' } })
+  assertValidDesktopSvg(svgT2, 'milestone:100')
+  expect(svgT2).toContain('id="buddy-tier-aura"')
+  expect(svgT2).not.toContain('id="buddy-tier-crown"')
+
+  const svgT3 = buildScene({ config: buddyCfg, buddyTap: { count: 200, seq: 200, paw: 'right' } })
+  assertValidDesktopSvg(svgT3, 'milestone:200')
+  expect(svgT3).toContain('id="buddy-tier-crown"')
+  expect(svgT3).not.toContain('id="buddy-tier-supernova"')
+
+  const svgT4 = buildScene({ config: buddyCfg, buddyTap: { count: 500, seq: 500, paw: 'right' } })
+  assertValidDesktopSvg(svgT4, 'milestone:500')
+  expect(svgT4).toContain('id="buddy-tier-crown"')
+  expect(svgT4).toContain('id="buddy-tier-supernova"')
+  expect(svgT4).toContain('id="buddy-tier-4-pill-glow"')
+
+  const svgT4Still = buildScene({ config: { ...buddyCfg, speed: 'still' }, buddyTap: { count: 500, seq: 500, paw: 'left' } })
+  assertValidDesktopSvg(svgT4Still, 'milestone:500:still')
+  expect(animatedClasses(styleOf(svgT4Still)).size).toBe(0)
+
+  // 3. End-to-end `/aurora tap` fires celebratory `$.ui.toast(...)` when crossing 10, 100, 200, 500, and 1000
+  const h = activationSession($, on)
+  h.store.set('buddy-taps-v1', 9)
+  await h.start()
+  const res10 = await $.command.run({ command: 'aurora', args: 'tap' } as any)
+  expect(res10.text).toContain('Total taps: 10')
+  expect(h.toasts.some(t => t.includes('10 Taps') && t.includes('Golden Spark'))).toBe(true)
+
+  for (const [startAt, label] of [
+    [99, 'Neon Prism'],
+    [199, 'Solar Crown'],
+    [499, 'Celestial Supernova'],
+    [999, '1000 Taps'],
+  ] as const) {
+    h.store.set('buddy-taps-v1', startAt)
+    await h.start()
+    await $.command.run({ command: 'aurora', args: 'tap' } as any)
+    expect(h.toasts.some(t => t.includes(label))).toBe(true)
+  }
+})
+
+test('v3.7.0 PowerTools Sidebar Running Card & live `$.ui.status(...)` lifecycle', async ($, on) => {
+  const h = activationSession($, on)
+  const statuses: (string | undefined)[] = []
+  on('ui.status', (_$: any, e: any) => {
+    statuses.push(typeof e === 'string' ? e : e?.text)
+    return { value: undefined }
+  })
+  on('session.stop', () => ({ isTurnRunning: false }))
+  on('turn.start', (_$: any, e: any) => ({ turnId: e.turnId }))
+  on('agent.spawn', () => ({ agentId: 'sub-run-1', model: 'sonnet' }))
+
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/Users/dev/githubupdate' })
+  expect(h.atoms.get('projectName')).toBe('githubupdate')
+
+  // 1. turn.start + agent.spawn + tool.call updates `$.ui.status(...)` and renders PowerTools card with title, `1 sub`, `N steps` & emerald-cyan-violet sweep
+  await $.turn.start({ turnId: 't-sb', prompt: 'sync repo' } as any)
+  await ($.agent as any).spawn({ description: 'Verify <xml> & "quotes"' })
+  await h.tool()
+
+  expect(statuses.some(s => typeof s === 'string' && s.includes('githubupdate') && s.includes('1 sub') && s.includes('1 steps'))).toBe(true)
+
+  // Disable Shader on Backdrop by temporarily switching companion='none' so we inspect the full rendered SVG directly
+  const svg = await h.svg()
+  assertValidDesktopSvg(svg, 'powertools-sidebar-running')
+  expect(svg).toContain('id="sidebar-running-seam-0"')
+  expect(svg).toContain('githubupdate')
+  expect(svg).toContain('1 sub')
+  expect(svg).toContain('1 steps')
+  // PowerTools signature emerald -> cyan -> violet -> orchid stops
+  expect(svg).toContain('#29e09e')
+  expect(svg).toContain('#26bdfa')
+  expect(svg).toContain('#7561fa')
+  // Second stacked subagent card escapes `<xml> & "quotes"` safely without breaking XML/tag structure
+  expect(svg).toContain('id="sidebar-running-seam-1"')
+  expect(svg).toContain('&lt;xml&gt; &amp;')
+
+  // 2. Completing subagent & main turn clears `$.ui.status(undefined)`
+  await $.turn.complete({ agentId: 'sub-run-1', turnId: 't-sub', answer: 'ok', durationMs: 2, isAborted: false, usage: null } as any)
+  await h.complete()
+  expect(statuses[statuses.length - 1]).toBeUndefined()
+
+  // 3. session.stop also clears status cleanly
+  await ($.session as any).stop({ source: 'user', via: 'cli' })
+  expect(statuses[statuses.length - 1]).toBeUndefined()
 })

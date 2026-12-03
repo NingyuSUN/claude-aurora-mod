@@ -30,7 +30,7 @@ export interface StandaloneBuddyDef extends CustomBuddyDef {
   id: string
 }
 
-export type StudioTab = 'browse' | 'mods' | 'settings' | 'create'
+export type StudioTab = 'browse' | 'mods' | 'buddies' | 'settings' | 'create'
 
 export type ModFilter = 'all' | 'builtin' | 'custom' | 'dark' | 'light'
 
@@ -72,6 +72,14 @@ export interface TrackedTask {
   tools: number
   startedAt: number
   endedAt?: number
+}
+
+export interface SidebarTaskCard {
+  status: 'running' | 'waiting' | 'error'
+  title: string
+  subCount?: number
+  steps?: number
+  project?: string
 }
 
 export interface CustomColorOverrides {
@@ -167,11 +175,13 @@ declare module 'claude-code' {
       studioTab: StudioTab
       modFilter: ModFilter
       modPage: number
+      buddyPage: number
       dockPlaced: boolean
       buddyTap: BuddyTapState
       customThemes: Record<string, CustomThemeDef>
       customBuddies: Record<string, StandaloneBuddyDef>
       tasks: TrackedTask[]
+      projectName: string
       lastActivatedTs: number
     }
   }

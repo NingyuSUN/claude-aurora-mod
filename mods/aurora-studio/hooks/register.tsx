@@ -5,15 +5,17 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { ActivatePayload, BuddyTapState, CompanionStyle, CustomThemeDef, EffectToggles, ModFilter, Signal, StandaloneBuddyDef, StudioTab, ThemeConfig, TrackedTask } from '../types'
+import type { ActivatePayload, BuddyTapState, CompanionStyle, CustomThemeDef, EffectToggles, ModFilter, SidebarTaskCard, Signal, StandaloneBuddyDef, StudioTab, ThemeConfig, TrackedTask } from '../types'
 import {
   applyConfigPatch,
   applySetting,
   ATMOSPHERE_STYLES,
   BEAM_STYLES,
+  buddyMilestoneFor,
   COMPANION_STYLES,
   CORE_STYLES,
   CREATE_SWATCHES,
+  crossedBuddyMilestone,
   cycleValue,
   DEFAULT_CONFIG,
   ECO_PRESET_OVERRIDES,
@@ -46,6 +48,7 @@ const BUDDY_TAPS_STORE_KEY = 'buddy-taps-v1'
 const DOCK_CARD_ID = 'aurora-dock'
 const STUDIO_PANE_ID = 'aurora-studio'
 const MODS_PAGE_SIZE = 6
+const BUDDIES_PAGE_SIZE = 6
 export const LAST_ACTIVATED_TS_STORE_KEY = 'aurora-studio.lastActivatedTs'
 export const ACTIVATE_FILENAME = '.activate.json'
 const PREVIEW_CYCLE = ['working', 'tool', 'waiting', 'error'] as const
@@ -131,6 +134,7 @@ const studioOpenAtom = atom({ plugin: 'aurora-studio', key: 'studioOpen' } as co
 const studioTabAtom = atom({ plugin: 'aurora-studio', key: 'studioTab' } as const, 'browse' as StudioTab)
 const modFilterAtom = atom({ plugin: 'aurora-studio', key: 'modFilter' } as const, 'all' as ModFilter)
 const modPageAtom = atom({ plugin: 'aurora-studio', key: 'modPage' } as const, 0)
+const buddyPageAtom = atom({ plugin: 'aurora-studio', key: 'buddyPage' } as const, 0)
 const dockPlacedAtom = atom({ plugin: 'aurora-studio', key: 'dockPlaced' } as const, false)
 const buddyTapAtom = atom({ plugin: 'aurora-studio', key: 'buddyTap' } as const, INITIAL_BUDDY_TAP)
 const customThemesAtom = atom(
@@ -142,6 +146,7 @@ const customBuddiesAtom = atom(
   {} as Record<string, StandaloneBuddyDef>,
 )
 const tasksAtom = atom({ plugin: 'aurora-studio', key: 'tasks' } as const, [] as TrackedTask[])
+const projectNameAtom = atom({ plugin: 'aurora-studio', key: 'projectName' } as const, 'Active Session')
 const lastActivatedTsAtom = atom({ plugin: 'aurora-studio', key: 'lastActivatedTs' } as const, 0)
 
 type Engine = Parameters<typeof read>[0]
@@ -391,8 +396,10 @@ async function loadBuddyTaps($: any): Promise<number> {
 }
 
 async function tapBuddy($: any, invalidate = true): Promise<BuddyTapState> {
+  let prevCount = 0
   let nextTap: BuddyTapState = INITIAL_BUDDY_TAP
   await update($, buddyTapAtom, prev => {
+    prevCount = prev.count
     const nextCount = Math.min(999999, prev.count + 1)
     nextTap = {
       count: nextCount,
@@ -404,6 +411,12 @@ async function tapBuddy($: any, invalidate = true): Promise<BuddyTapState> {
   try {
     await $.store.set(BUDDY_TAPS_STORE_KEY, nextTap.count)
   } catch {}
+  const crossed = crossedBuddyMilestone(prevCount, nextTap.count)
+  if (crossed) {
+    try {
+      await $.ui.toast(crossed.toast)
+    } catch {}
+  }
   if (invalidate) {
     try {
       await $.ui.invalidate('ui.render')
@@ -476,6 +489,44 @@ async function saveQuickCustomMod($: any, cfg: ThemeConfig, customThemes: Record
   return { id, label, target }
 }
 
+function workspaceNameFromCwd(rawCwd: unknown): string {
+  if (typeof rawCwd !== 'string') return 'Active Session'
+  const trimmed = rawCwd.trim().replace(/[\\/]+$/, '')
+  if (!trimmed) return 'Active Session'
+  const parts = trimmed.split(/[\\/]+/).filter(Boolean)
+  const last = parts[parts.length - 1]?.trim()
+  return last ? last.slice(0, 28) : 'Active Session'
+}
+
+async function syncStatusLine($: any): Promise<void> {
+  try {
+    const [cfg, allTasks, project] = await Promise.all([
+      read($, configAtom),
+      read($, tasksAtom),
+      read($, projectNameAtom),
+    ])
+    const sidebarActive =
+      cfg.enabled &&
+      isEffectOn(cfg, 'sidebar') &&
+      (cfg.glowZone === 'composer-tasks' || cfg.glowZone === 'tasks' || cfg.glowZone === 'all')
+    const active = sidebarActive
+      ? allTasks.filter(t => t.status === 'running' || t.status === 'waiting' || t.status === 'error')
+      : []
+    if (active.length === 0) {
+      Promise.resolve($.ui.status(undefined)).catch(() => {})
+      return
+    }
+    const lead = active.find(t => t.kind === 'main') ?? active[0]!
+    const subCount = active.filter(t => t.kind === 'agent' && (t.status === 'running' || t.status === 'waiting')).length
+    const totalSteps = allTasks.reduce((sum, t) => sum + (t.tools || 0), 0)
+    const glyph = lead.status === 'waiting' ? '◐' : lead.status === 'error' ? '✕' : '●'
+    const title = lead.label || project
+    const activeTool = lead.tool || active.find(t => t.tool)?.tool
+    const line = `${glyph} ${title}${subCount > 0 ? ` · ${subCount} sub` : ''} · ${totalSteps} steps${activeTool ? ` · ${activeTool}` : ''}`
+    Promise.resolve($.ui.status(line)).catch(() => {})
+  } catch {}
+}
+
 async function applyTheme($: any, nextCfg: ThemeConfig, customThemes: Record<string, CustomThemeDef>, persist = true) {
   await update($, configAtom, () => nextCfg)
   if (!nextCfg.enabled) {
@@ -485,6 +536,7 @@ async function applyTheme($: any, nextCfg: ThemeConfig, customThemes: Record<str
       await $.theme.clear()
     } catch {}
     if (persist) await saveConfig($, nextCfg)
+    await syncStatusLine($)
     try {
       await $.ui.invalidate('ui.render')
     } catch {}
@@ -497,7 +549,10 @@ async function applyTheme($: any, nextCfg: ThemeConfig, customThemes: Record<str
     } catch {}
   }
   await $.theme.set(built.look)
-  if (persist) await saveConfig($, nextCfg)
+  if (persist) {
+    await saveConfig($, nextCfg)
+    await syncStatusLine($)
+  }
   try {
     await $.ui.invalidate('ui.render')
   } catch {}
@@ -664,10 +719,12 @@ function formatSummary(
     '',
     'Commands:',
     '  /aurora                  Toggle interactive Studio Strip (or click [✦ Aurora])',
+    '  /aurora mods             Open paginated Mod Library (or click [◫ Mods])',
+    '  /aurora buddies          Open clickable Buddy Gallery (or click [🐾 Buddies]; alias: buddy)',
     '  /aurora pane             Open dedicated Aurora Studio side pane',
     '  /aurora on | off         Master power switch — turn Claude Aurora completely ON or OFF',
     '  /aurora create [idea]    Open visual Create / Edit Mode (or click [✦ Create])',
-    '  /aurora tap [reset]      Tap your Buddy (Bongo Cat style bounce + persistent counter; aliases: pet, bongo)',
+    '  /aurora tap [reset]      Tap your Buddy (10/100/200/500 milestone FX + counter; aliases: pet, bongo)',
     '  /aurora eco [on|off]     Toggle 0fps static Eco mode (default is already 0px-blur low-memory mode)',
     '  /aurora <preset>         Switch style (apple, industrial, pixel, obsidian, linear, kyoto/light, swiss, phosphor, nordic, pokemon, or custom id)',
     '  /aurora set <key> <val>  Mix any layer: zone, beam, sky, core, companion (<builtin|custom-buddy-id>), speed, blur, opacity, reactive, accent, beam1, beam2, wait, surface, tint',
@@ -743,12 +800,13 @@ async function placeDockCard($: any): Promise<boolean> {
 
 async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
   // Fast path: avoid reading customThemesAtom (potentially multi-KB SVGs) or signal while Studio is closed.
-  const [open, cfg, allTasks, tapState, customBuddies] = await Promise.all([
+  const [open, cfg, allTasks, tapState, customBuddies, projectName] = await Promise.all([
     read($, studioOpenAtom),
     read($, configAtom),
     read($, tasksAtom),
     read($, buddyTapAtom),
     read($, customBuddiesAtom),
+    read($, projectNameAtom),
   ])
 
   const { Box, Text, Button } = $.ui.resolve(e)
@@ -782,12 +840,15 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
       : customBuddies[cfg.companion]?.label
 
   const subCount = liveTasks.filter(t => t.kind === 'agent' && (t.status === 'running' || t.status === 'waiting')).length
+  const tapMilestone = buddyMilestoneFor(tapState.count)
+  const tapTierSuffix = tapMilestone.tier > 0 ? ` · ★T${tapMilestone.tier}` : ''
   const buddyTapPill = hasBuddy
-    ? btn('buddy-tap', `✦ ${buddyDisplayName(cfg.companion, customBuddyLabel, customBuddies)} · Tap ${tapState.count}`, () => {
+    ? btn('buddy-tap', `✦ ${buddyDisplayName(cfg.companion, customBuddyLabel, customBuddies)} · Tap ${tapState.count}${tapTierSuffix}`, () => {
         tapBuddy($, true).catch(() => {})
       })
     : null
 
+  const totalSteps = allTasks.reduce((sum, t) => sum + (t.tools || 0), 0)
   const taskLines =
     liveTasks.length > 0 ? (
       <Box key="task-lines" flexDirection="column">
@@ -795,11 +856,12 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
           const color = t.status === 'waiting' ? 'yellow' : t.status === 'error' ? 'red' : t.status === 'done' ? 'green' : 'cyan'
           const glyph = t.status === 'waiting' ? '◐' : t.status === 'error' ? '✕' : t.status === 'done' ? '✓' : '●'
           const tag = t.status === 'waiting' ? 'WAITING' : t.status === 'error' ? 'ERROR' : t.status === 'done' ? 'DONE' : 'RUNNING'
-          const subBadge = t.kind === 'main' && subCount > 0 ? ` · ${subCount} sub` : ''
+          const subBadge = t.kind === 'main' && subCount > 0 ? ` [${subCount} sub]` : ''
+          const stepsShown = t.kind === 'main' ? totalSteps : t.tools
           return (
             <Text key={`task-${t.id}`} wrap="truncate-end">
               <Text color={color} bold>{`${glyph} ${t.label}`}</Text>
-              <Text dimColor>{`  [${tag}]${t.tool ? ` · ${t.tool}` : ''}${t.tools > 0 ? ` · ${t.tools} steps` : ''}${subBadge}`}</Text>
+              <Text dimColor>{`  [${tag}]${subBadge} · ${projectName}${t.tool ? ` · ${t.tool}` : ''} · ${stepsShown} steps`}</Text>
             </Text>
           )
         })}
@@ -814,6 +876,11 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
     }),
     btn('dock-mods', '◫ Mods', () => {
       Promise.all([update($, studioOpenAtom, () => true), update($, studioTabAtom, () => 'mods'), update($, modPageAtom, () => 0)])
+        .then(() => $.ui.invalidate('ui.render'))
+        .catch(() => {})
+    }),
+    btn('dock-buddies', '🐾 Buddies', () => {
+      Promise.all([update($, studioOpenAtom, () => true), update($, studioTabAtom, () => 'buddies'), update($, buddyPageAtom, () => 0)])
         .then(() => $.ui.invalidate('ui.render'))
         .catch(() => {})
     }),
@@ -854,10 +921,11 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
     ...(buddyTapPill ? [<Box key="buddy-row" flexDirection="row" gap={1}>{buddyTapPill}</Box>] : []),
   ]
 
-  const [tab, modFilter, modPageRaw, customThemes, sig] = await Promise.all([
+  const [tab, modFilter, modPageRaw, buddyPageRaw, customThemes, sig] = await Promise.all([
     read($, studioTabAtom),
     read($, modFilterAtom),
     read($, modPageAtom),
+    read($, buddyPageAtom),
     read($, customThemesAtom),
     read($, signal),
   ])
@@ -896,6 +964,22 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
     try {
       await $.ui.invalidate('ui.render')
     } catch {}
+  }
+
+  const setBuddyPage = async (nextPage: number) => {
+    await update($, buddyPageAtom, () => Math.max(0, nextPage))
+    try {
+      await $.ui.invalidate('ui.render')
+    } catch {}
+  }
+
+  const selectBuddy = async (companionId: CompanionStyle) => {
+    const [freshCfg, freshCustom] = await Promise.all([read($, configAtom), read($, customThemesAtom)])
+    const nextCfg: ThemeConfig = {
+      ...withEffectToggle(freshCfg, 'buddy', true),
+      companion: companionId,
+    }
+    await applyTheme($, nextCfg, freshCustom, true)
   }
 
   const curPreview = activePreviewMode(sig)
@@ -1116,6 +1200,125 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
     await applyTheme($, nextCfg, freshCustom, true)
   }
 
+  // ── DEDICATED CLICKABLE BUDDY GALLERY (`🐾 Buddies` tab) ──
+  if (tab === 'buddies') {
+    const buddyOn = isEffectOn(cfg, 'buddy') && cfg.companion !== 'none'
+    const activeBuddyName = buddyOn ? buddyDisplayName(cfg.companion, customBuddyLabel, customBuddies) : 'Off'
+    const builtinBuddies: readonly { id: CompanionStyle; label: string }[] = [
+      { id: 'bongocat', label: 'Bongo Cat' },
+      { id: 'pikachu', label: 'Pikachu' },
+      { id: 'umbreon', label: 'Umbreon' },
+      { id: 'gengar', label: 'Gengar' },
+      { id: 'eevee', label: 'Eevee' },
+      { id: 'none', label: 'None' },
+    ]
+    const themeCustomBuddy = customThemes[cfg.preset]?.customBuddy
+    const customBuddyEntries: { id: CompanionStyle; label: string }[] = [
+      ...(themeCustomBuddy
+        ? [
+            {
+              id: 'custom' as CompanionStyle,
+              label: themeCustomBuddy.label ? `★ Theme Buddy (${themeCustomBuddy.label})` : '★ Theme Buddy',
+            },
+          ]
+        : []),
+      ...Object.keys(customBuddies)
+        .sort()
+        .map(id => ({
+          id: id as CompanionStyle,
+          label: `★ ${customBuddies[id]!.label || id}`,
+        })),
+    ]
+    const bTotalPages = Math.max(1, Math.ceil(customBuddyEntries.length / BUDDIES_PAGE_SIZE))
+    const bPage = Math.min(Math.max(0, buddyPageRaw), bTotalPages - 1)
+    const bPageItems = customBuddyEntries.slice(bPage * BUDDIES_PAGE_SIZE, (bPage + 1) * BUDDIES_PAGE_SIZE)
+    const buddyPaginationRows =
+      bTotalPages > 1
+        ? [
+            <Box key="buddies-pagination" flexDirection="row" flexWrap="wrap" gap={1}>
+              {btn('buddies-prev', '← Prev', () => {
+                setBuddyPage(bPage > 0 ? bPage - 1 : bTotalPages - 1).catch(() => {})
+              })}
+              <Text dimColor>{`Page ${bPage + 1} / ${bTotalPages} (${customBuddyEntries.length} custom)`}</Text>
+              {btn('buddies-next', 'Next →', () => {
+                setBuddyPage((bPage + 1) % bTotalPages).catch(() => {})
+              })}
+            </Box>,
+          ]
+        : []
+
+    return (
+      <Box flexDirection="column" gap={1} {...cardFrameProps}>
+        {headerStatusItems}
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          <Text bold>🐾 Buddy Gallery</Text>
+          <Text dimColor>{`${activeBuddyName} · ${tapState.count} taps · ${tapMilestone.badge}`}</Text>
+          {btn('studio-tab-browse', '← Home', () => {
+            switchTab('browse').catch(() => {})
+          })}
+          {btn('buddy-toggle', buddyOn ? '● ON' : '○ OFF', () => {
+            toggleEffect('buddy').catch(() => {})
+          })}
+          {btn('studio-close', '✕', () => {
+            update($, studioOpenAtom, () => false)
+              .then(() => $.ui.invalidate('ui.render'))
+              .catch(() => {})
+          })}
+        </Box>
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {builtinBuddies.map(b => {
+            const selected = b.id === 'none' ? !buddyOn : buddyOn && cfg.companion === b.id
+            return btn(`buddy-pick-${b.id}`, selected ? `✓ ${b.label}` : b.label, () => {
+              selectBuddy(b.id).catch(() => {})
+            })
+          })}
+        </Box>
+        {bPageItems.length > 0 ? (
+          <Box flexDirection="row" flexWrap="wrap" gap={1}>
+            {bPageItems.map(entry =>
+              btn(
+                `buddy-pick-${entry.id}`,
+                buddyOn && cfg.companion === entry.id ? `✓ ${entry.label}` : entry.label,
+                () => {
+                  selectBuddy(entry.id).catch(() => {})
+                },
+              ),
+            )}
+          </Box>
+        ) : (
+          <Box flexDirection="row" gap={1}>
+            <Text dimColor>Custom Buddies (~/.claude/aurora-buddies/*.json): none yet — ask Claude in chat to draw one!</Text>
+          </Box>
+        )}
+        {buddyPaginationRows}
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {btn('buddy-action-tap', '✦ Tap +1', () => {
+            Promise.all([read($, configAtom), read($, customThemesAtom), read($, customBuddiesAtom)])
+              .then(async ([freshCfg, freshCustom, freshBuddies]) => {
+                if (!isEffectOn(freshCfg, 'buddy') || freshCfg.companion === 'none') {
+                  const chosen = freshCfg.companion === 'none' ? (Object.keys(freshBuddies)[0] ?? 'bongocat') : freshCfg.companion
+                  await applyTheme($, { ...withEffectToggle(freshCfg, 'buddy', true), companion: chosen }, freshCustom, true)
+                }
+                return tapBuddy($, true)
+              })
+              .catch(() => {})
+          })}
+          {btn('buddy-action-reset', '↺ Reset Taps', () => {
+            resetBuddyTaps($)
+              .then(() => $.ui.toast('Reset Buddy tap counter to 0'))
+              .catch(() => {})
+          })}
+          {btn('buddy-action-tip', '+ Create Buddy Tip', () => {
+            try {
+              $.ui.toast('Ask Claude in chat (e.g. "Make me a cute Shiba Buddy") — saved update-safe to ~/.claude/aurora-buddies/<id>.json!')
+            } catch {}
+          })}
+          <Text dimColor>Milestones: 10 Gold · 100 Prism · 200 Crown · 500 Supernova</Text>
+        </Box>
+      </Box>
+    )
+  }
+
   // ── DEDICATED SETTINGS SUB-PAGE (Style, Beam, Speed, Glass, Zone, Core, Buddy picker, Reactive, State) ──
   if (tab === 'settings') {
     return (
@@ -1231,6 +1434,9 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
         {btn('studio-tab-mods', `◫ Mods (${totalModsCount})`, () => {
           switchTab('mods').catch(() => {})
         })}
+        {btn('studio-tab-buddies', '🐾 Buddies', () => {
+          switchTab('buddies').catch(() => {})
+        })}
         {btn('studio-tab-settings', '⚙ Style & Motion', () => {
           switchTab('settings').catch(() => {})
         })}
@@ -1258,12 +1464,14 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    const proj = workspaceNameFromCwd((e as any)?.cwd)
+    await update($, projectNameAtom, () => proj)
     try {
       await $.command.register({
         name: 'aurora',
         description: 'Open Claude Aurora Theme Studio, build a mod in chat, or adjust dialog and running-task glow',
         argumentHint:
-          '[preset | create | pane | on | off | eco | tap | make <idea> | set <key> <val> | save <id> | list | reset]',
+          '[preset | buddies | mods | create | pane | on | off | eco | tap | make <idea> | set <key> <val> | save <id> | list | reset]',
         immediate: true,
       })
     } catch {
@@ -1295,6 +1503,9 @@ export const register: Register = on => {
   on('session.stop', async ($, e, next) => {
     clearSceneCache()
     clearLookCache()
+    try {
+      Promise.resolve($.ui.status(undefined)).catch(() => {})
+    } catch {}
     return next(e)
   })
 
@@ -1307,6 +1518,7 @@ export const register: Register = on => {
       if (typeof id === 'string' && id) {
         const rawLabel = String((e as any).description || (e as any).name || (e as any).subagentType || 'Subagent').trim()
         await upsertTask($, id, { label: rawLabel.slice(0, 32), kind: 'agent', status: 'running', tools: 0, startedAt: Date.now() })
+        await syncStatusLine($)
         try {
           await $.ui.invalidate('ui.render')
         } catch {}
@@ -1319,8 +1531,10 @@ export const register: Register = on => {
     const cfg = await read($, configAtom).catch(() => DEFAULT_CONFIG)
     if (!cfg.enabled) return next(e)
     if (e.agentId === undefined) {
+      const proj = await read($, projectNameAtom).catch(() => 'Active Session')
       await send($, { type: 'turnStarted' }).catch(() => {})
-      await upsertTask($, 'main', { label: 'Main Dialog', kind: 'main', status: 'running', startedAt: Date.now(), endedAt: undefined }).catch(() => {})
+      await upsertTask($, 'main', { label: proj, kind: 'main', status: 'running', startedAt: Date.now(), endedAt: undefined }).catch(() => {})
+      await syncStatusLine($)
       if (isEffectOn(cfg, 'buddy') && cfg.companion !== 'none') await tapBuddy($, false).catch(() => {})
       try {
         await $.ui.invalidate('ui.render')
@@ -1347,6 +1561,7 @@ export const register: Register = on => {
     } else {
       await upsertTask($, e.agentId, { status: failed ? 'error' : 'done', tool: undefined, endedAt: Date.now() }).catch(() => {})
     }
+    await syncStatusLine($)
     const activated = await maybeAutoActivate($).catch(() => false)
     if (!activated) {
       try {
@@ -1367,6 +1582,7 @@ export const register: Register = on => {
         $.clock.after(ASK_DELAY_MS, () => {
           send($, { type: 'askUnanswered', askId, seed: seed() })
             .then(() => upsertTask($, 'main', { status: 'waiting', tool: String(e.tool ?? 'Approval') }))
+            .then(() => syncStatusLine($))
             .then(() => $.ui.invalidate('ui.render'))
             .catch(() => {})
         })
@@ -1391,24 +1607,28 @@ export const register: Register = on => {
         if (!list.some(t => t.id === e.agentId)) return list
         return list.map(t => (t.id === e.agentId ? { ...t, status: 'running', tool: toolName, tools: t.tools + 1 } : t))
       }).catch(() => {})
+      await syncStatusLine($)
       return runTool()
     }
     const question = e.tool === 'AskUserQuestion'
     if (question) {
       await send($, { type: 'questionOpened', seed: seed() }).catch(() => {})
       await upsertTask($, 'main', { status: 'waiting', tool: 'Question' }).catch(() => {})
+      await syncStatusLine($)
     } else {
+      const proj = await read($, projectNameAtom).catch(() => 'Active Session')
       await send($, { type: 'toolStarted', tool: toolName }).catch(() => {})
       await update($, tasksAtom, list => {
         const now = Date.now()
         const cur = list.find(t => t.id === 'main')
         const nextMain: TrackedTask = cur
           ? { ...cur, status: 'running', tool: toolName, tools: cur.tools + 1 }
-          : { id: 'main', label: 'Main Dialog', kind: 'main', status: 'running', tool: toolName, tools: 1, startedAt: now }
+          : { id: 'main', label: proj, kind: 'main', status: 'running', tool: toolName, tools: 1, startedAt: now }
         delete nextMain.endedAt
         const others = list.filter(t => t.id !== 'main' && isTaskActiveOrRecent(t, now))
         return [nextMain, ...others].slice(0, MAX_TRACKED_TASKS)
       }).catch(() => {})
+      await syncStatusLine($)
     }
     let result: Awaited<ReturnType<typeof next>>
     try {
@@ -1416,6 +1636,7 @@ export const register: Register = on => {
     } catch (err) {
       await send($, { type: 'toolFailed', seed: seed() }).catch(() => {})
       await upsertTask($, 'main', { status: 'error', tool: toolName }).catch(() => {})
+      await syncStatusLine($)
       throw err
     }
     const isErr = Boolean((result as any)?.isError || (result as any)?.result?.isError)
@@ -1428,6 +1649,7 @@ export const register: Register = on => {
           : { type: 'toolRan' },
     ).catch(() => {})
     await upsertTask($, 'main', { status: isErr ? 'error' : 'running', tool: isErr ? toolName : undefined }).catch(() => {})
+    await syncStatusLine($)
     return result
   })
 
@@ -1495,6 +1717,21 @@ export const register: Register = on => {
       return { text: 'Opened Aurora Mod Library (filter by All / Built-in / My Mods / Dark / Light with pagination).' }
     }
 
+    if (rawArgs === 'buddies' || rawArgs === 'buddy' || rawArgs === 'companions' || rawArgs === 'pets') {
+      await Promise.all([
+        update($, studioOpenAtom, () => true),
+        update($, studioTabAtom, () => 'buddies'),
+        update($, buddyPageAtom, () => 0),
+      ])
+      await placeDockCard($)
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
+      return {
+        text: 'Opened Aurora Buddy Gallery (1-click Bongo Cat, Pikachu, Umbreon, Gengar, Eevee, or ~/.claude/aurora-buddies/*.json custom buddies + 10/100/200/500 tap milestones).',
+      }
+    }
+
     if (rawArgs === 'settings' || rawArgs === 'style' || rawArgs === 'motion' || rawArgs === 'fx') {
       await Promise.all([update($, studioOpenAtom, () => true), update($, studioTabAtom, () => 'settings')])
       await placeDockCard($)
@@ -1553,14 +1790,18 @@ export const register: Register = on => {
         await resetBuddyTaps($)
         return { text: 'Reset Buddy tap counter to 0.' }
       }
+      const prevTaps = (await read($, buddyTapAtom)).count
       let activeCompanion = currentCfg.companion
-      if (activeCompanion === 'none') {
-        activeCompanion = 'bongocat'
-        await applyTheme($, { ...currentCfg, companion: 'bongocat' }, customThemes, true)
+      if (activeCompanion === 'none' || !isEffectOn(currentCfg, 'buddy')) {
+        if (activeCompanion === 'none') activeCompanion = 'bongocat'
+        await applyTheme($, { ...withEffectToggle(currentCfg, 'buddy', true), companion: activeCompanion }, customThemes, true)
       }
       const nextTap = await tapBuddy($, true)
+      const crossed = crossedBuddyMilestone(prevTaps, nextTap.count)
+      const milestoneNote = crossed ? ` · ${crossed.toast}` : ''
+      const customLbl = activeCompanion === 'custom' ? customThemes[currentCfg.preset]?.customBuddy?.label : undefined
       return {
-        text: `Tapped ${buddyDisplayName(activeCompanion)} (${nextTap.paw} paw)! Total taps: ${nextTap.count}`,
+        text: `Tapped ${buddyDisplayName(activeCompanion, customLbl, customBuddies)} (${nextTap.paw} paw)! Total taps: ${nextTap.count}${milestoneNote}`,
       }
     }
 
@@ -1913,25 +2154,47 @@ export const register: Register = on => {
     if (!e.props || e.props.plugin !== $.plugin.name || e.props.scene !== SCENE_NAME) return next(e)
     const cfg = await read($, configAtom)
     if (!cfg.enabled) return next(e)
-    const [now, customThemes, customBuddies, tapState, allTasks] = await Promise.all([
+    const [now, customThemes, customBuddies, tapState, allTasks, projectName] = await Promise.all([
       read($, signal),
       read($, customThemesAtom),
       read($, customBuddiesAtom),
       read($, buddyTapAtom),
       read($, tasksAtom),
+      read($, projectNameAtom),
     ])
-    const activeStatuses = allTasks
-      .filter((t): t is TrackedTask & { status: 'running' | 'waiting' | 'error' } =>
+    const activeItems = allTasks.filter(
+      (t): t is TrackedTask & { status: 'running' | 'waiting' | 'error' } =>
         t.status === 'running' || t.status === 'waiting' || t.status === 'error',
-      )
-      .slice(0, 3)
-      .map(t => t.status)
+    )
+    const activeStatuses = activeItems.slice(0, 3).map(t => t.status)
+    const subRunningCount = activeItems.filter(t => t.kind === 'agent' && (t.status === 'running' || t.status === 'waiting')).length
+    const totalStepCount = allTasks.reduce((sum, t) => sum + (t.tools || 0), 0)
+    const fallbackStatus: 'running' | 'waiting' | 'error' =
+      now.mode === 'error' ? 'error' : now.mode === 'waiting' ? 'waiting' : 'running'
+    const taskCards: SidebarTaskCard[] =
+      activeItems.length > 0
+        ? activeItems.slice(0, 3).map(t => ({
+            status: t.status,
+            title: t.label || projectName,
+            subCount: t.kind === 'main' ? subRunningCount : 0,
+            steps: t.kind === 'main' ? totalStepCount : t.tools,
+            project: t.tool ? `${projectName} · ${t.tool}` : projectName,
+          }))
+        : [
+            {
+              status: fallbackStatus,
+              title: projectName,
+              subCount: 0,
+              steps: totalStepCount,
+              project: projectName,
+            },
+          ]
     const { Svg, Shader } = $.ui.resolve(e) as any
     const buddyActive = isEffectOn(cfg, 'buddy') && cfg.companion !== 'none'
     const useTapShader = Shader !== undefined && buddyActive && cfg.speed !== 'still'
     const svgEl = (
       <Svg
-        source={sceneFor(now, cfg, customThemes, buddyActive ? tapState : undefined, activeStatuses, customBuddies, useTapShader)}
+        source={sceneFor(now, cfg, customThemes, buddyActive ? tapState : undefined, activeStatuses, customBuddies, useTapShader, taskCards)}
         alt={altFor(now, cfg, customThemes)}
         isInteractive
       />

@@ -1,6 +1,6 @@
 // Shared coordinates, Pokémon Aurora palette constants, scene context, and SVG geometry helpers.
 
-import type { BuddyTapState, CustomBuddyDef } from '../../types'
+import type { BuddyTapState, CustomBuddyDef, SidebarTaskCard } from '../../types'
 import type { ScenePalette } from '../presets.js'
 import { BUILTIN_PRESETS } from '../presets.js'
 
@@ -39,6 +39,8 @@ export interface SceneContext {
   customBuddy?: CustomBuddyDef
   /** Live active sidebar task statuses (up to 3 stacked PowerTools-style glowing cards) */
   activeTasks?: readonly ('running' | 'waiting' | 'error')[]
+  /** Rich PowerTools-style running task card metadata (title, N sub, N steps, project) */
+  taskCards?: readonly SidebarTaskCard[]
   /** When true, embeds a monochrome count + sidebar-running sync bar inside the counter pill for buddy-tap-shader.ts */
   shaderSync?: boolean
   /** When true (with shaderSync), sets bit 14 so buddy-tap-shader.ts also animates the sidebar running aurora */

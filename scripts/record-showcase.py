@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Record v4 showcase (MP4 + size-capped GIFs) into docs/v4/ from preview.html.
+"""Record Claude Aurora v3.7.0 showcase media into docs/v5/ from preview.html.
 
-Frames come from CDP Page.startScreencast as lossless PNG (razor-sharp text), resampled
-to constant fps through an ffconcat list. GIFs go through an encode ladder until they
-fit strictly under their hard size cap (< 4.5 MB hero/zones, < 4.0 MB chat, < 1.0 MB tiles).
+Outputs:
+  - docs/v5/demo.mp4             (1280x820 30fps H.264 HD hero walkthrough)
+  - docs/v5/demo.gif             (< 2.0 MB size-capped hero walkthrough GIF)
+  - docs/v5/buddy-milestones.gif (< 1.5 MB focused Buddy 10/100/200/500 milestone GIF)
+  - docs/v5/studio-home.png      (Clean 3-row Home + per-effect switches + PowerTools glow)
+  - docs/v5/mod-library.png      (Paginated Mod Library + update-safe custom Doubao Prism mod)
+  - docs/v5/create-mode.png      (Visual Create Mode + live swatches + update-safe save)
 """
 from __future__ import annotations
 
 import base64
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
 from pathlib import Path
@@ -19,38 +22,36 @@ from playwright.sync_api import Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 PREVIEW = (ROOT / "preview.html").as_uri()
-DOCS = ROOT / "docs" / "v4"
+DOCS = ROOT / "docs" / "v5"
 DOCS.mkdir(parents=True, exist_ok=True)
 DEMO_TS = 1764800000000
 MB = 1024 * 1024
 
-HERO_PRESETS = [
-    "braun-industrial",
-    "pixel-craft",
-    "swiss-bauhaus",
-    "crt-phosphor",
-    "obsidian-eclipse",
-    "kyoto-paper",
-]
-GRID_PRESETS = [
-    "apple-glass",
-    "braun-industrial",
-    "pixel-craft",
-    "swiss-bauhaus",
-    "crt-phosphor",
-    "obsidian-eclipse",
-    "kyoto-paper",
-    "nordic-frost",
-    "linear-cyber",
-]
-
-CAPS = {"hero": 4.5 * MB, "zones": 4.5 * MB, "chat": 4.0 * MB, "preset": 1.0 * MB}
-GIF_LADDER = {
-    "hero":   [(760, 10, 160), (760, 9, 128), (720, 9, 128), (720, 8, 112), (680, 8, 96), (640, 8, 96)],
-    "zones":  [(720, 12, 128), (720, 10, 128), (680, 10, 112), (680, 9, 96), (640, 9, 96)],
-    "chat":   [(720, 14, 160), (720, 12, 144), (720, 10, 128), (680, 10, 112), (640, 10, 96)],
-    "preset": [(480, 12, 128), (480, 10, 112), (460, 10, 96), (440, 9, 96), (420, 8, 80)],
+CAPS = {
+    "hero": int(1.92 * MB),        # strictly < 2.0 MB
+    "milestones": int(1.42 * MB),  # strictly < 1.5 MB
 }
+
+GIF_LADDER = {
+    "hero": [
+        (760, 9, 128),
+        (740, 8, 112),
+        (700, 8, 96),
+        (680, 7, 96),
+        (640, 7, 80),
+        (600, 7, 72),
+        (560, 6, 64),
+    ],
+    "milestones": [
+        (760, 11, 144),
+        (740, 10, 128),
+        (700, 10, 112),
+        (680, 9, 96),
+        (640, 9, 88),
+        (600, 8, 80),
+    ],
+}
+
 SCALE_FLAGS = "lanczos+accurate_rnd+full_chroma_int"
 CHROMIUM_ARGS = ["--force-color-profile=srgb", "--hide-scrollbars", "--disable-gpu-vsync"]
 
@@ -60,7 +61,7 @@ def ffmpeg(*args: str) -> None:
 
 
 class Screencast:
-    """Lossless PNG screencast via CDP with monotonic timestamps."""
+    """Lossless PNG screencast via CDP with monotonic frame durations."""
 
     def __init__(self, page: Page, outdir: Path) -> None:
         self.page, self.dir = page, outdir
@@ -83,7 +84,7 @@ class Screencast:
         self.cdp.send("Page.startScreencast", {"format": "png", "maxWidth": w, "maxHeight": h, "everyNthFrame": 1})
 
     def stop(self) -> Path:
-        self.page.wait_for_timeout(120)
+        self.page.wait_for_timeout(140)
         t_end = time.monotonic()
         self.cdp.send("Page.stopScreencast")
         if len(self.frames) < 2:
@@ -98,20 +99,21 @@ class Screencast:
         return lst
 
 
-def encode_mp4(lst: Path, dst: Path, w: int = 1120, h: int = 718) -> None:
+def encode_mp4(lst: Path, dst: Path, w: int = 1280, h: int = 820) -> None:
     ffmpeg(
         "-f", "concat", "-safe", "0", "-i", str(lst),
         "-vf", f"fps=30,scale={w}:{h}:flags={SCALE_FLAGS},format=yuv420p",
-        "-c:v", "libx264", "-crf", "20", "-preset", "medium", "-tune", "animation",
+        "-c:v", "libx264", "-crf", "19", "-preset", "medium", "-tune", "animation",
         "-movflags", "+faststart", "-an", str(dst),
     )
 
 
-def encode_gif_capped(lst: Path, dst: Path, kind: str) -> tuple[int, int, int, int]:
+def encode_gif_capped(lst: Path, dst: Path, kind: str, crop: str | None = None) -> tuple[int, int, int, int]:
     cap = CAPS[kind]
     palette = lst.with_name("palette.png")
+    crop_prefix = f"{crop}," if crop else ""
     for i, (w, fps, colors) in enumerate(GIF_LADDER[kind]):
-        base = f"fps={fps},scale={w}:-2:flags={SCALE_FLAGS}"
+        base = f"{crop_prefix}fps={fps},scale={w}:-2:flags={SCALE_FLAGS}"
         ffmpeg(
             "-f", "concat", "-safe", "0", "-i", str(lst),
             "-vf", f"{base},palettegen=max_colors={colors}:stats_mode=diff:reserve_transparent=0",
@@ -120,10 +122,10 @@ def encode_gif_capped(lst: Path, dst: Path, kind: str) -> tuple[int, int, int, i
         ffmpeg(
             "-f", "concat", "-safe", "0", "-i", str(lst), "-i", str(palette),
             "-lavfi", f"[0:v]{base}[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle:new=0",
-            "-loop", "0", "-final_delay", "60", str(dst),
+            "-loop", "0", "-final_delay", "70", str(dst),
         )
         size = dst.stat().st_size
-        if size >= cap and i >= 3 and kind != "preset" and shutil.which("gifsicle"):
+        if size >= cap and i >= 2 and shutil.which("gifsicle"):
             tmp = dst.with_suffix(".lossy.gif")
             subprocess.run(["gifsicle", "-O3", "--lossy=30", str(dst), "-o", str(tmp)], check=True)
             if tmp.stat().st_size < cap:
@@ -136,64 +138,106 @@ def encode_gif_capped(lst: Path, dst: Path, kind: str) -> tuple[int, int, int, i
             return w, fps, colors, size
     palette.unlink(missing_ok=True)
     dst.unlink(missing_ok=True)
-    raise SystemExit(f"{dst.name}: no ladder rung fits {cap / MB:.1f} MB; shorten the timeline")
+    raise SystemExit(f"{dst.name}: no ladder rung fits {cap / MB:.2f} MB; shorten timeline")
 
 
-def open_page(p, w: int, h: int, gif: bool):
+def open_page(p, w: int, h: int, gif: bool, extra_qs: str = ""):
     browser = p.chromium.launch(args=CHROMIUM_ARGS)
     ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=1, reduced_motion="no-preference")
     page = ctx.new_page()
-    qs = f"?capture=gif&demoTs={DEMO_TS}" if gif else f"?demoTs={DEMO_TS}"
-    page.goto(PREVIEW + qs)
+    parts = [f"demoTs={DEMO_TS}"]
+    if gif:
+        parts.append("capture=gif")
+    if extra_qs:
+        parts.append(extra_qs)
+    page.goto(PREVIEW + "?" + "&".join(parts))
     page.wait_for_function("window.__auroraReady === true")
-    page.wait_for_timeout(600)
+    page.wait_for_timeout(450)
     return browser, page
 
 
-def has_preset(page: Page, pid: str) -> bool:
-    ok = page.evaluate(f"!!document.querySelector('button[data-preset=\"{pid}\"]:not(.is-missing)')")
-    if not ok:
-        print(f"  ! preset {pid} not in engine yet: skipped", file=sys.stderr)
-    return ok
-
-
-def collapse_studio(page: Page) -> None:
-    page.click("#btn-collapse")
-    page.evaluate("document.querySelector('#btn-expand').style.display='none'")
-    page.wait_for_timeout(350)
-
-
-def click_js(page: Page, sel: str) -> None:
-    page.evaluate(f"document.querySelector({sel!r}).click()")
-
-
-def run_chat_demo(page: Page, recipe: str = "cyber-rain") -> None:
-    page.evaluate(f"window.__demoDone = false; window.playChatBuilderDemo({recipe!r}).then(() => window.__demoDone = true)")
-    page.wait_for_function("window.__demoDone === true", timeout=15000)
+def demo_click(page: Page, sel: str, hold_after_ms: int = 450) -> None:
+    page.evaluate(f"window.demoClickSelector({sel!r}, 150)")
+    page.wait_for_timeout(340 + hold_after_ms)
 
 
 def hero_timeline(page: Page) -> None:
-    page.wait_for_timeout(1500)
-    for pid, hold in zip(HERO_PRESETS, [1500, 1400, 1500, 1500, 1400, 1500]):
-        if has_preset(page, pid):
-            page.click(f'button[data-preset="{pid}"]')
-            page.wait_for_timeout(hold)
-    page.click('button[data-preset="apple-glass"]')
-    page.wait_for_timeout(600)
-    for zone, hold in [("composer", 1200), ("tasks", 1200), ("composer-tasks", 800)]:
-        page.click(f'#seg-zone button[data-val="{zone}"]')
-        page.wait_for_timeout(hold)
-    page.click("#btn-chat-mode")
-    page.wait_for_function("document.getElementById('chatmod-status').textContent.startsWith('live')", timeout=15000)
-    page.wait_for_timeout(2000)
-    page.click('#mode-seg button[data-mode="waiting"]')
-    page.wait_for_timeout(1400)
+    # 1. Start on native Desktop Quick Dock + PowerTools running glow
+    page.wait_for_timeout(850)
+
+    # 2. Open Clean 3-row Studio Home & demonstrate independent per-effect switches
+    demo_click(page, "#dock-open", 500)
+    demo_click(page, "#fx-sidebar", 550)   # pause Sidebar glow independently
+    demo_click(page, "#fx-sidebar", 550)   # resume PowerTools Sidebar glow
+    demo_click(page, "#fx-composer", 450)  # pause Chat beam independently
+    demo_click(page, "#fx-composer", 450)  # resume Chat beam
+
+    # 3. Drill into Mod Library (categories + pagination + Built-in & Custom Mods)
+    demo_click(page, "#go-mods", 450)
+    demo_click(page, '[data-preset="braun-industrial"]', 650)
+    demo_click(page, "#mods-next", 350)
+    demo_click(page, '[data-preset="swiss-bauhaus"]', 700)
+    demo_click(page, '[data-preset="doubao-prism"]', 750)
+    demo_click(page, "#mods-prev", 300)
+    demo_click(page, '[data-preset="apple-glass"]', 500)
+
+    # 4. Drill into Buddy Gallery + Direct-Click Bongo Cat through 10 / 100 / 200 / 500 Milestones
+    demo_click(page, "#tab-back-home", 250)
+    demo_click(page, "#go-buddies", 400)
+    demo_click(page, "#buddy-hitbox", 320)  # 8 -> 9
+    demo_click(page, "#buddy-hitbox", 850)  # 9 -> 10 (Tier 1: Golden Spark!)
+    demo_click(page, '[data-ms="100"]', 850)  # Tier 2: Neon Prism!
+    demo_click(page, '[data-ms="200"]', 850)  # Tier 3: Solar Crown!
+    demo_click(page, '[data-ms="500"]', 1050) # Tier 4: Celestial Supernova!
+    page.evaluate("window.hideDemoCursor()")
+    page.wait_for_timeout(450)
 
 
-def record(p, tmp: Path, name: str, w: int, h: int, gif: bool, setup, timeline) -> Path:
-    browser, page = open_page(p, w, h, gif)
+def hero_gif_timeline(page: Page) -> None:
+    # Compact, ultra-crisp 11s GIF walkthrough (< 2.0 MB!)
+    page.wait_for_timeout(650)
+    demo_click(page, "#dock-open", 400)
+    demo_click(page, "#fx-sidebar", 420)
+    demo_click(page, "#fx-sidebar", 420)
+    demo_click(page, "#go-mods", 350)
+    demo_click(page, '[data-preset="braun-industrial"]', 550)
+    demo_click(page, "#mods-next", 260)
+    demo_click(page, '[data-preset="doubao-prism"]', 650)
+    demo_click(page, "#mods-prev", 240)
+    demo_click(page, '[data-preset="apple-glass"]', 380)
+    demo_click(page, "#tab-back-home", 220)
+    demo_click(page, "#go-buddies", 320)
+    demo_click(page, "#buddy-hitbox", 220)
+    demo_click(page, "#buddy-hitbox", 680)   # 10 Golden Spark!
+    demo_click(page, '[data-ms="200"]', 680) # 200 Solar Crown!
+    demo_click(page, '[data-ms="500"]', 820) # 500 Celestial Supernova!
+    page.evaluate("window.hideDemoCursor()")
+    page.wait_for_timeout(350)
+
+
+def milestones_timeline(page: Page) -> None:
+    page.wait_for_timeout(450)
+    # Direct click Bongo Cat 8 -> 9 -> 10 (Golden Spark)
+    demo_click(page, "#buddy-hitbox", 280)
+    demo_click(page, "#buddy-hitbox", 950)
+    # Tier 2: 100 Neon Prism
+    demo_click(page, '[data-ms="100"]', 950)
+    # Tier 3: 200 Solar Crown
+    demo_click(page, '[data-ms="200"]', 950)
+    # Tier 4: 500 Celestial Supernova
+    demo_click(page, '[data-ms="500"]', 1050)
+    # Switch to update-safe Doubao & DeepSeek standalone Buddies!
+    demo_click(page, '[data-select-buddy="doubao"]', 450)
+    demo_click(page, "#buddy-hitbox", 700)
+    demo_click(page, '[data-select-buddy="deepseek"]', 450)
+    demo_click(page, "#buddy-hitbox", 750)
+    page.evaluate("window.hideDemoCursor()")
+    page.wait_for_timeout(350)
+
+
+def record(p, tmp: Path, name: str, w: int, h: int, gif: bool, extra_qs: str, timeline) -> Path:
+    browser, page = open_page(p, w, h, gif, extra_qs)
     try:
-        setup(page)
         sc = Screencast(page, tmp / name)
         sc.start(w, h)
         timeline(page)
@@ -202,67 +246,57 @@ def record(p, tmp: Path, name: str, w: int, h: int, gif: bool, setup, timeline) 
         browser.close()
 
 
+def capture_static_screenshots(p) -> None:
+    browser, page = open_page(p, 1280, 820, False, "open=1&tab=browse&taps=200")
+    try:
+        page.wait_for_timeout(450)
+        page.screenshot(path=str(DOCS / "studio-home.png"))
+        report(DOCS / "studio-home.png")
+
+        # Mod Library (Page 2 showing Swiss Light, Phosphor, Nordic, Doubao Prism, DeepSeek Abyss)
+        page.click("#go-mods")
+        page.click("#mods-next")
+        page.click('[data-preset="doubao-prism"]')
+        page.wait_for_timeout(350)
+        page.screenshot(path=str(DOCS / "mod-library.png"))
+        report(DOCS / "mod-library.png")
+
+        # Visual Create Mode with live swatches
+        page.click("#tab-go-create")
+        page.click('[data-swatch="cyan"]')
+        page.wait_for_timeout(350)
+        page.screenshot(path=str(DOCS / "create-mode.png"))
+        report(DOCS / "create-mode.png")
+    finally:
+        browser.close()
+
+
 def report(path: Path, extra: str = "") -> None:
-    print(f"  {path.relative_to(ROOT)}  {path.stat().st_size / MB:.2f} MB {extra}", flush=True)
+    print(f"  {path.relative_to(ROOT)}  {path.stat().st_size / MB:.2f} MB ({path.stat().st_size:,} B) {extra}", flush=True)
 
 
 def main() -> None:
-    tmp = Path(tempfile.mkdtemp(prefix="aurora-v4-"))
+    tmp = Path(tempfile.mkdtemp(prefix="aurora-v5-"))
     try:
         with sync_playwright() as p:
-            lst = record(p, tmp, "hero-mp4", 1280, 820, False, lambda pg: None, hero_timeline)
-            encode_mp4(lst, DOCS / "demo.mp4")
+            print("1/4 Capturing static v3.7.0 UI screenshots...")
+            capture_static_screenshots(p)
+
+            print("2/4 Recording docs/v5/demo.mp4 (1280x820 30fps HD)...")
+            lst_mp4 = record(p, tmp, "hero-mp4", 1280, 820, False, "", hero_timeline)
+            encode_mp4(lst_mp4, DOCS / "demo.mp4", 1280, 820)
             report(DOCS / "demo.mp4")
 
-            lst = record(p, tmp, "hero-gif", 1280, 820, True, lambda pg: None, hero_timeline)
-            w, f, c, _ = encode_gif_capped(lst, DOCS / "demo.gif", "hero")
+            print("3/4 Encoding docs/v5/demo.gif (< 2.0 MB)...")
+            lst_gif = record(p, tmp, "hero-gif", 1280, 820, True, "", hero_gif_timeline)
+            w, f, c, _ = encode_gif_capped(lst_gif, DOCS / "demo.gif", "hero")
             report(DOCS / "demo.gif", f"[{w}px {f}fps {c}c]")
 
-            def zones(pg: Page) -> None:
-                for zone, hold in [("composer-tasks", 1700), ("composer", 1600), ("tasks", 1600), ("all", 1600)]:
-                    click_js(pg, f'#seg-zone button[data-val="{zone}"]')
-                    pg.wait_for_timeout(hold)
-                for mode, hold in [("waiting", 1800), ("error", 1600)]:
-                    click_js(pg, f'#mode-seg button[data-mode="{mode}"]')
-                    pg.wait_for_timeout(hold)
-                click_js(pg, '#mode-seg button[data-mode="working"]')
-                click_js(pg, '#seg-zone button[data-val="off"]')
-                pg.wait_for_timeout(900)
-
-            lst = record(p, tmp, "zones", 1160, 740, True, collapse_studio, zones)
-            w, f, c, _ = encode_gif_capped(lst, DOCS / "glow-zones.gif", "zones")
-            report(DOCS / "glow-zones.gif", f"[{w}px {f}fps {c}c]")
-
-            def chat(pg: Page) -> None:
-                pg.wait_for_timeout(500)
-                run_chat_demo(pg, "cyber-rain")
-                pg.wait_for_timeout(1500)
-
-            lst = record(p, tmp, "chat", 1160, 740, True, collapse_studio, chat)
-            w, f, c, _ = encode_gif_capped(lst, DOCS / "chat-builder.gif", "chat")
-            report(DOCS / "chat-builder.gif", f"[{w}px {f}fps {c}c]")
-
-            for pid in GRID_PRESETS:
-                def setup(pg: Page, pid=pid) -> None:
-                    if not has_preset(pg, pid):
-                        raise LookupError(pid)
-                    pg.click(f'button[data-preset="{pid}"]')
-                    pg.click('#seg-zone button[data-val="composer-tasks"]')
-                    collapse_studio(pg)
-                    pg.wait_for_timeout(450)
-
-                def tile(pg: Page) -> None:
-                    pg.wait_for_timeout(1600)
-                    click_js(pg, '#mode-seg button[data-mode="waiting"]')
-                    pg.wait_for_timeout(1400)
-
-                try:
-                    lst = record(p, tmp, pid, 1080, 680, True, setup, tile)
-                except LookupError:
-                    continue
-                out = DOCS / f"{pid}.gif"
-                w, f, c, _ = encode_gif_capped(lst, out, "preset")
-                report(out, f"[{w}px {f}fps {c}c]")
+            print("4/4 Recording docs/v5/buddy-milestones.gif (< 1.5 MB)...")
+            lst_ms = record(p, tmp, "milestones", 1280, 820, True, "open=1&tab=buddies&taps=8", milestones_timeline)
+            # Crop cleanly to active Milestone Toast + Buddy Gallery + Bongo Cat / Doubao / DeepSeek stage (1000x496)
+            w, f, c, _ = encode_gif_capped(lst_ms, DOCS / "buddy-milestones.gif", "milestones", crop="crop=1000:496:266:312")
+            report(DOCS / "buddy-milestones.gif", f"[{w}px {f}fps {c}c]")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

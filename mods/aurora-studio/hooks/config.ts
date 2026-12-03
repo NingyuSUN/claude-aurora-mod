@@ -659,3 +659,96 @@ export function nextGlassStep(current: ThemeConfig): { blur: number; opacity: nu
   const idx = GLASS_STEPS.findIndex(s => Math.abs(s.blur - current.glassBlur) <= 2 && Math.abs(s.opacity - current.glassOpacity) <= 0.05)
   return GLASS_STEPS[(idx + 1) % GLASS_STEPS.length]!
 }
+
+export type BuddyMilestoneTier = 0 | 1 | 2 | 3 | 4
+
+export interface BuddyMilestoneInfo {
+  tier: BuddyMilestoneTier
+  name: string
+  badge: string
+  nextAt: number
+}
+
+export interface BuddyMilestoneCrossing {
+  threshold: number
+  tier: 1 | 2 | 3 | 4
+  name: string
+  toast: string
+}
+
+export function buddyMilestoneRank(rawCount: number): number {
+  const n = Math.max(0, Math.floor(rawCount))
+  if (n < 10) return 0
+  if (n < 100) return 1
+  if (n < 200) return 2
+  if (n < 500) return 3
+  return 4 + Math.floor((n - 500) / 500)
+}
+
+export function buddyMilestoneFor(rawCount: number): BuddyMilestoneInfo {
+  const n = Math.max(0, Math.floor(rawCount))
+  if (n >= 500) {
+    const milestoneStep = Math.floor(n / 500) * 500
+    return {
+      tier: 4,
+      name: 'Celestial Supernova',
+      badge: `★ Tier 4 · ${milestoneStep}+`,
+      nextAt: milestoneStep + 500,
+    }
+  }
+  if (n >= 200) {
+    return { tier: 3, name: 'Solar Crown', badge: '★ Tier 3 · 200+', nextAt: 500 }
+  }
+  if (n >= 100) {
+    return { tier: 2, name: 'Neon Prism', badge: '★ Tier 2 · 100+', nextAt: 200 }
+  }
+  if (n >= 10) {
+    return { tier: 1, name: 'Golden Spark', badge: '★ Tier 1 · 10+', nextAt: 100 }
+  }
+  return { tier: 0, name: 'Starter', badge: 'Next: 10', nextAt: 10 }
+}
+
+export function crossedBuddyMilestone(prevRaw: number, nextRaw: number): BuddyMilestoneCrossing | undefined {
+  const prevRank = buddyMilestoneRank(prevRaw)
+  const nextRank = buddyMilestoneRank(nextRaw)
+  if (nextRank <= prevRank) return undefined
+  if (nextRank === 1) {
+    return {
+      threshold: 10,
+      tier: 1,
+      name: 'Golden Spark',
+      toast: '✦ 10 Taps! Tier 1 Unlocked: Golden Spark (Golden LED Rim)',
+    }
+  }
+  if (nextRank === 2) {
+    return {
+      threshold: 100,
+      tier: 2,
+      name: 'Neon Prism',
+      toast: '✦ 100 Taps! Tier 2 Unlocked: Neon Prism (Cyan-Violet Prism Aura)',
+    }
+  }
+  if (nextRank === 3) {
+    return {
+      threshold: 200,
+      tier: 3,
+      name: 'Solar Crown',
+      toast: '👑 200 Taps! Tier 3 Unlocked: Solar Crown (Floating Golden Crown!)',
+    }
+  }
+  if (nextRank === 4) {
+    return {
+      threshold: 500,
+      tier: 4,
+      name: 'Celestial Supernova',
+      toast: '🌟 500 Taps! Tier 4 Unlocked: Celestial Supernova (Rainbow Crown & Prismatic Glow!)',
+    }
+  }
+  const threshold = (nextRank - 3) * 500
+  return {
+    threshold,
+    tier: 4,
+    name: 'Celestial Supernova',
+    toast: `🌌 ${threshold} Taps! Legendary Celestial Supernova Encore!`,
+  }
+}

@@ -8,6 +8,7 @@
 // alternating paw impact ripples, floating +1 star sparks, and a pure-vector 7-segment LED counter.
 
 import type { BuddyTapState, CompanionStyle } from '../../types'
+import { buddyMilestoneFor } from '../config.js'
 import { AMBER, CRIMSON, dur, EMPTY_PART, fourPointStar, GOLD, GOLD_HOT, type Part, type SceneContext } from './layout.js'
 
 // Pure-vector 7-segment LED digit masks (bit order: a=top, b=tr, c=br, d=bot, e=bl, f=tl, g=mid)
@@ -64,8 +65,12 @@ function renderTapCounterPill(ctx: SceneContext, tap: BuddyTapState): string {
   const pillW = Math.max(82, totalDigitW + 34)
   const pillX = -pillW / 2
   const bg = isLight ? '#ffffff' : '#080c19'
-  const border = tap.seq > 0 ? (ctx.mode === 'waiting' ? p.waitMain : p.beamA) : p.beamB
-  const ledColor = isLight ? p.inkDark : tap.seq > 0 ? p.beamBright : p.beamA
+  const tier = buddyMilestoneFor(count).tier
+  const baseBorder = tap.seq > 0 ? (ctx.mode === 'waiting' ? p.waitMain : p.beamA) : p.beamB
+  const border =
+    tier >= 4 ? 'url(#bt-rainbow-grad)' : tier === 3 || tier === 1 ? GOLD : tier === 2 ? '#38bdf8' : baseBorder
+  const pawFill = tier >= 3 || tier === 1 ? GOLD : tier === 2 ? '#38bdf8' : baseBorder
+  const ledColor = isLight ? p.inkDark : tier >= 3 ? GOLD_HOT : tap.seq > 0 ? p.beamBright : p.beamA
   const startX = pillX + 24
 
   let digitsSvg = ''
@@ -77,29 +82,124 @@ function renderTapCounterPill(ctx: SceneContext, tap: BuddyTapState): string {
   const px = pillX + 12.5
   const py = pillY + 13.5
   const pawIcon =
-    `<circle cx="${px}" cy="${py + 1.4}" r="2.8" fill="${border}"/>` +
-    `<circle cx="${px - 3.2}" cy="${py - 2.3}" r="1.25" fill="${border}"/>` +
-    `<circle cx="${px}" cy="${py - 3.6}" r="1.25" fill="${border}"/>` +
-    `<circle cx="${px + 3.2}" cy="${py - 2.3}" r="1.25" fill="${border}"/>`
+    `<circle cx="${px}" cy="${py + 1.4}" r="2.8" fill="${pawFill}"/>` +
+    `<circle cx="${px - 3.2}" cy="${py - 2.3}" r="1.25" fill="${pawFill}"/>` +
+    `<circle cx="${px}" cy="${py - 3.6}" r="1.25" fill="${pawFill}"/>` +
+    `<circle cx="${px + 3.2}" cy="${py - 2.3}" r="1.25" fill="${pawFill}"/>`
+
+  const tierRim =
+    tier >= 4
+      ? `<rect id="buddy-tier-4-pill-glow" x="${(pillX - 3.8).toFixed(1)}" y="${pillY - 3.8}" width="${(pillW + 7.6).toFixed(1)}" height="32.6" rx="16.3" fill="none" stroke="url(#bt-rainbow-grad)" stroke-opacity="0.78" stroke-width="1.8"/>` +
+        `<rect id="buddy-tier-1-rim" x="${(pillX - 1.8).toFixed(1)}" y="${pillY - 1.8}" width="${(pillW + 3.6).toFixed(1)}" height="28.6" rx="14.3" fill="none" stroke="${GOLD_HOT}" stroke-opacity="0.55" stroke-width="0.9"/>`
+      : tier >= 1
+        ? `<rect id="buddy-tier-1-rim" x="${(pillX - 2.0).toFixed(1)}" y="${pillY - 2.0}" width="${(pillW + 4.0).toFixed(1)}" height="29" rx="14.5" fill="none" stroke="${tier === 2 ? 'url(#bt-prism-grad)' : GOLD_HOT}" stroke-opacity="0.62" stroke-width="1.1"/>`
+        : ''
 
   return (
     `<g id="buddy-counter">` +
-    `<rect x="${pillX.toFixed(1)}" y="${pillY}" width="${pillW.toFixed(1)}" height="25" rx="12.5" fill="${bg}" fill-opacity="${isLight ? 0.86 : 0.76}" stroke="${border}" stroke-opacity="0.62" stroke-width="1.2"/>` +
+    tierRim +
+    `<rect x="${pillX.toFixed(1)}" y="${pillY}" width="${pillW.toFixed(1)}" height="25" rx="12.5" fill="${bg}" fill-opacity="${isLight ? 0.86 : 0.76}" stroke="${border}" stroke-opacity="${tier >= 1 ? 0.88 : 0.62}" stroke-width="${tier >= 1 ? 1.5 : 1.2}"/>` +
     pawIcon +
     digitsSvg +
     `</g>`
   )
 }
 
+function renderTierUnlocks(ctx: SceneContext, count: number): Part {
+  if (ctx.shaderSync) return EMPTY_PART
+  const tier = buddyMilestoneFor(count).tier
+  if (tier < 2) return EMPTY_PART
+
+  const still = ctx.speedScale === 0
+  const defs =
+    `<linearGradient id="bt-prism-grad" x1="0%" y1="0%" x2="100%" y2="100%">` +
+    `<stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#a855f7"/>` +
+    `</linearGradient>` +
+    `<radialGradient id="bt-prism-aura" cx="50%" cy="50%" r="50%">` +
+    `<stop offset="0" stop-color="#38bdf8" stop-opacity="0.26"/>` +
+    `<stop offset="0.62" stop-color="#a855f7" stop-opacity="0.18"/>` +
+    `<stop offset="1" stop-color="#a855f7" stop-opacity="0"/>` +
+    `</radialGradient>` +
+    (tier >= 3
+      ? `<linearGradient id="bt-crown-gold" x1="0%" y1="0%" x2="100%" y2="100%">` +
+        `<stop offset="0" stop-color="${GOLD_HOT}"/><stop offset="0.55" stop-color="${GOLD}"/><stop offset="1" stop-color="${AMBER}"/>` +
+        `</linearGradient>`
+      : '') +
+    (tier >= 4
+      ? `<linearGradient id="bt-rainbow-grad" x1="0%" y1="0%" x2="100%" y2="0%">` +
+        `<stop offset="0" stop-color="#34d399"/><stop offset="0.28" stop-color="#38bdf8"/><stop offset="0.56" stop-color="#a855f7"/><stop offset="0.8" stop-color="#fb7185"/><stop offset="1" stop-color="${GOLD}"/>` +
+        `</linearGradient>`
+      : '')
+
+  let css = ''
+  let stillCss = ''
+  const animated: string[] = []
+  if (!still) {
+    css += `@keyframes bt-aura-pulse{0%{opacity:0.55}50%{opacity:0.96}100%{opacity:0.55}}.bt-aura{animation:bt-aura-pulse ${dur(3.2, ctx.speedScale)} ease-in-out infinite}`
+    animated.push('.bt-aura')
+    stillCss += '.bt-aura{opacity:0.75}'
+    if (tier >= 3) {
+      css += `@keyframes bt-crown-bob{0%{transform:translate(0px,0px)}50%{transform:translate(0px,-3.5px)}100%{transform:translate(0px,0px)}}.bt-crown{animation:bt-crown-bob ${dur(2.4, ctx.speedScale)} ease-in-out infinite}`
+      animated.push('.bt-crown')
+    }
+    if (tier >= 4) {
+      css += `@keyframes bt-comet-spin{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}.bt-orbit{animation:bt-comet-spin ${dur(5.6, ctx.speedScale)} linear infinite}`
+      animated.push('.bt-orbit')
+      stillCss += '.bt-orbit{opacity:0.82}'
+    }
+  }
+
+  const auraCls = still ? '' : ' class="bt-aura"'
+  const auraSvg =
+    `<g id="buddy-tier-aura">` +
+    `<circle${auraCls} cx="0" cy="-8" r="78" fill="url(#bt-prism-aura)"/>` +
+    `<circle${auraCls} cx="0" cy="-8" r="64" fill="none" stroke="${tier >= 4 ? 'url(#bt-rainbow-grad)' : 'url(#bt-prism-grad)'}" stroke-opacity="0.58" stroke-width="1.6" stroke-dasharray="10 6"/>` +
+    `</g>`
+
+  const crownSvg =
+    tier >= 3
+      ? `<g id="buddy-tier-crown" transform="translate(0 -76)"><g${still ? '' : ' class="bt-crown"'}>` +
+        `<path d="M-12,5 L-13.5,-6 L-6,0.5 L0,-9.5 L6,0.5 L13.5,-6 L12,5 Z" fill="${tier >= 4 ? 'url(#bt-rainbow-grad)' : 'url(#bt-crown-gold)'}" stroke="${GOLD_HOT}" stroke-width="1.3" stroke-linejoin="round"/>` +
+        `<rect x="-12" y="3.2" width="24" height="3.2" rx="1.2" fill="${tier >= 4 ? GOLD_HOT : AMBER}" opacity="0.92"/>` +
+        `<circle cx="-13.5" cy="-7.4" r="1.8" fill="${GOLD_HOT}"/>` +
+        `<circle cx="0" cy="-11.2" r="2.2" fill="#ffffff"/>` +
+        `<circle cx="13.5" cy="-7.4" r="1.8" fill="${GOLD_HOT}"/>` +
+        `<circle cx="0" cy="1.2" r="1.8" fill="${tier >= 4 ? '#38bdf8' : '#fb7185'}"/>` +
+        `</g></g>`
+      : ''
+
+  const supernovaSvg =
+    tier >= 4
+      ? `<g id="buddy-tier-supernova" transform="translate(0 -10)"><g${still ? ' opacity="0.82"' : ' class="bt-orbit"'}>` +
+        `<circle cx="-68" cy="0" r="3.2" fill="#34d399"/>` +
+        `<path d="M-68,0 A68,68 0 0,1 -48,-48" fill="none" stroke="url(#bt-rainbow-grad)" stroke-width="2" stroke-linecap="round" opacity="0.78"/>` +
+        `<circle cx="68" cy="0" r="3.2" fill="${GOLD}"/>` +
+        `<path d="M68,0 A68,68 0 0,1 48,48" fill="none" stroke="url(#bt-rainbow-grad)" stroke-width="2" stroke-linecap="round" opacity="0.78"/>` +
+        `</g></g>`
+      : ''
+
+  return {
+    defs,
+    css,
+    animated,
+    still: stillCss,
+    svg: `${auraSvg}${supernovaSvg}${crownSvg}`,
+  }
+}
+
 function wrapWithTapFx(part: Part, ctx: SceneContext, tap?: BuddyTapState): Part {
   const safeTap: BuddyTapState = tap ?? { count: 0, seq: 0, paw: 'left' }
   const still = ctx.speedScale === 0
+  const unlocks = renderTierUnlocks(ctx, safeTap.count)
   const counterSvg = renderTapCounterPill(ctx, safeTap)
 
   if (safeTap.seq <= 0 || still) {
     return {
-      ...part,
-      svg: `${part.svg}${counterSvg}`,
+      defs: `${part.defs}${unlocks.defs}`,
+      css: `${part.css}${unlocks.css}`,
+      animated: [...part.animated, ...unlocks.animated],
+      still: `${part.still ?? ''}${unlocks.still ?? ''}`,
+      svg: `${unlocks.svg}${part.svg}${counterSvg}`,
     }
   }
 
@@ -110,11 +210,21 @@ function wrapWithTapFx(part: Part, ctx: SceneContext, tap?: BuddyTapState): Part
   const impactY = 26
   const sparkColor = ctx.mode === 'error' ? p.errHot : ctx.mode === 'waiting' ? p.waitHot : p.beamBright
   const ringColor = ctx.mode === 'error' ? p.errMain : ctx.mode === 'waiting' ? p.waitMain : p.beamA
+  const isMilestoneHit =
+    !ctx.shaderSync &&
+    (safeTap.count === 10 ||
+      safeTap.count === 100 ||
+      safeTap.count === 200 ||
+      (safeTap.count >= 500 && safeTap.count % 500 === 0))
+  const mTier = buddyMilestoneFor(safeTap.count).tier
 
   const tapCss =
     `@keyframes btap-hop-${tag}{0%{transform:translate(0px,0px) scale(1)}24%{transform:translate(${isLeft ? -3 : 3}px,-14px) scale(1.08,0.92)}56%{transform:translate(0px,3px) scale(0.95,1.05)}100%{transform:translate(0px,0px) scale(1)}}` +
     `@keyframes btap-ring-${tag}{0%{opacity:0.9;transform:scale(0.45)}75%{opacity:0.35;transform:scale(1.55)}100%{opacity:0;transform:scale(1.85)}}` +
     `@keyframes btap-pop-${tag}{0%{opacity:0;transform:translate(0px,0px)}18%{opacity:1;transform:translate(0px,-8px)}82%{opacity:0.92;transform:translate(0px,-30px)}100%{opacity:0;transform:translate(0px,-38px)}}` +
+    (isMilestoneHit
+      ? `@keyframes btap-mburst-${tag}{0%{opacity:0.98;transform:scale(0.35)}65%{opacity:0.62;transform:scale(1.45)}100%{opacity:0;transform:scale(1.9)}}.bt-mburst{animation:btap-mburst-${tag} 2.4s ease-out 1}`
+      : '') +
     `.bt-hop{animation:btap-hop-${tag} 0.36s ease-out 1}` +
     `.bt-ring{animation:btap-ring-${tag} 0.42s ease-out 1}` +
     `.bt-pop{animation:btap-pop-${tag} 0.55s ease-out 1}`
@@ -122,7 +232,16 @@ function wrapWithTapFx(part: Part, ctx: SceneContext, tap?: BuddyTapState): Part
   // Floating vector "+1" + star burst positioned over the tapped side (base opacity="0" so it rests invisible without `forwards`)
   const popX = isLeft ? -48 : 34
   const popY = -58
+  const burstCol = mTier >= 4 ? '#34d399' : mTier === 2 ? '#a855f7' : GOLD
+  const milestoneBurstSvg = isMilestoneHit
+    ? `<g id="buddy-milestone-burst" transform="translate(0 -12)"><g class="bt-mburst" opacity="0">` +
+      `<circle cx="0" cy="0" r="64" fill="none" stroke="${burstCol}" stroke-width="3"/>` +
+      `<circle cx="0" cy="0" r="46" fill="none" stroke="${GOLD_HOT}" stroke-width="2"/>` +
+      `<path d="${fourPointStar(22, 6)}" fill="${GOLD_HOT}"/>` +
+      `</g></g>`
+    : ''
   const plusOneSvg =
+    milestoneBurstSvg +
     `<g transform="translate(${impactX} ${impactY})"><circle class="bt-ring" cx="0" cy="0" r="20" fill="none" stroke="${ringColor}" stroke-width="2.2" opacity="0"/></g>` +
     `<g transform="translate(${popX} ${popY})"><g class="bt-pop" opacity="0">` +
     `<path d="${fourPointStar(8, 2.8)}" fill="${sparkColor}"/>` +
@@ -130,11 +249,11 @@ function wrapWithTapFx(part: Part, ctx: SceneContext, tap?: BuddyTapState): Part
     `</g></g>`
 
   return {
-    defs: part.defs,
-    css: `${part.css}${tapCss}`,
-    animated: [...part.animated, '.bt-hop', '.bt-ring', '.bt-pop'],
-    still: `${part.still ?? ''}.bt-ring,.bt-pop{opacity:0}`,
-    svg: `<g class="bt-hop">${part.svg}</g>${plusOneSvg}${counterSvg}`,
+    defs: `${part.defs}${unlocks.defs}`,
+    css: `${part.css}${unlocks.css}${tapCss}`,
+    animated: [...part.animated, ...unlocks.animated, '.bt-hop', '.bt-ring', '.bt-pop', ...(isMilestoneHit ? ['.bt-mburst'] : [])],
+    still: `${part.still ?? ''}${unlocks.still ?? ''}.bt-ring,.bt-pop${isMilestoneHit ? ',.bt-mburst' : ''}{opacity:0}`,
+    svg: `${unlocks.svg}<g class="bt-hop">${part.svg}</g>${plusOneSvg}${counterSvg}`,
   }
 }
 
