@@ -17,12 +17,17 @@ export type GlowZone = 'composer-tasks' | 'composer' | 'tasks' | 'frame' | 'all'
 
 export type CoreStyle = 'none' | 'pokeball' | 'masterball' | 'greatball' | 'ultraball'
 
-export type CompanionStyle = 'none' | 'bongocat' | 'pikachu' | 'umbreon' | 'gengar' | 'eevee' | 'custom'
+export type BuiltinCompanionStyle = 'none' | 'bongocat' | 'pikachu' | 'umbreon' | 'gengar' | 'eevee' | 'custom'
+export type CompanionStyle = BuiltinCompanionStyle | (string & {})
 
 export interface CustomBuddyDef {
   label?: string
   svg: string
   tapSvg?: string
+}
+
+export interface StandaloneBuddyDef extends CustomBuddyDef {
+  id: string
 }
 
 export type StudioTab = 'browse' | 'create'
@@ -93,6 +98,7 @@ export interface ActivatePayload {
   label?: string
   configPatch?: ThemeConfigPatch
   theme?: CustomThemeDef
+  buddy?: StandaloneBuddyDef
   ts: number
 }
 
@@ -151,6 +157,7 @@ declare module 'claude-code' {
       dockPlaced: boolean
       buddyTap: BuddyTapState
       customThemes: Record<string, CustomThemeDef>
+      customBuddies: Record<string, StandaloneBuddyDef>
       tasks: TrackedTask[]
       lastActivatedTs: number
     }

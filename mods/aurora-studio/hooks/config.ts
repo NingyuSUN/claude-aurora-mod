@@ -4,6 +4,7 @@ import type {
   ActivatePayload,
   AtmosphereStyle,
   BeamStyle,
+  BuiltinCompanionStyle,
   ColorScheme,
   CompanionStyle,
   CoreStyle,
@@ -11,6 +12,7 @@ import type {
   CustomThemeDef,
   GlowZone,
   SpeedMode,
+  StandaloneBuddyDef,
   ThemeConfig,
   ThemeConfigPatch,
 } from '../types'
@@ -30,7 +32,19 @@ export const BEAM_STYLES: readonly BeamStyle[] = [
   'off',
 ]
 export const CORE_STYLES: readonly CoreStyle[] = ['none', 'pokeball', 'masterball', 'greatball', 'ultraball']
-export const COMPANION_STYLES: readonly CompanionStyle[] = ['none', 'bongocat', 'pikachu', 'umbreon', 'gengar', 'eevee', 'custom']
+export const COMPANION_STYLES: readonly BuiltinCompanionStyle[] = ['none', 'bongocat', 'pikachu', 'umbreon', 'gengar', 'eevee', 'custom']
+
+export function isBuiltinCompanion(value: string): value is BuiltinCompanionStyle {
+  return (COMPANION_STYLES as readonly string[]).includes(value)
+}
+
+export function normalizeCompanionId(value: unknown, fallback: CompanionStyle): CompanionStyle {
+  if (typeof value !== 'string') return fallback
+  const low = value.trim().toLowerCase()
+  if (isBuiltinCompanion(low)) return low
+  if (THEME_ID_RE.test(low)) return low
+  return fallback
+}
 
 export const CREATE_SWATCHES: readonly { id: string; label: string; accent: string; beamPrimary: string; beamSecondary: string }[] = [
   { id: 'cyan', label: 'Cyan', accent: '#38bdf8', beamPrimary: '#38bdf8', beamSecondary: '#818cf8' },
@@ -165,7 +179,7 @@ export function normalizeConfig(raw: unknown, fallback: ThemeConfig = DEFAULT_CO
     glowZone: pickEnum(obj.glowZone, GLOW_ZONES, fallback.glowZone),
     beamStyle: pickEnum(obj.beamStyle, BEAM_STYLES, fallback.beamStyle),
     core: pickEnum(obj.core, CORE_STYLES, fallback.core),
-    companion: pickEnum(obj.companion, COMPANION_STYLES, fallback.companion),
+    companion: normalizeCompanionId(obj.companion, fallback.companion),
     atmosphere: pickEnum(obj.atmosphere, ATMOSPHERE_STYLES, fallback.atmosphere),
     glassBlur: clampBlur(obj.glassBlur, fallback.glassBlur),
     glassOpacity: clampOpacity(obj.glassOpacity, fallback.glassOpacity),
@@ -200,7 +214,12 @@ function parseConfigPatch(raw: unknown): ThemeConfigPatch | undefined {
   setting('glowZone', raw.glowZone ?? raw.zone)
   setting('beamStyle', raw.beamStyle ?? raw.beam)
   setting('core', raw.core)
-  setting('companion', raw.companion)
+  if (typeof raw.companion === 'string' && raw.companion.trim()) {
+    const low = raw.companion.trim().toLowerCase()
+    const res = applySetting(DEFAULT_CONFIG, 'companion', low)
+    if (res.ok) patch.companion = res.config.companion
+    else if (THEME_ID_RE.test(low)) patch.companion = low
+  }
   setting('atmosphere', raw.atmosphere ?? raw.sky)
   setting('glassBlur', raw.glassBlur ?? raw.blur)
   setting('glassOpacity', raw.glassOpacity ?? raw.opacity)
@@ -237,15 +256,34 @@ export function applyConfigPatch(base: ThemeConfig, rawPatch: unknown): ThemeCon
   return next
 }
 
+export function parseStandaloneBuddyDef(raw: unknown, fallbackId?: string): StandaloneBuddyDef | undefined {
+  if (!isPlainObject(raw)) return undefined
+  const idRaw = typeof raw.id === 'string' ? raw.id.trim().toLowerCase() : fallbackId?.trim().toLowerCase()
+  if (!idRaw || !ID_RE.test(idRaw) || isBuiltinCompanion(idRaw)) return undefined
+  const svg = sanitizeCustomSvg(raw.svg)
+  if (!svg) return undefined
+  const tapSvg = sanitizeCustomSvg(raw.tapSvg)
+  const label = typeof raw.label === 'string' && raw.label.trim() ? raw.label.trim().slice(0, 32) : idRaw
+  return { id: idRaw, label, svg, ...(tapSvg ? { tapSvg } : {}) }
+}
+
 export function parseActivatePayload(raw: unknown): ActivatePayload | undefined {
   if (!isPlainObject(raw) || typeof raw.ts !== 'number' || !Number.isFinite(raw.ts) || raw.ts <= 0) return undefined
   const candidate = typeof raw.id === 'string' ? raw.id.trim().toLowerCase() : ''
   const id = THEME_ID_RE.test(candidate) ? candidate : undefined
   const label = typeof raw.label === 'string' ? raw.label.trim().slice(0, 48) : ''
   const theme = parseCustomThemeDef(raw.theme, id)
+  const buddy = parseStandaloneBuddyDef(raw.buddy)
   const configPatch = parseConfigPatch(raw.configPatch)
-  if (!id && !theme && !configPatch) return undefined
-  return { ts: raw.ts, ...(id && { id }), ...(label && { label }), ...(theme && { theme }), ...(configPatch && { configPatch }) }
+  if (!id && !theme && !buddy && !configPatch) return undefined
+  return {
+    ts: raw.ts,
+    ...(id && { id }),
+    ...(label && { label }),
+    ...(theme && { theme }),
+    ...(buddy && { buddy }),
+    ...(configPatch && { configPatch }),
+  }
 }
 
 const ALLOWED_SVG_TAGS = new Set([
@@ -329,7 +367,10 @@ export function parseCustomThemeDef(raw: unknown, fallbackId?: string): CustomTh
     if (typeof c.glowZone === 'string' && (GLOW_ZONES as readonly string[]).includes(c.glowZone)) out.glowZone = c.glowZone as GlowZone
     if (typeof c.beamStyle === 'string' && (BEAM_STYLES as readonly string[]).includes(c.beamStyle)) out.beamStyle = c.beamStyle as BeamStyle
     if (typeof c.core === 'string' && (CORE_STYLES as readonly string[]).includes(c.core)) out.core = c.core as CoreStyle
-    if (typeof c.companion === 'string' && (COMPANION_STYLES as readonly string[]).includes(c.companion)) out.companion = c.companion as CompanionStyle
+    if (typeof c.companion === 'string') {
+      const compLow = c.companion.trim().toLowerCase()
+      if (isBuiltinCompanion(compLow) || THEME_ID_RE.test(compLow)) out.companion = compLow
+    }
     if (typeof c.atmosphere === 'string' && (ATMOSPHERE_STYLES as readonly string[]).includes(c.atmosphere)) out.atmosphere = c.atmosphere as AtmosphereStyle
     if (c.glassBlur !== undefined) out.glassBlur = clampBlur(c.glassBlur)
     if (c.glassOpacity !== undefined) out.glassOpacity = clampOpacity(c.glassOpacity)
@@ -387,6 +428,7 @@ export function applySetting(
   current: ThemeConfig,
   rawKey: string,
   rawValue: string,
+  customBuddyIds: readonly string[] = [],
 ): { ok: boolean; config: ThemeConfig; message: string } {
   const key = rawKey.trim().toLowerCase()
   const val = rawValue.trim()
@@ -442,10 +484,12 @@ export function applySetting(
       off: 'none',
     }
     const mapped = aliasMap[low] ?? low
-    if (!(COMPANION_STYLES as readonly string[]).includes(mapped)) {
-      return { ok: false, config: current, message: `Unknown companion "${val}". Choose: ${COMPANION_STYLES.join(', ')}` }
+    const valid = isBuiltinCompanion(mapped) || customBuddyIds.includes(mapped)
+    if (!valid) {
+      const choices = [...COMPANION_STYLES, ...customBuddyIds]
+      return { ok: false, config: current, message: `Unknown companion "${val}". Choose: ${choices.join(', ')}` }
     }
-    return { ok: true, config: { ...current, companion: mapped as CompanionStyle }, message: `Companion -> ${mapped}` }
+    return { ok: true, config: { ...current, companion: mapped }, message: `Companion -> ${mapped}` }
   }
 
   if (key === 'atmosphere' || key === 'sky' || key === 'bg' || key === 'style') {

@@ -5,7 +5,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { ActivatePayload, BuddyTapState, CompanionStyle, CustomThemeDef, Signal, StudioTab, ThemeConfig, TrackedTask } from '../types'
+import type { ActivatePayload, BuddyTapState, CompanionStyle, CustomThemeDef, Signal, StandaloneBuddyDef, StudioTab, ThemeConfig, TrackedTask } from '../types'
 import {
   applyConfigPatch,
   applySetting,
@@ -20,10 +20,12 @@ import {
   exportConfigJson,
   GLASS_STEPS,
   GLOW_ZONES,
+  isBuiltinCompanion,
   isCustomThemeDefPayload,
   normalizeConfig,
   parseActivatePayload,
   parseCustomThemeDef,
+  parseStandaloneBuddyDef,
   SPEED_MODES,
   THEME_ID_RE,
 } from './config.js'
@@ -37,6 +39,7 @@ const DONE_SHOW_MS = 20_000
 const MAX_TRACKED_TASKS = 6
 const STORE_KEY = 'theme-config-v1'
 const CUSTOM_THEMES_STORE_KEY = 'custom-themes-v1'
+const CUSTOM_BUDDIES_STORE_KEY = 'custom-buddies-v1'
 const BUDDY_TAPS_STORE_KEY = 'buddy-taps-v1'
 const DOCK_CARD_ID = 'aurora-dock'
 const STUDIO_PANE_ID = 'aurora-studio'
@@ -129,6 +132,10 @@ const customThemesAtom = atom(
   { plugin: 'aurora-studio', key: 'customThemes' } as const,
   {} as Record<string, CustomThemeDef>,
 )
+const customBuddiesAtom = atom(
+  { plugin: 'aurora-studio', key: 'customBuddies' } as const,
+  {} as Record<string, StandaloneBuddyDef>,
+)
 const tasksAtom = atom({ plugin: 'aurora-studio', key: 'tasks' } as const, [] as TrackedTask[])
 const lastActivatedTsAtom = atom({ plugin: 'aurora-studio', key: 'lastActivatedTs' } as const, 0)
 
@@ -159,6 +166,11 @@ async function safeGetHome($: any): Promise<string | undefined> {
 async function customThemesDir($: any): Promise<string | undefined> {
   const home = await safeGetHome($)
   return home ? joinPath(home, '.claude', 'aurora-themes') : undefined
+}
+
+async function customBuddiesDir($: any): Promise<string | undefined> {
+  const home = await safeGetHome($)
+  return home ? joinPath(home, '.claude', 'aurora-buddies') : undefined
 }
 
 function isReservedPreset(id: string): boolean {
@@ -226,6 +238,65 @@ async function loadAllCustomThemes($: any): Promise<Record<string, CustomThemeDe
   return { ...stored, ...disk }
 }
 
+async function loadStoredCustomBuddies($: any): Promise<Record<string, StandaloneBuddyDef>> {
+  try {
+    const raw = await $.store.get(CUSTOM_BUDDIES_STORE_KEY)
+    if (!raw) return {}
+    const parsedObj = typeof raw === 'string' ? JSON.parse(raw) : raw
+    if (!parsedObj || typeof parsedObj !== 'object') return {}
+    const loaded: Record<string, StandaloneBuddyDef> = {}
+    for (const [key, val] of Object.entries(parsedObj as Record<string, unknown>)) {
+      const def = parseStandaloneBuddyDef(val, key)
+      if (def) loaded[def.id] = def
+    }
+    return loaded
+  } catch {
+    return {}
+  }
+}
+
+async function saveStoredCustomBuddies($: any, buddies: Record<string, StandaloneBuddyDef>): Promise<void> {
+  try {
+    await $.store.set(CUSTOM_BUDDIES_STORE_KEY, buddies)
+  } catch {}
+}
+
+async function loadDiskCustomBuddies($: any): Promise<Record<string, StandaloneBuddyDef>> {
+  const dir = await customBuddiesDir($)
+  if (!dir) return {}
+  try {
+    const entries = await $.fs.list(dir)
+    if (!Array.isArray(entries)) return {}
+    const loaded: Record<string, StandaloneBuddyDef> = {}
+    for (const entry of entries) {
+      const name = typeof entry === 'string' ? entry : entry?.name
+      if (typeof name !== 'string' || name.startsWith('.') || !name.endsWith('.json')) continue
+      const fallbackId = name.slice(0, -5).toLowerCase()
+      try {
+        const parsed = parseStandaloneBuddyDef(await readThemeJson($, joinPath(dir, name)), fallbackId)
+        if (parsed) loaded[parsed.id] = parsed
+      } catch {
+        // Ignore malformed user buddy JSON files gracefully
+      }
+    }
+    return loaded
+  } catch {
+    return {}
+  }
+}
+
+async function loadAllCustomBuddies($: any): Promise<Record<string, StandaloneBuddyDef>> {
+  const [stored, disk] = await Promise.all([loadStoredCustomBuddies($), loadDiskCustomBuddies($)])
+  // Disk files (~/.claude/aurora-buddies/*.json) survive every plugin update and override store copies
+  return { ...stored, ...disk }
+}
+
+function companionCycleList(customBuddies: Record<string, StandaloneBuddyDef>, hasThemeCustomBuddy: boolean): CompanionStyle[] {
+  const base: CompanionStyle[] = COMPANION_STYLES.filter(c => c !== 'custom' || hasThemeCustomBuddy)
+  const extra = Object.keys(customBuddies).sort()
+  return [...base, ...extra]
+}
+
 async function loadSavedConfig($: any): Promise<ThemeConfig> {
   try {
     const saved = await $.store.get(STORE_KEY)
@@ -245,7 +316,11 @@ async function saveConfig($: any, cfg: ThemeConfig): Promise<void> {
   }
 }
 
-function buddyDisplayName(style: CompanionStyle, customLabel?: string): string {
+function buddyDisplayName(
+  style: CompanionStyle,
+  customLabel?: string,
+  customBuddies?: Record<string, StandaloneBuddyDef>,
+): string {
   switch (style) {
     case 'custom':
       return customLabel || 'My Buddy'
@@ -260,7 +335,7 @@ function buddyDisplayName(style: CompanionStyle, customLabel?: string): string {
     case 'eevee':
       return 'Eevee'
     default:
-      return 'Buddy'
+      return customBuddies?.[style]?.label || customLabel || style || 'Buddy'
   }
 }
 
@@ -435,10 +510,28 @@ async function activateFromDisk($: any): Promise<boolean> {
     return false
   }
 
-  const [mem, fresh, currentCfg] = await Promise.all([
-    read($, customThemesAtom), loadAllCustomThemes($), read($, configAtom),
+  const needsBuddyScan =
+    payload.buddy !== undefined ||
+    (typeof payload.configPatch?.companion === 'string' && !isBuiltinCompanion(payload.configPatch.companion))
+  const [mem, fresh, memBuddies, freshBuddies, currentCfg] = await Promise.all([
+    read($, customThemesAtom),
+    loadAllCustomThemes($),
+    read($, customBuddiesAtom),
+    needsBuddyScan ? loadAllCustomBuddies($) : Promise.resolve({} as Record<string, StandaloneBuddyDef>),
+    read($, configAtom),
   ])
   const nextCustom = { ...mem, ...fresh }
+  const nextBuddies = { ...memBuddies, ...freshBuddies }
+  if (payload.buddy) {
+    nextBuddies[payload.buddy.id] = payload.buddy
+    // Also persist standalone buddy to ~/.claude/aurora-buddies/<id>.json so plugin updates never wipe it
+    const bDir = await customBuddiesDir($)
+    if (bDir) {
+      try {
+        await $.fs.write(joinPath(bDir, `${payload.buddy.id}.json`), JSON.stringify(payload.buddy, null, 2))
+      } catch {}
+    }
+  }
   let baseCfg: ThemeConfig | undefined
   if (payload.theme) {
     if (!isReservedPreset(payload.theme.id)) nextCustom[payload.theme.id] = payload.theme
@@ -453,18 +546,26 @@ async function activateFromDisk($: any): Promise<boolean> {
       return false
     }
     baseCfg = configForPreset(target, nextCustom, currentCfg.reactive)
+  } else if (payload.buddy) {
+    baseCfg = { ...currentCfg, companion: payload.buddy.id }
   }
 
-  const finalCfg = payload.configPatch ? applyConfigPatch(baseCfg ?? currentCfg, payload.configPatch) ?? baseCfg : baseCfg
+  let finalCfg = payload.configPatch ? applyConfigPatch(baseCfg ?? currentCfg, payload.configPatch) ?? baseCfg : baseCfg
+  if (finalCfg && !isBuiltinCompanion(finalCfg.companion) && !Object.hasOwn(nextBuddies, finalCfg.companion)) {
+    // Unknown standalone companion ID — ignore invalid buddy change instead of rendering a missing buddy
+    finalCfg = { ...finalCfg, companion: currentCfg.companion }
+  }
   if (!finalCfg) {
     await rememberActivation($, payload.ts)
     return false
   }
   await update($, customThemesAtom, () => nextCustom)
   await saveStoredCustomThemes($, nextCustom)
+  await update($, customBuddiesAtom, () => nextBuddies)
+  await saveStoredCustomBuddies($, nextBuddies)
   await rememberActivation($, payload.ts)
   await applyTheme($, finalCfg, nextCustom, true)
-  const toastLabel = payload.label ?? resolveThemePreset(finalCfg.preset, nextCustom).label
+  const toastLabel = payload.label ?? (payload.buddy ? `${payload.buddy.label} Buddy` : resolveThemePreset(finalCfg.preset, nextCustom).label)
   try {
     await $.ui.toast(`Applied custom mod: ${toastLabel}`)
   } catch {}
@@ -491,15 +592,25 @@ export function findPresetId(query: string, customThemes: Record<string, CustomT
   return customMatch
 }
 
-function formatSummary(cfg: ThemeConfig, customThemes: Record<string, CustomThemeDef>): string {
+function formatSummary(
+  cfg: ThemeConfig,
+  customThemes: Record<string, CustomThemeDef>,
+  customBuddies: Record<string, StandaloneBuddyDef> = {},
+): string {
   const { label, mode } = resolveThemePreset(cfg.preset, customThemes)
   const builtList = BUILTIN_PRESETS.map(p => `  - ${p.id} (${p.mode}): ${p.label} — ${p.description}`).join('\n')
   const customIds = Object.keys(customThemes)
   const customSection =
     customIds.length > 0
-      ? `\nUser custom themes (saved + ~/.claude/aurora-themes/):\n` +
+      ? `\nUser custom themes (update-safe in ~/.claude/aurora-themes/ + store):\n` +
         customIds.map(id => `  - ${id}: ${customThemes[id]!.label}`).join('\n')
-      : `\nUser custom themes: none yet (run /aurora save <id>, /aurora import <theme-json>, or add ~/.claude/aurora-themes/*.json)`
+      : `\nUser custom themes: none yet (saved safely outside plugin cache in ~/.claude/aurora-themes/*.json)`
+  const buddyIds = Object.keys(customBuddies)
+  const buddySection =
+    buddyIds.length > 0
+      ? `\nUser custom buddies (update-safe in ~/.claude/aurora-buddies/ + store):\n` +
+        buddyIds.map(id => `  - ${id}: ${customBuddies[id]!.label || id}`).join('\n')
+      : `\nUser custom buddies: none yet (add ~/.claude/aurora-buddies/<id>.json or ask Claude in chat — survives every plugin update!)`
   return [
     `Claude Aurora Mod — Active: ${label} (${cfg.preset}, ${mode})`,
     `Glow zone: ${cfg.glowZone} | Layers: beam=${cfg.beamStyle} | sky=${cfg.atmosphere} | core=${cfg.core} | companion=${cfg.companion} | speed=${cfg.speed} | glass=${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}% | reactive=${cfg.reactive ? 'on' : 'off'}`,
@@ -508,18 +619,21 @@ function formatSummary(cfg: ThemeConfig, customThemes: Record<string, CustomThem
     'Built-in styles:',
     builtList,
     customSection,
+    buddySection,
     '',
     'Commands:',
-    '  /aurora                  Toggle interactive Studio Strip (or click [✦ Aurora] above your prompt)',
+    '  /aurora                  Toggle interactive Studio Strip (or click [✦ Aurora])',
+    '  /aurora pane             Open dedicated Aurora Studio side pane',
     '  /aurora on | off         Master power switch — turn Claude Aurora completely ON or OFF',
-    '  /aurora create [idea]    Open visual Create / Edit Mode (or click [✦ Create] above your prompt)',
+    '  /aurora create [idea]    Open visual Create / Edit Mode (or click [✦ Create])',
     '  /aurora tap [reset]      Tap your Buddy (Bongo Cat style bounce + persistent counter; aliases: pet, bongo)',
     '  /aurora eco [on|off]     Toggle 0fps static Eco mode (default is already 0px-blur low-memory mode)',
     '  /aurora <preset>         Switch style (apple, industrial, pixel, obsidian, linear, kyoto/light, swiss, phosphor, nordic, pokemon, or custom id)',
-    '  /aurora set <key> <val>  Mix any layer: zone, beam, sky, core, companion, speed, blur, opacity, reactive, accent, beam1, beam2, wait, surface, tint',
-    '  /aurora save <id> [name] Save current mix (persisted automatically + written to ~/.claude/aurora-themes/<id>.json)',
+    '  /aurora set <key> <val>  Mix any layer: zone, beam, sky, core, companion (<builtin|custom-buddy-id>), speed, blur, opacity, reactive, accent, beam1, beam2, wait, surface, tint',
+    '  /aurora save <id> [name] Save current mix (update-safe in ~/.claude/aurora-themes/<id>.json + store)',
     '  /aurora delete <id>      Remove a saved custom theme',
-    '  /aurora reload           Hot-reload ~/.claude/aurora-themes/*.json',
+    '  /aurora delete-buddy <id> Remove a saved custom buddy',
+    '  /aurora reload           Hot-reload ~/.claude/aurora-themes/*.json & ~/.claude/aurora-buddies/*.json',
     '  /aurora test <mode>      Preview reactive state: working | tool | waiting | error',
     '  /aurora export           Export portable JSON config to share',
     '  /aurora import <json>    Import shared ThemeConfig OR full CustomThemeDef JSON',
@@ -588,11 +702,12 @@ async function placeDockCard($: any): Promise<boolean> {
 
 async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
   // Fast path: avoid reading customThemesAtom (potentially multi-KB SVGs) or signal while Studio is closed.
-  const [open, cfg, allTasks, tapState] = await Promise.all([
+  const [open, cfg, allTasks, tapState, customBuddies] = await Promise.all([
     read($, studioOpenAtom),
     read($, configAtom),
     read($, tasksAtom),
     read($, buddyTapAtom),
+    read($, customBuddiesAtom),
   ])
 
   const { Box, Text, Button } = $.ui.resolve(e)
@@ -623,11 +738,11 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
   const customBuddyLabel =
     cfg.companion === 'custom'
       ? (await read($, customThemesAtom).catch(() => ({} as Record<string, CustomThemeDef>)))[cfg.preset]?.customBuddy?.label
-      : undefined
+      : customBuddies[cfg.companion]?.label
 
   const subCount = liveTasks.filter(t => t.kind === 'agent' && (t.status === 'running' || t.status === 'waiting')).length
   const buddyTapPill = hasBuddy
-    ? btn('buddy-tap', `✦ ${buddyDisplayName(cfg.companion, customBuddyLabel)} · Tap ${tapState.count}`, () => {
+    ? btn('buddy-tap', `✦ ${buddyDisplayName(cfg.companion, customBuddyLabel, customBuddies)} · Tap ${tapState.count}`, () => {
         tapBuddy($, true).catch(() => {})
       })
     : null
@@ -794,8 +909,13 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
           {btn('cyc-sky', `Style:${cfg.atmosphere}`, () => {
             updateLayer(cur => ({ atmosphere: cycleValue(ATMOSPHERE_STYLES, cur.atmosphere) })).catch(() => {})
           })}
-          {btn('cyc-companion', `Buddy:${cfg.companion}`, () => {
-            updateLayer(cur => ({ companion: cycleValue(COMPANION_STYLES, cur.companion) })).catch(() => {})
+          {btn('cyc-companion', `Buddy:${buddyDisplayName(cfg.companion, customBuddyLabel, customBuddies)}`, () => {
+            updateLayer(cur => ({
+              companion: cycleValue(
+                companionCycleList(customBuddies, Boolean(customThemes[cur.preset]?.customBuddy)),
+                cur.companion,
+              ),
+            })).catch(() => {})
           })}
           {btn('cyc-glass', `Glass:${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}%`, () => {
             updateLayer(cur => {
@@ -935,8 +1055,13 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
         })}
       </Box>
       <Box flexDirection="row" flexWrap="wrap" gap={1}>
-        {btn('cyc-companion', `Buddy:${cfg.companion}`, () => {
-          updateLayer(cur => ({ companion: cycleValue(COMPANION_STYLES, cur.companion) })).catch(() => {})
+        {btn('cyc-companion', `Buddy:${buddyDisplayName(cfg.companion, customBuddyLabel, customBuddies)}`, () => {
+          updateLayer(cur => ({
+            companion: cycleValue(
+              companionCycleList(customBuddies, Boolean(customThemes[cur.preset]?.customBuddy)),
+              cur.companion,
+            ),
+          })).catch(() => {})
         })}
         {btn('cyc-glass', `Glass:${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}%`, () => {
           updateLayer(cur => {
@@ -974,9 +1099,12 @@ export const register: Register = on => {
       // Tolerate environments or minimal tests where command.register is not implemented
     }
 
-    const customThemes = await loadAllCustomThemes($)
+    const [customThemes, customBuddies] = await Promise.all([loadAllCustomThemes($), loadAllCustomBuddies($)])
     if (Object.keys(customThemes).length > 0) {
       await update($, customThemesAtom, () => customThemes)
+    }
+    if (Object.keys(customBuddies).length > 0) {
+      await update($, customBuddiesAtom, () => customBuddies)
     }
 
     const savedCfg = await loadSavedConfig($)
@@ -1121,8 +1249,11 @@ export const register: Register = on => {
 
   on('command.run', { command: 'aurora' }, async ($, e) => {
     const rawArgs = typeof (e as any).args === 'string' ? (e as any).args.trim() : ''
-    const customThemes = await read($, customThemesAtom)
-    const currentCfg = await read($, configAtom)
+    const [customThemes, customBuddies, currentCfg] = await Promise.all([
+      read($, customThemesAtom),
+      read($, customBuddiesAtom),
+      read($, configAtom),
+    ])
 
     if (rawArgs === '' || rawArgs === 'studio' || rawArgs === 'ui' || rawArgs === 'toggle') {
       const wasOpen = await read($, studioOpenAtom)
@@ -1245,7 +1376,7 @@ export const register: Register = on => {
     }
 
     if (sub === 'list' || sub === 'ls' || sub === 'help' || sub === 'status') {
-      return { text: formatSummary(currentCfg, customThemes) }
+      return { text: formatSummary(currentCfg, customThemes, customBuddies) }
     }
 
     if (sub === 'reset') {
@@ -1316,7 +1447,7 @@ export const register: Register = on => {
           text: 'Usage: /aurora set <key> <value>\nKeys: beam, core, companion, sky, speed, blur, opacity, reactive, accent, beamPrimary, beamSecondary, waitingColor, surface, tint',
         }
       }
-      const res = applySetting(currentCfg, key, val)
+      const res = applySetting(currentCfg, key, val, Object.keys(customBuddies))
       if (!res.ok) return { text: res.message }
       const built = await applyTheme($, res.config, customThemes, true)
       const warn = built.fellBackToBase
@@ -1335,11 +1466,15 @@ export const register: Register = on => {
     }
 
     if (sub === 'reload') {
-      const fresh = await loadAllCustomThemes($)
+      const [fresh, freshBuddies] = await Promise.all([loadAllCustomThemes($), loadAllCustomBuddies($)])
       await update($, customThemesAtom, () => fresh)
+      await update($, customBuddiesAtom, () => freshBuddies)
       await applyTheme($, currentCfg, fresh, false)
-      const count = Object.keys(fresh).length
-      return { text: `Reloaded ${count} custom theme${count === 1 ? '' : 's'} (store + ~/.claude/aurora-themes/).` }
+      const tCount = Object.keys(fresh).length
+      const bCount = Object.keys(freshBuddies).length
+      return {
+        text: `Reloaded ${tCount} custom theme${tCount === 1 ? '' : 's'} (~/.claude/aurora-themes/) & ${bCount} custom budd${bCount === 1 ? 'y' : 'ies'} (~/.claude/aurora-buddies/).`,
+      }
     }
 
     if (sub === 'save') {
@@ -1402,6 +1537,29 @@ export const register: Register = on => {
       return { text: `Saved custom theme "${label}" (${id}) to Studio store and activated it!` }
     }
 
+    if (sub === 'delete-buddy' || sub === 'rm-buddy') {
+      const id = (parts[1] ?? '').trim().toLowerCase()
+      if (!id) return { text: 'Usage: /aurora delete-buddy <custom-buddy-id>' }
+      if (isBuiltinCompanion(id)) {
+        return { text: `"${id}" is a built-in companion and cannot be deleted.` }
+      }
+      if (!customBuddies[id]) {
+        return { text: `Custom buddy "${id}" was not found. Run \`/aurora list\` to view saved buddies.` }
+      }
+      const nextBuddies = { ...customBuddies }
+      delete nextBuddies[id]
+      await update($, customBuddiesAtom, () => nextBuddies)
+      await saveStoredCustomBuddies($, nextBuddies)
+      if (currentCfg.companion === id) {
+        await applyTheme($, { ...currentCfg, companion: 'none' }, customThemes, true)
+        return { text: `Deleted custom buddy "${id}" from Studio store and turned companion off.` }
+      }
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
+      return { text: `Deleted custom buddy "${id}" from Studio store.` }
+    }
+
     if (sub === 'delete' || sub === 'rm' || sub === 'remove') {
       const id = (parts[1] ?? '').trim().toLowerCase()
       if (!id) return { text: 'Usage: /aurora delete <custom-theme-id>' }
@@ -1454,9 +1612,10 @@ export const register: Register = on => {
 
   // Dedicated side/widget pane via `/aurora pane`
   on('ui.render', { component: 'Pane', requestId: STUDIO_PANE_ID }, async ($, e, next) => {
-    const [cfg, customThemes, tapState] = await Promise.all([
+    const [cfg, customThemes, customBuddies, tapState] = await Promise.all([
       read($, configAtom),
       read($, customThemesAtom),
+      read($, customBuddiesAtom),
       read($, buddyTapAtom),
     ])
     const { Box, Text, Button } = $.ui.resolve(e)
@@ -1466,7 +1625,8 @@ export const register: Register = on => {
       </Button>
     )
     const { label, mode } = resolveThemePreset(cfg.preset, customThemes)
-    const customBuddyLabel = cfg.companion === 'custom' ? customThemes[cfg.preset]?.customBuddy?.label : undefined
+    const customBuddyLabel =
+      cfg.companion === 'custom' ? customThemes[cfg.preset]?.customBuddy?.label : customBuddies[cfg.companion]?.label
 
     return (
       <Box flexDirection="column" gap={1}>
@@ -1508,12 +1668,19 @@ export const register: Register = on => {
               .then(([cur, fresh]) => applyTheme($, { ...cur, glowZone: cycleValue(GLOW_ZONES, cur.glowZone) }, fresh, true))
               .catch(() => {})
           })}
-          {btn('pane-buddy', `Buddy:${cfg.companion}`, () => {
-            Promise.all([read($, configAtom), read($, customThemesAtom)])
-              .then(([cur, fresh]) => applyTheme($, { ...cur, companion: cycleValue(COMPANION_STYLES, cur.companion) }, fresh, true))
+          {btn('pane-buddy', `Buddy:${buddyDisplayName(cfg.companion, customBuddyLabel, customBuddies)}`, () => {
+            Promise.all([read($, configAtom), read($, customThemesAtom), read($, customBuddiesAtom)])
+              .then(([cur, fresh, freshB]) =>
+                applyTheme(
+                  $,
+                  { ...cur, companion: cycleValue(companionCycleList(freshB, Boolean(fresh[cur.preset]?.customBuddy)), cur.companion) },
+                  fresh,
+                  true,
+                ),
+              )
               .catch(() => {})
           })}
-          {btn('pane-tap', `✦ ${buddyDisplayName(cfg.companion, customBuddyLabel)} · Tap ${tapState.count}`, () => {
+          {btn('pane-tap', `✦ ${buddyDisplayName(cfg.companion, customBuddyLabel, customBuddies)} · Tap ${tapState.count}`, () => {
             tapBuddy($, true).catch(() => {})
           })}
           {btn('pane-save', 'Save Mod', () => {
@@ -1531,9 +1698,10 @@ export const register: Register = on => {
     if (!e.props || e.props.plugin !== $.plugin.name || e.props.scene !== SCENE_NAME) return next(e)
     const cfg = await read($, configAtom)
     if (!cfg.enabled) return next(e)
-    const [now, customThemes, tapState, allTasks] = await Promise.all([
+    const [now, customThemes, customBuddies, tapState, allTasks] = await Promise.all([
       read($, signal),
       read($, customThemesAtom),
+      read($, customBuddiesAtom),
       read($, buddyTapAtom),
       read($, tasksAtom),
     ])
@@ -1546,7 +1714,7 @@ export const register: Register = on => {
     const { Svg } = $.ui.resolve(e)
     return (
       <Svg
-        source={sceneFor(now, cfg, customThemes, cfg.companion !== 'none' ? tapState : undefined, activeStatuses)}
+        source={sceneFor(now, cfg, customThemes, cfg.companion !== 'none' ? tapState : undefined, activeStatuses, customBuddies)}
         alt={altFor(now, cfg, customThemes)}
         isInteractive
       />

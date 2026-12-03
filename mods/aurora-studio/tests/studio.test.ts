@@ -709,8 +709,10 @@ const COPPER = {
 
 function activationSession($: any, on: any) {
   const dir = '/home/tester/.claude/aurora-themes'
+  const buddyDir = '/home/tester/.claude/aurora-buddies'
   const store = new Map<string, any>()
   const files = new Map<string, string | { content: string } | { text: string }>()
+  const buddyFiles = new Map<string, string>()
   const scans: string[] = []
   const reads: string[] = []
   const themes: any[] = []
@@ -724,10 +726,15 @@ function activationSession($: any, on: any) {
   on('env.get', (_$: any, e: any) => ({ value: e.name === 'HOME' ? '/home/tester' : undefined }))
   on('fs.list', (_$: any, e: any) => {
     scans.push(e.path)
-    return { value: e.path === dir ? [...files.keys()].map(name => ({ name, kind: 'file' })) : [] }
+    if (e.path === dir) return { value: [...files.keys()].map(name => ({ name, kind: 'file' })) }
+    if (e.path === buddyDir) return { value: [...buddyFiles.keys()].map(name => ({ name, kind: 'file' })) }
+    return { value: [] }
   })
   on('fs.read', (_$: any, e: any) => {
     reads.push(e.path)
+    if (e.path.startsWith(`${buddyDir}/`)) {
+      return { value: buddyFiles.get(e.path.slice(buddyDir.length + 1)) ?? '' }
+    }
     const contents = files.get(e.path.slice(dir.length + 1))
     return { value: contents ?? '' }
   })
@@ -764,7 +771,7 @@ function activationSession($: any, on: any) {
     return { text: 'turn completed' }
   })
   return {
-    store, files, scans, reads, themes, toasts, invalidations, completedAt,
+    store, files, buddyFiles, scans, reads, themes, toasts, invalidations, completedAt,
     start: () => $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' }),
     atoms,
     activate: (payload: unknown) => files.set(ACTIVATE_FILENAME, JSON.stringify(payload)),
@@ -1231,4 +1238,74 @@ test('v3.3.1 Desktop Placed Quick Dock, null-free JSX tree, AbovePrompt dedupe, 
   expect(paneClose).toBeTruthy()
   await (pane as any).press(paneClose)
   expect(closeCalls.some(c => c.id === 'aurora-studio')).toBe(true)
+})
+
+test('v3.4.0 update-safe standalone buddies (~/.claude/aurora-buddies/*.json): disk load, /aurora set companion, .activate.json live buddy, tap & delete', async ($, on) => {
+  const h = activationSession($, on)
+  const writtenBuddies = new Map<string, string>()
+  on('fs.write', (_$: any, e: any) => {
+    const text = typeof e.content === 'string' ? e.content : String(e.data ?? '')
+    if (String(e.path).includes('aurora-buddies')) writtenBuddies.set(String(e.path), text)
+    return { value: undefined }
+  })
+  const doubaoJson = JSON.stringify({
+    id: 'doubao',
+    label: 'Doubao',
+    svg: '<circle cx="0" cy="-8" r="32" fill="#37e1be"/>',
+    tapSvg: '<circle cx="0" cy="-14" r="34" fill="#67e8f9"/>',
+  })
+  h.buddyFiles.set('doubao.json', doubaoJson)
+
+  await h.start()
+
+  // 1. Standalone buddy from ~/.claude/aurora-buddies/doubao.json loads automatically on session.start
+  expect(h.atoms.get('customBuddies')?.doubao?.label).toBe('Doubao')
+
+  // 2. /aurora set companion doubao activates it on ANY built-in preset (e.g., apple-glass) and renders its SVG + LED counter
+  const setRes = await $.command.run({ command: 'aurora', args: 'set companion doubao' } as any)
+  expect(setRes.text).toContain('Companion -> doubao')
+  const svgIdle = await h.svg()
+  expect(svgIdle).toContain('id="custom-buddy-art"')
+  expect(svgIdle).toContain('#37e1be')
+  expect(svgIdle).toContain('id="buddy-counter"')
+
+  // 3. Tapping increments counter and Quick Dock shows "Doubao · Tap 1"
+  await $.command.run({ command: 'aurora', args: 'tap' } as any)
+  const dock = await $.ui.mount({
+    plugin: 'aurora-studio',
+    component: 'AbovePrompt',
+    requestId: 'ap-doubao',
+    surface: 'terminal',
+    viewport: { columns: 120, rows: 30 },
+    props: {},
+  } as any)
+  const tapBtn = (await dock.find({ key: 'buddy-tap' })) as any
+  expect(tapBtn).toBeTruthy()
+  expect(tapBtn.props.label).toContain('Doubao · Tap 1')
+
+  // 4. Live chat-to-buddy creation via .activate.json writes to ~/.claude/aurora-buddies/shiba.json and activates immediately
+  h.activate({
+    ts: 9001,
+    buddy: {
+      id: 'shiba',
+      label: 'Shiba Inu',
+      svg: '<circle cx="0" cy="-6" r="30" fill="#f59e0b"/>',
+      tapSvg: '<circle cx="0" cy="-12" r="30" fill="#fbbf24"/>',
+    },
+  })
+  await h.complete()
+  expect(h.atoms.get('customBuddies')?.shiba?.label).toBe('Shiba Inu')
+  expect(h.store.get('theme-config-v1').companion).toBe('shiba')
+  expect(writtenBuddies.has('/home/tester/.claude/aurora-buddies/shiba.json')).toBe(true)
+  expect(await h.svg()).toContain('#f59e0b')
+
+  // 5. /aurora list shows update-safe buddies & /aurora delete-buddy removes it cleanly
+  const listRes = await $.command.run({ command: 'aurora', args: 'list' } as any)
+  expect(listRes.text).toContain('aurora-buddies')
+  expect(listRes.text).toContain('doubao')
+  expect(listRes.text).toContain('shiba')
+
+  const delRes = await $.command.run({ command: 'aurora', args: 'delete-buddy shiba' } as any)
+  expect(delRes.text).toContain('Deleted custom buddy "shiba"')
+  expect(h.store.get('theme-config-v1').companion).toBe('none')
 })

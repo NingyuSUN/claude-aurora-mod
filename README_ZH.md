@@ -7,11 +7,11 @@
     <a href="README.md">English</a> | <strong>简体中文</strong>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Version-v3.3.1-6366f1?style=flat-square" alt="v3.3.1" />
+    <img src="https://img.shields.io/badge/Version-v3.4.0-6366f1?style=flat-square" alt="v3.4.0" />
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Memory-默认低内存模式-14b8a6?style=flat-square" alt="默认低内存模式" />
-    <img src="https://img.shields.io/badge/Tests-49%2F49%20Passing-10b981?style=flat-square" alt="49/49 Tests Passing" />
+    <img src="https://img.shields.io/badge/Tests-51%2F51%20Passing-10b981?style=flat-square" alt="51/51 Tests Passing" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 </div>
@@ -100,10 +100,10 @@
 
 > **可选第 10 套拓展包（`pokemon-volt`）**：上方全部 9 套主力设计风格默认 `core: "none"`、`companion: "none"`（完全不含动漫元素）。可通过 `/aurora pokemon` 按需开启第 10 套可选包 **Pokémon Celestial**。
 
-### 开箱即用的自定义矢量 Logo 示例（[`examples/`](examples/)）
-复制到 `~/.claude/aurora-themes/` 后执行 `/aurora reload`，或直接 `/aurora import <json>` 导入：
-- **[`examples/doubao-prism.json`](examples/doubao-prism.json)** — **豆包 · Doubao Prism**（豆包官方三色矢量标精准同心居中于旋转液态光环 + 薄荷青/电光蓝紫局部流光）
-- **[`examples/deepseek-abyss.json`](examples/deepseek-abyss.json)** — **DeepSeek · Abyss Whale**（DeepSeek 官方 `#4D6BFE` 蓝鲸矢量标居中悬浮于深海声呐光晕与极地冰川之上）
+### 更新安全的用户资产库 &amp; 开箱即用矢量示例（[`examples/`](examples/)）
+所有用户自创内容均存储在**独立于插件缓存的用户目录**中——主题存 `~/.claude/aurora-themes/*.json`，**独立可点击 Buddy 存 `~/.claude/aurora-buddies/*.json`**（可任意搭配全部 10 套预设，并同步备份在 `$.store`）——执行 **`claude plugin update` 或重装插件永不丢失**：
+- **[`examples/doubao-prism.json`](examples/doubao-prism.json)** &amp; **[`examples/buddies/doubao.json`](examples/buddies/doubao.json)** — **豆包 · Doubao Prism** 主题 + 独立双姿态可点击 **豆包 Buddy**
+- **[`examples/deepseek-abyss.json`](examples/deepseek-abyss.json)** &amp; **[`examples/buddies/deepseek.json`](examples/buddies/deepseek.json)** — **DeepSeek · Abyss Whale** 主题 + 独立双姿态可点击 **DeepSeek 蓝鲸 Buddy**
 - **[`examples/lucario-aura.json`](examples/lucario-aura.json)** — **Lucario Wave Aura**（深钴蓝赛博流光自定义主题）
 
 ---

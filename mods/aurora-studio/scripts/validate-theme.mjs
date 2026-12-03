@@ -234,16 +234,38 @@ export function validateThemeDef(raw) {
   return { ok: errors.length === 0, errors, problems }
 }
 
+export function validateBuddyDef(raw) {
+  const errors = []
+  if (!isRecord(raw)) return { ok: false, errors: ['buddy must be a JSON object'], problems: [] }
+  if (typeof raw.id !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(raw.id) || raw.id !== raw.id.trim()) {
+    errors.push('id must match ^[a-z][a-z0-9-]{0,31}$')
+  } else if (enums.companion.includes(raw.id)) {
+    errors.push('id "' + raw.id + '" is reserved by a built-in companion')
+  }
+  if (raw.label !== undefined && (typeof raw.label !== 'string' || !raw.label.trim() || raw.label.length > 32)) {
+    errors.push('label must contain 1 to 32 characters')
+  }
+  const pSvg = svgProblem(raw.svg)
+  if (pSvg) errors.push('svg: ' + pSvg)
+  if (raw.tapSvg !== undefined) {
+    const pTap = svgProblem(raw.tapSvg)
+    if (pTap) errors.push('tapSvg: ' + pTap)
+  }
+  return { ok: errors.length === 0, errors, problems: [] }
+}
+
 function runCli(args) {
   try {
+    const isBuddy = args[0] === '--buddy'
+    const rest = isBuddy ? args.slice(1) : args
     let input
-    if (args.length === 2 && args[0] === '--json') input = args[1]
-    else if (args.length === 1 && args[0] !== '--json') input = readFileSync(args[0] === '-' ? 0 : args[0], 'utf8')
-    else throw new Error("Usage: validate-theme.mjs <file.json | --json '<json>' | ->")
-    const theme = JSON.parse(input)
-    const result = validateThemeDef(theme)
+    if (rest.length === 2 && rest[0] === '--json') input = rest[1]
+    else if (rest.length === 1 && rest[0] !== '--json') input = readFileSync(rest[0] === '-' ? 0 : rest[0], 'utf8')
+    else throw new Error("Usage: validate-theme.mjs [--buddy] <file.json | --json '<json>' | ->")
+    const parsed = JSON.parse(input)
+    const result = isBuddy ? validateBuddyDef(parsed) : validateThemeDef(parsed)
     if (result.ok) {
-      console.log('OK: ' + theme.label + ' (' + theme.id + ')')
+      console.log('OK: ' + (parsed.label ?? parsed.id) + ' (' + parsed.id + ')')
       return
     }
     for (const error of result.errors) console.error(error)

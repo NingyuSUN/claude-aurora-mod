@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { validateThemeDef } from '../scripts/validate-theme.mjs'
+import { validateBuddyDef, validateThemeDef } from '../scripts/validate-theme.mjs'
 
 const script = fileURLToPath(new URL('../scripts/validate-theme.mjs', import.meta.url))
 const dark = {
@@ -30,7 +30,7 @@ function cli(args, input, entry = script) {
   return result
 }
 
-test('marketplace and installed plugin agree on Claude Aurora 3.3.1', () => {
+test('marketplace and installed plugin agree on Claude Aurora 3.4.0', () => {
   const readJson = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
   const marketplace = readJson('../../../.claude-plugin/marketplace.json')
   const plugin = readJson('../.claude-plugin/plugin.json')
@@ -38,7 +38,7 @@ test('marketplace and installed plugin agree on Claude Aurora 3.3.1', () => {
   assert.equal(marketplace.plugins[0].source, './mods/aurora-studio')
   for (const manifest of [plugin, marketplace.plugins[0]]) {
     assert.equal(manifest.name, 'aurora-studio')
-    assert.equal(manifest.version, '3.3.1')
+    assert.equal(manifest.version, '3.4.0')
   }
 })
 
@@ -143,4 +143,21 @@ test('validator discovers new atmosphere and preset literals and falls back when
   const discovered = run({ id: 'new-mod', label: 'New Mod', mode: 'dark', basePreset: 'new-preset', config: { atmosphere: 'new-sky' } })
   assert.equal(discovered.status, 0, discovered.stderr)
   for (const id of ['new-preset', 'old-preset']) assert.match(run({ id, label: 'Reserved', mode: 'dark' }).stderr, /reserved/)
+})
+
+test('standalone update-safe buddies (examples + --buddy CLI) validate SVG sandbox and reserved IDs', () => {
+  for (const name of ['doubao.json', 'deepseek.json']) {
+    const filePath = fileURLToPath(new URL(`../../../examples/buddies/${name}`, import.meta.url))
+    const parsed = JSON.parse(readFileSync(filePath, 'utf8'))
+    assert.deepEqual(validateBuddyDef(parsed), { ok: true, errors: [], problems: [] })
+    const res = cli(['--buddy', filePath])
+    assert.equal(res.status, 0, res.stderr)
+    assert.match(res.stdout, /^OK: /)
+  }
+  // Built-in companion IDs and unsafe SVG fail
+  assert.equal(validateBuddyDef({ id: 'pikachu', label: 'Reserved', svg: '<circle cx="0" cy="0" r="10"/>' }).ok, false)
+  assert.equal(validateBuddyDef({ id: 'bad', label: 'Bad', svg: '<script>alert(1)</script>' }).ok, false)
+  const badCli = cli(['--buddy', '--json', JSON.stringify({ id: 'bongocat', svg: '<circle cx="0" cy="0" r="8"/>' })])
+  assert.equal(badCli.status, 1)
+  assert.match(badCli.stderr, /reserved/)
 })

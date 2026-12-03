@@ -222,6 +222,26 @@ export function validateThemeDef(raw: unknown): ThemeValidationResult {
   return { ok: errors.length === 0, errors, problems }
 }
 
+export function validateBuddyDef(raw: unknown): ThemeValidationResult {
+  const errors: string[] = []
+  if (!isRecord(raw)) return { ok: false, errors: ['buddy must be a JSON object'], problems: [] }
+  if (typeof raw.id !== 'string' || !THEME_ID_RE.test(raw.id) || raw.id !== raw.id.trim()) {
+    errors.push('id must match ^[a-z][a-z0-9-]{0,31}$')
+  } else if ((COMPANION_STYLES as readonly string[]).includes(raw.id)) {
+    errors.push(`id "${raw.id}" is reserved by a built-in companion`)
+  }
+  if (raw.label !== undefined && (typeof raw.label !== 'string' || !raw.label.trim() || raw.label.length > 32)) {
+    errors.push('label must contain 1 to 32 characters')
+  }
+  const pSvg = svgSandboxProblem(raw.svg)
+  if (pSvg) errors.push(`svg: ${pSvg}`)
+  if (raw.tapSvg !== undefined) {
+    const pTap = svgSandboxProblem(raw.tapSvg)
+    if (pTap) errors.push(`tapSvg: ${pTap}`)
+  }
+  return { ok: errors.length === 0, errors, problems: [] }
+}
+
 export function runValidatorArgs(
   args: readonly string[],
   readInput?: (target: string) => string,
@@ -229,18 +249,20 @@ export function runValidatorArgs(
   const stdout: string[] = []
   const stderr: string[] = []
   try {
+    const isBuddy = args[0] === '--buddy'
+    const rest = isBuddy ? args.slice(1) : args
     let input: string
-    if (args.length === 2 && args[0] === '--json') {
-      input = args[1]!
-    } else if (args.length === 1 && args[0] !== '--json' && readInput) {
-      input = readInput(args[0]!)
+    if (rest.length === 2 && rest[0] === '--json') {
+      input = rest[1]!
+    } else if (rest.length === 1 && rest[0] !== '--json' && readInput) {
+      input = readInput(rest[0]!)
     } else {
-      throw new Error("Usage: validate-theme.mjs <file.json | --json '<json>' | ->")
+      throw new Error("Usage: validate-theme.mjs [--buddy] <file.json | --json '<json>' | ->")
     }
     const parsed = JSON.parse(input)
-    const res = validateThemeDef(parsed)
+    const res = isBuddy ? validateBuddyDef(parsed) : validateThemeDef(parsed)
     if (res.ok) {
-      stdout.push(`OK: ${(parsed as any).label} (${(parsed as any).id})`)
+      stdout.push(`OK: ${(parsed as any).label ?? (parsed as any).id} (${(parsed as any).id})`)
       return { exitCode: 0, stdout, stderr }
     }
     stderr.push(...res.errors)

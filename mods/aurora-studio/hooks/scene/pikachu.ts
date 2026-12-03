@@ -452,6 +452,9 @@ export function companion(ctx: SceneContext, style: CompanionStyle): Part {
     case 'bongocat':
       base = drawBongoCat(ctx)
       break
+    case 'pikachu':
+      base = drawPikachu(ctx)
+      break
     case 'umbreon':
       base = drawUmbreon(ctx)
       break
@@ -462,7 +465,8 @@ export function companion(ctx: SceneContext, style: CompanionStyle): Part {
       base = drawEevee(ctx)
       break
     default:
-      base = drawPikachu(ctx)
+      // Any standalone user buddy ID from ~/.claude/aurora-buddies/<id>.json renders via ctx.customBuddy
+      base = ctx.customBuddy?.svg ? drawCustomBuddy(ctx) : drawBongoCat(ctx)
       break
   }
   return wrapWithTapFx(base, ctx, ctx.buddyTap)

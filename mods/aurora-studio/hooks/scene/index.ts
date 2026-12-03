@@ -9,8 +9,8 @@
 // - Emits zero @keyframes / animation timers in `still` (Eco) mode so Chromium's GPU compositor stays idle at 0 fps.
 // - Exposes `clearSceneCache()` for clean session.stop teardown.
 
-import type { AtmosphereStyle, BuddyTapState, CustomThemeDef, Signal, ThemeConfig } from '../../types'
-import { DEFAULT_CONFIG, speedFactor } from '../config.js'
+import type { AtmosphereStyle, BuddyTapState, CustomThemeDef, Signal, StandaloneBuddyDef, ThemeConfig } from '../../types'
+import { DEFAULT_CONFIG, isBuiltinCompanion, speedFactor } from '../config.js'
 import { resolveThemePreset, type ScenePalette } from '../presets.js'
 import { beams } from './beams.js'
 import { BALL, HEIGHT, PIKA, WIDTH, type Part, type SceneContext, type SceneMode } from './layout.js'
@@ -27,6 +27,7 @@ export interface BuildSceneOptions {
   burst?: number
   config?: ThemeConfig
   customThemes?: Record<string, CustomThemeDef>
+  customBuddies?: Record<string, StandaloneBuddyDef>
   buddyTap?: BuddyTapState
   activeTasks?: readonly ('running' | 'waiting' | 'error')[]
 }
@@ -64,12 +65,14 @@ export function buildScene(burstOrOptions?: number | BuildSceneOptions): string 
   const effectiveTasks = opts.activeTasks && opts.activeTasks.length > 0
     ? (config.reactive ? opts.activeTasks : opts.activeTasks.map(() => 'running' as const))
     : undefined
+  const standaloneBuddy = !isBuiltinCompanion(config.companion) ? opts.customBuddies?.[config.companion] : undefined
+  const activeCustomBuddy = standaloneBuddy ?? resolved.custom?.customBuddy
   const ctx: SceneContext = {
     mode,
     palette,
     speedScale: scale,
     ...(opts.buddyTap ? { buddyTap: opts.buddyTap } : {}),
-    ...(resolved.custom?.customBuddy ? { customBuddy: resolved.custom.customBuddy } : {}),
+    ...(activeCustomBuddy ? { customBuddy: activeCustomBuddy } : {}),
     ...(effectiveTasks ? { activeTasks: effectiveTasks } : {}),
   }
 
@@ -153,14 +156,16 @@ function sceneCacheKey(
   activeCustom?: CustomThemeDef,
   buddyTap?: BuddyTapState,
   activeTasks?: readonly ('running' | 'waiting' | 'error')[],
+  activeBuddy?: StandaloneBuddyDef,
 ): string {
   const cc = config.customColors ? hashRecord(config.customColors as Record<string, string | undefined>) : ''
   const customPart = activeCustom
     ? `${activeCustom.id}|${activeCustom.basePreset ?? ''}|${activeCustom.mode ?? ''}|${hashRecord(activeCustom.sceneColors)}|${activeCustom.customSvg ? hashString(activeCustom.customSvg) : ''}|${activeCustom.customBuddy ? hashString(activeCustom.customBuddy.svg + (activeCustom.customBuddy.tapSvg ?? '')) : ''}`
     : ''
+  const buddyPart = activeBuddy ? `${activeBuddy.id}:${hashString(activeBuddy.svg + (activeBuddy.tapSvg ?? ''))}` : ''
   const tapPart = config.companion !== 'none' && buddyTap ? `${buddyTap.count}:${buddyTap.seq}:${buddyTap.paw}` : ''
   const taskPart = activeTasks && activeTasks.length > 0 ? activeTasks.join(',') : ''
-  return `${mode}|${burst}|${config.preset}|${config.glowZone}|${config.beamStyle}|${config.core}|${config.companion}|${config.atmosphere}|${config.speed}|${config.reactive ? 1 : 0}|${cc}|${customPart}|${tapPart}|${taskPart}`
+  return `${mode}|${burst}|${config.preset}|${config.glowZone}|${config.beamStyle}|${config.core}|${config.companion}|${config.atmosphere}|${config.speed}|${config.reactive ? 1 : 0}|${cc}|${customPart}|${buddyPart}|${tapPart}|${taskPart}`
 }
 
 let cachedKey = ''
@@ -178,13 +183,15 @@ export function sceneFor(
   customThemes?: Record<string, CustomThemeDef>,
   buddyTap?: BuddyTapState,
   activeTasks?: readonly ('running' | 'waiting' | 'error')[],
+  customBuddies?: Record<string, StandaloneBuddyDef>,
 ): string {
   const { mode, burst } = signalMode(signal)
   const activeCustom = customThemes?.[config.preset]
-  const key = sceneCacheKey(mode, burst ?? 0, config, activeCustom, buddyTap, activeTasks)
+  const activeBuddy = !isBuiltinCompanion(config.companion) ? customBuddies?.[config.companion] : undefined
+  const key = sceneCacheKey(mode, burst ?? 0, config, activeCustom, buddyTap, activeTasks, activeBuddy)
   if (key !== cachedKey) {
     cachedKey = key
-    cachedSvg = buildScene({ mode, burst, config, customThemes, buddyTap, activeTasks })
+    cachedSvg = buildScene({ mode, burst, config, customThemes, customBuddies, buddyTap, activeTasks })
   }
   return cachedSvg
 }

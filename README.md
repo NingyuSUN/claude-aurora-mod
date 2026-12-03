@@ -7,11 +7,11 @@
     <strong>English</strong> | <a href="README_ZH.md">简体中文</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Version-v3.3.1-6366f1?style=flat-square" alt="v3.3.1" />
+    <img src="https://img.shields.io/badge/Version-v3.4.0-6366f1?style=flat-square" alt="v3.4.0" />
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Memory-Low--Memory%20Default-14b8a6?style=flat-square" alt="Low-Memory Default" />
-    <img src="https://img.shields.io/badge/Tests-49%2F49%20Passing-10b981?style=flat-square" alt="49/49 Tests Passing" />
+    <img src="https://img.shields.io/badge/Tests-51%2F51%20Passing-10b981?style=flat-square" alt="51/51 Tests Passing" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 </div>
@@ -100,10 +100,10 @@ Built 100% on **official Claude Code Function Hooks &amp; the `Backdrop` API** �
 
 > **Optional 10th Pack (`pokemon-volt`)**: All 9 primary design styles ship with `core: "none"` and `companion: "none"` (zero anime overlays). Run `/aurora pokemon` anytime for the optional **Pokémon Celestial** pack.
 
-### Ready-to-Import Custom Vector Logo Mods ([`examples/`](examples/))
-Copy any file into `~/.claude/aurora-themes/` (then run `/aurora reload`) or pass its JSON to `/aurora import`:
-- **[`examples/doubao-prism.json`](examples/doubao-prism.json)** — **Doubao Prism** (official tri-color Doubao vector logo nested concentrically inside the Apple liquid-prism lens + mint/violet dialog &amp; task glow)
-- **[`examples/deepseek-abyss.json`](examples/deepseek-abyss.json)** — **DeepSeek Abyss** (official DeepSeek `#4D6BFE` cobalt whale vector logo centered over Nordic abyssal sonar rings &amp; glacial ridges)
+### Ready-to-Import Custom Vector Logo Mods &amp; Update-Safe Buddies ([`examples/`](examples/))
+All user creations live **outside the plugin cache** in `~/.claude/aurora-themes/*.json` (themes) and **`~/.claude/aurora-buddies/*.json`** (standalone clickable Buddies usable with **any** preset) + synced in `$.store`, so **`claude plugin update` and reinstalls NEVER wipe your custom Mods or Buddies**:
+- **[`examples/doubao-prism.json`](examples/doubao-prism.json)** &amp; **[`examples/buddies/doubao.json`](examples/buddies/doubao.json)** — **Doubao Prism** theme + standalone 2-pose clickable **Doubao Buddy**
+- **[`examples/deepseek-abyss.json`](examples/deepseek-abyss.json)** &amp; **[`examples/buddies/deepseek.json`](examples/buddies/deepseek.json)** — **DeepSeek Abyss** theme + standalone 2-pose clickable **DeepSeek Whale Buddy**
 - **[`examples/lucario-aura.json`](examples/lucario-aura.json)** — **Lucario Wave Aura** (deep cobalt cyber beam custom theme)
 
 ---
