@@ -1,41 +1,41 @@
-# Claude Aurora Mod (`aurora-studio`)
+# Claude Aurora Mod (`aurora-studio` v3.3.0)
 
-Targeted **Dialog Box & Running-Task Glow**, **Conversational In-Session Mod Builder**, and **10 Curated Design Styles** for **Claude Desktop (Code tab)** — built 100% on official Claude Code Function Hooks & the `Backdrop` API.
-
-Illuminate only what matters (your active **Composer Dialog Box** and **Running / Waiting Tasks** while idle threads stay quiet), chat in natural language to synthesize and auto-apply your own custom mod via `~/.claude/aurora-themes/.activate.json`, or switch instantly across **10 WCAG-AA verified styles**.
+PowerTools-style **Dialog & Multi-Task Sidebar Glow**, **Always-Visible 1-Click Quick Dock & Create Mode**, **Steam Bongo-Cat Clickable Buddy**, **Conversational Mod & Custom Buddy Builder**, and **10 Curated Design Styles** for **Claude Desktop (Code tab)** — built 100% on official Claude Code Function Hooks & the `Backdrop` API, **low-memory by default**.
 
 ## Highlights
 
+- **Always-Visible 1-Click Quick Dock & Master ON/OFF Switch**:
+  - Single-row Quick Dock above your prompt (`[✦ Aurora]` · `[✦ Create]` · `[● ON]` · `[✦ Buddy · Tap N]`) — no need to type `/aurora`!
+  - 1-click **Turn OFF** calls `$.theme.clear()`, releases all caches, and skips all Backdrop/hook overhead; 1-click **Turn On** restores everything instantly.
+- **Low-Memory by Default & Claude Code `2.1.325 – 2.1.335+` Ready**:
+  - Boots with `glassBlur: 0px` (eliminates full-viewport Chromium GPU blur scratch textures) and `speed: 'calm'`; `/aurora eco` strips 100% of `@keyframes` for 0fps static mode.
+  - Zero-copy 64-bit scene fingerprint, 4-entry LRU palette cache, read-only tool disk-probe skip, lazy `AbovePrompt` reads, `session.stop` cache cleanup, and `2.1.335+` interrupted-turn handling.
+- **PowerTools-Style Multi-Task Sidebar Glow & Selectable Glow Zones (`glowZone`)**:
+  - Dynamically lights **1–3 stacked active sidebar cards** with upward-only bottom-edge aurora sweeps (`composer-tasks` default | `composer` | `tasks` | `frame` | `all` | `off`), distinguishing `RUNNING`, `WAITING`, `ERROR`, and quiet `IDLE/DONE` threads.
+- **Steam Bongo-Cat Style Clickable Buddy & Custom 2-Pose Vector Buddies (`customBuddy`)**:
+  - Built-in `bongocat`, `gengar`, `pikachu`, `umbreon`, `eevee`, or any user-authored `customBuddy` (`{ label, svg, tapSvg }`) with click bounce, alternating paw impact ripples, `+1` sparks, and a pure-vector 7-segment LED tap counter persisted in `$.store`.
+- **Visual `✦ Create` Mode + Chat-to-Mod / Chat-to-Buddy**:
+  - Mix styles, live color swatches & layers visually via `[✦ Create]`, or describe any style or custom clickable Buddy in chat — validated by `scripts/validate-theme.mjs` and hot-applied live via `~/.claude/aurora-themes/.activate.json`.
 - **10 WCAG-AA Verified Design Styles (Dark & Light)**:
-  1. `apple-glass` — **Apple Liquid Glass** *(Default · Cupertino titanium glass & Siri-prism liquid beam)*
-  2. `braun-industrial` — **Braun Industrial** *(Matte machined charcoal, vernier drafting ticks & safety-orange LED)*
-  3. `pixel-craft` — **Retro Pixel Craft** *(Crisp 8-bit pixel skyline & stepped emerald pixel-block runner)*
-  4. `obsidian-eclipse` — **Obsidian Eclipse** *(Burnished champagne-gold solar eclipse & quiet luxury dark sheen)*
-  5. `linear-cyber` — **Linear Prism** *(Precision isometric indigo grid & razor-sharp dual-rail beam)*
-  6. `kyoto-paper` — **Kyoto Washi Light** *(Light Mode · warm porcelain alabaster & ink-wash sakura silk)*
-  7. `swiss-bauhaus` — **Swiss Editorial Light** *(Light Mode · warm archival grid paper, hairline rules & vermilion signal)*
-  8. `crt-phosphor` — **Phosphor Terminal** *(Oscilloscope graticule telemetry & stepped phosphor trace)*
-  9. `nordic-frost` — **Nordic Glacier Glass** *(Arctic slate-blue frosted glass & calm glacial ice refraction)*
-  10. `pokemon-volt` — **Pokémon Celestial** *(Optional Anime Pack — off by default in all 9 primary design styles)*
-- **Chat to Create & Auto-Apply Your Own Mod (Zero Manual Reload)**:
-  - Ask Claude in any language (e.g., *"Make a Cyber Rain Night mod with cyan + violet dialog & running-task glow and apply it now"* or *"把光效调成只照亮运行中的任务"*).
-  - The bundled `create-aurora-theme` skill validates contrast & SVG safety via `scripts/validate-theme.mjs` and writes `~/.claude/aurora-themes/.activate.json`, activating your new mod or live `configPatch` immediately in the same session.
-- **Selectable Glow Zones (`glowZone`) + Live Subagent Task Bar**:
-  - `composer-tasks` *(default)* | `composer` | `tasks` | `frame` | `all` | `off`
-  - Tracks live main turns and spawned subagents (`agent.spawn`) in `AbovePrompt`, distinguishing `RUNNING`, `WAITING`, `ERROR`, and `IDLE/DONE`.
-- **8 Independently Mixable Layers**:
-  - `zone`: `composer-tasks` | `composer` | `tasks` | `frame` | `all` | `off`
-  - `beam`: `liquid` | `industrial` | `pixel` | `swiss` | `phosphor` | `frost` | `cyber` | `aurora` | `pulse` | `minimal` | `off`
-  - `sky`: `apple` | `industrial` | `pixel` | `swiss` | `phosphor` | `nordic` | `calm` | `cybergrid` | `aurora` | `starfall`
-  - `core` *(optional)*: `none` | `pokeball` | `masterball` | `greatball` | `ultraball`
-  - `companion` *(optional)*: `none` | `pikachu` | `umbreon` | `gengar` | `eevee`
-  - `blur` (`0–32px`), `opacity` (`20%–88%`), `speed` (`calm` | `normal` | `hyper` | `still`), and custom hex color overrides.
+  1. `apple-glass` — **Apple Liquid Glass** *(Default)*
+  2. `braun-industrial` — **Braun Industrial**
+  3. `pixel-craft` — **Retro Pixel Craft**
+  4. `obsidian-eclipse` — **Obsidian Eclipse**
+  5. `linear-cyber` — **Linear Prism**
+  6. `kyoto-paper` — **Kyoto Washi Light** *(Light Mode)*
+  7. `swiss-bauhaus` — **Swiss Editorial Light** *(Light Mode)*
+  8. `crt-phosphor` — **Phosphor Terminal**
+  9. `nordic-frost` — **Nordic Glacier Glass**
+  10. `pokemon-volt` — **Pokémon Celestial** *(Optional Anime Pack)*
 
-## Install
+## Install & Update
 
 ```sh
 claude plugin marketplace add NingyuSUN/claude-aurora-mod
 claude plugin install aurora-studio@claude-aurora-mod
+
+# Update existing installation:
+claude plugin update aurora-studio@claude-aurora-mod
 ```
 
 Or try without installing:

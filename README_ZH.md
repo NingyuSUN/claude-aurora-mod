@@ -1,23 +1,24 @@
 <div align="center">
   <img src="mods/aurora-studio/.claude-plugin/icon.png" width="84" height="84" alt="Claude Aurora Mod Icon" />
   <h1>Claude Aurora Mod</h1>
-  <p><strong>局部对话框 &amp; 运行任务流光 · 对话即造专属 Mod · 10 套高审美主题工作台（Claude Desktop 专用）</strong></p>
-  <p>默认只照亮<strong>输入框对话框</strong>与<strong>运行中 / 等待审批任务</strong>，空闲会话保持克制安静 · <strong>在 Claude Code 对话中一句话生成并自动启用专属 Mod（免手动重载）</strong> · <strong>10 套 WCAG-AA 零告警精选风格</strong>（Apple 液态玻璃 · 博朗工业风 · 复古像素 · 瑞士国际主义亮色 · 荧光示波器终端 · 黑金月蚀 · 京都和纸亮色 · 北欧冰川玻璃 · Linear 棱镜 · 可选拓展包）</p>
+  <p><strong>PowerTools 侧边栏与对话框局部流光 · 常驻一键快捷栏 &amp; Create 编辑模式 · Bongo Cat 点击计数 Buddy · 默认低内存</strong></p>
+  <p>输入框上方常驻极简单行<strong>快捷栏</strong>（<code>✦ Aurora</code> · <code>✦ Create</code> · <code>● ON/OFF</code> · <code>✦ Buddy 拍打计数</code>，免敲命令一键直点）· <strong>PowerTools 风格多任务侧边栏底部流光</strong> · <strong>对话一句话造专属 Mod 与双姿态可点击 Buddy</strong> · <strong>开箱默认 0px 模糊低内存模式</strong> · <strong>10 套 WCAG-AA 零告警风格</strong></p>
   <p>
     <a href="README.md">English</a> | <strong>简体中文</strong>
   </p>
   <p>
+    <img src="https://img.shields.io/badge/Version-v3.3.0-6366f1?style=flat-square" alt="v3.3.0" />
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
-    <img src="https://img.shields.io/badge/Styles-10%20WCAG--AA%20Presets-38bdf8?style=flat-square" alt="10 Presets" />
-    <img src="https://img.shields.io/badge/Tests-48%2F48%20Passing-10b981?style=flat-square" alt="Tests" />
+    <img src="https://img.shields.io/badge/Memory-默认低内存模式-14b8a6?style=flat-square" alt="默认低内存模式" />
+    <img src="https://img.shields.io/badge/Tests-48%2F48%20Passing-10b981?style=flat-square" alt="48/48 Tests Passing" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 </div>
 
 <p align="center">
   <a href="docs/v4/demo.mp4">
-    <img src="docs/v4/demo.gif" alt="Claude Aurora Mod v3.0 — 10 套设计风格切换、对话框与运行任务局部光影、以及对话实时生成自定义 Mod 演示" width="100%" />
+    <img src="docs/v4/demo.gif" alt="Claude Aurora Mod — 10 套设计风格切换、对话框与运行任务局部光影、以及对话实时生成自定义 Mod 演示" width="100%" />
   </a>
   <br />
   <sub>实时切换 Apple 液态玻璃、博朗工业风、复古像素、瑞士编辑部亮色、荧光示波器、黑金月蚀与京都和纸亮色，演示局部光影区域切换与对话即造 Mod 自动生效（点击查看 <a href="docs/v4/demo.mp4">1120p 高清 MP4</a>）</sub>
@@ -25,90 +26,118 @@
 
 ---
 
-## 1. 可选局部光影区域 — 一眼看清哪些任务在跑、哪些已完成
+## 1. 免敲命令常驻快捷栏 &amp; 全局 Turn ON / Turn OFF 开关
 
-不同于把整个窗口糊满流光、干扰代码阅读的传统皮肤，**Claude Aurora Mod** 采用与 `agy-powertools` 一致的高信噪比设计：**只照亮你选定的关键交互区域**，让你一眼区分正在执行的任务、等待审批的节点以及已经安静结束的空闲会话。
+不用每次都手动输入 `/aurora` 才能改设置！面板收起时，输入框上方常驻一行极简按钮，全程鼠标直点：
+
+- **`[✦ Aurora]`** — 一键展开 / 收起完整工作台（预设、光影区域、流光、玻璃、速度、省电）。
+- **`[✦ Create]`** — 一键直达可视化 **Create / Edit 创作模式**（选基底、点色板实时改色、切伙伴、一键保存）。
+- **`[● ON]` / `[○ Aurora OFF · Turn On]`** — **全局总开关**（也支持 `/aurora off` / `/aurora on`）：
+  - 点击关闭后立即调用 `$.theme.clear()` 恢复 Claude Desktop 原生外观，清空全部缓存并跳过所有 Hook 与 Backdrop 渲染（**零后台内存与 CPU 开销**），仅保留一个极简 `[○ Aurora OFF · Turn On]` 按钮；
+  - 随时一键重新开启，无损恢复先前配置，开关状态跨重启持久化。
+- **`[✦ <Buddy> · Tap N]`** — 启用任意伙伴时自动出现，随时鼠标点击拍打并计数。
+
+---
+
+## 2. PowerTools 风格侧边栏多任务流光 &amp; 可选局部光影区域
+
+不同于把整个窗口糊满流光、干扰阅读的传统皮肤，**Claude Aurora Mod** 采用与 `agy-powertools` 一致的高信噪比设计：**只照亮你选定的底部对话框与侧边栏运行中任务**，空闲会话保持完全安静。
 
 <p align="center">
   <img src="docs/v4/glow-zones.gif" alt="局部光影区域切换演示：对话框+任务、仅对话框、仅运行任务、全局外框、等待审批琥珀光、报错绯红警示与静默关闭" width="92%" />
 </p>
 
+- **PowerTools 多任务侧边栏底部流光扫边**：根据当前活跃主任务与并行子 Agent（`agent.spawn`）数量，动态在左侧渲染 **1–3 张堆叠卡片**；每张运行中卡片底部带有**多色极光扫边灯条 + 仅向卡片内部上方漫射的半椭圆柔光晕**（多任务自动错峰扫光），等待审批切为琥珀金光晕，报错切为绯红警示。
+- **实时步数与子任务徽章**：输入框上方同步展示活跃任务步数与并行子任务数（如 `● Main Dialog [RUNNING · Bash · 14 steps · 2 sub]`）。
+
 | 光影区域 (`glowZone`) | 发光位置 | 适用场景 |
 | --- | --- | --- |
-| **`composer-tasks`** *(默认)* | **底部输入框对话框** + **运行中 / 等待审批任务条** | 日常主力：焦点清晰、其余区域保持克制高级 |
+| **`composer-tasks`** *(默认)* | **底部输入框对话框** + **PowerTools 侧边栏运行/待审批卡片** | 日常主力：焦点清晰、其余区域保持克制高级 |
 | **`composer`** | 仅照亮**对话框边框** | 专注对话与代码阅读，零多余干扰 |
-| **`tasks`** | 仅照亮**运行中 / 等待审批任务**指示器 | 并行跑多个后台子任务时，一眼扫清进度 |
+| **`tasks`** | 仅照亮**侧边栏运行中 / 待审批任务** | 并行跑多个后台子任务时，一眼扫清进度 |
 | **`frame`** | 极细窗口外框微光 | 轻量氛围状态提示 |
-| **`all`** | 对话框 + 运行任务 + 外框流光全开 | 多屏 / 展示模式 |
-| **`off`** | 关闭动态流光（保留纯静态配色与磨砂玻璃） | 极致专注 / 省电模式 |
-
-- **实时多任务与子 Agent 追踪 (`agent.spawn`)**：自动在输入框上方渲染实时状态条，清晰区分 **● RUNNING（运行中主题流光）**、**◐ WAITING（等待审批琥珀双环脉动）**、**✕ ERROR（报错绯红警示）** 与安静无光的 **IDLE / DONE** 线程。
+| **`all`** | 对话框 + 侧边栏任务 + 外框流光全开 | 多屏 / 展示模式 |
+| **`off`** | 关闭动态流光（保留纯静态配色） | 极致专注 / 省电模式 |
 
 ---
 
-## 2. 在 Claude Code 对话中一句话生成并自动启用专属 Mod（零手动重载）
+## 3. 可视化 `✦ Create` 模式 + 对话一句话造专属 Mod &amp; 自定义可点击 Buddy
 
-直接在 Claude Desktop / Claude Code 对话里用中文或英文说出你想要的外观或微调需求 —— **无需手写 JSON、无需手动敲 `/aurora reload`、更无需重启客户端，当前会话直接热生效**：
+无论是**鼠标点选微调**，还是**在聊天框直接用中文/英文描述想要的样式和专属伙伴**，都能即刻生成并自动生效（免手动 `/aurora reload`、免重启）：
 
 <p align="center">
   <img src="docs/v4/chat-builder.gif" alt="在 Claude Code 对话中一句话生成自定义主题、自动通过 WCAG AA 校验并通过 .activate.json 即刻热启用" width="92%" />
 </p>
 
-- **自然语言一句话定制完整主题**：
-  > *"帮我做一个赛博雨夜青紫双色呼吸光 mod，只照亮对话框和运行中的任务，现在直接启用。"*
-  > *"做一个温暖钛白瑞士网格亮色主题，信号橙单轨对话框流光，立即应用。"*
-- **会话内随口微调当前效果（`configPatch` 免建新文件）**：
-  > *"只让运行中的任务发光，动画速度调慢到 calm。"*
-- **自动热启用底层机制（`.activate.json` 桥接）**：
-  1. 内置 **`create-aurora-theme`** 技能自动识别任何语言的外观定制请求，设计明/暗色盘、局部发光区域 `glowZone`、流光几何与可选安全矢量 `customSvg`。
-  2. 写入激活信号前，自动调用零依赖校验器 **`scripts/validate-theme.mjs`**（复用 `make-colors.js` 与 Desktop SVG 沙箱规则），确保 **WCAG AA 对比度 0 告警**且 SVG 100% 安全合规。
-  3. 写入 `~/.claude/aurora-themes/<id>.json` 并原子更新 `~/.claude/aurora-themes/.activate.json`（携带毫秒时间戳 `ts`）。
-  4. 插件在 `tool.call`、`turn.complete` 与 `session.start` 自动检测时间戳水位线，免手动操作即刻刷新主题、持久化到 `$.store` 并弹出确认提示（`Applied custom mod: <名称>`）。
+- **可视化点选创作（点击常驻 `[✦ Create]` 或输入 `/aurora create`）**：
+  - 一键选基底风格（Apple / Industrial / Pixel / Swiss / Phosphor / Nordic）、点击 7 色实时色板即刻预览改色、自由混搭 `Zone`/`Beam`/`Style`/`Buddy`/`Glass`、点 **`✦ Surprise Mix`** 抽随机灵感，点击 **`Save Mod`** 直接保存为 `~/.claude/aurora-themes/my-aurora-N.json` 并激活。
+- **对话造专属 Mod + 双姿态可点击矢量 Buddy（`customBuddy`）**：
+  - 定制整体风格：*"帮我做一个赛博雨夜青紫双色呼吸光 mod，只照亮对话框和运行中的任务，现在直接启用。"*
+  - 定制专属可点击伙伴：*"帮我画一只招财猫 / 柴犬可点击 Buddy，再配一套暖金暗色流光 Mod 并立刻启用。"*
+  - 内置 `create-aurora-theme` 技能自动调用 **`scripts/validate-theme.mjs`** 校验 WCAG AA 对比度（0 问题）与 SVG 安全白名单，写入 `~/.claude/aurora-themes/<id>.json` + `.activate.json`，当前会话**即刻热生效**并弹出提示。
 
 ---
 
-## 3. 10 套大师级精选设计风格（极简玻璃 / 工业硬件 / 瑞士亮色 / 示波器 / 像素）
+## 4. 类 Steam Bongo Cat 点击动作特效 &amp; 持久化 LED 计数器
+
+开启任意伙伴（内置 **`Bongo Cat`**、**`Gengar`**、**`Pikachu`**、**`Umbreon`**、**`Eevee`**，或你用对话生成的 **`customBuddy`** 自定义双姿态矢量伙伴），即可像 Steam 的 **Bongo Cat** 一样互动：
+
+- **鼠标连点 + 编码节奏联跳**：直接点击输入框上方常驻的 **`[✦ Bongo Cat · Tap N]`** 按钮（或运行 `/aurora bongo` / `/aurora tap`），并且每轮开始干活时 Buddy 也会自动随节奏联跳 +1。
+- **全伙伴弹跳拍打特效**：弹性缩放弹跳、左右交替拍桌动作（自定义伙伴支持 `svg` / `tapSvg` 双姿态切换）、扩散冲击波纹与浮现 **`✦ +1`** 星芒。
+- **纯矢量 7 段 LED 计数器**：直接显示在右下角 Buddy 下方（如 `🐾 0042`），纯矢量路径绘制零字体依赖（macOS / Windows / Linux 永不乱码），计数通过 `$.store` 持久化（可用 `/aurora tap reset` 清零）。
+
+---
+
+## 5. 10 套大师级精选风格 + 官方矢量 Logo 示例库（`examples/`）
 
 100% 基于 **Claude Code 官方 Function Hooks &amp; `Backdrop` API** 打造（零 `<script>`、纯 CSS 硬件加速、全部 10 套预设通过 WCAG AA 对比度 0 问题校验、完整支持 `prefers-reduced-motion`）：
 
 | | | |
 | :---: | :---: | :---: |
-| <img src="docs/v4/apple-glass.gif" alt="Apple Liquid Glass" width="100%" /><br />**◉ Apple Liquid Glass**（默认 · 苹果液态玻璃）<br /><sub>深空钛灰毛玻璃 · Siri 棱镜流体边框光</sub> | <img src="docs/v4/braun-industrial.gif" alt="Braun Industrial" width="100%" /><br />**▣ Braun Industrial**（博朗 / TE 工业硬件风）<br /><sub>哑光炭黑金属 · 游标工程刻度 · 安全橙步进 LED</sub> | <img src="docs/v4/pixel-craft.gif" alt="Retro Pixel Craft" width="100%" /><br />**▦ Retro Pixel Craft**（复古 8-Bit 像素风）<br /><sub>锐利像素天际线 · 翡翠像素块步进跑马光</sub> |
+| <img src="docs/v4/apple-glass.gif" alt="Apple Liquid Glass" width="100%" /><br />**◉ Apple Liquid Glass**（默认 · 苹果液态玻璃）<br /><sub>深空钛灰玻璃 · Siri 棱镜流体边框光</sub> | <img src="docs/v4/braun-industrial.gif" alt="Braun Industrial" width="100%" /><br />**▣ Braun Industrial**（博朗 / TE 工业硬件风）<br /><sub>哑光炭黑金属 · 游标工程刻度 · 安全橙步进 LED</sub> | <img src="docs/v4/pixel-craft.gif" alt="Retro Pixel Craft" width="100%" /><br />**▦ Retro Pixel Craft**（复古 8-Bit 像素风）<br /><sub>锐利像素天际线 · 翡翠像素块步进跑马光</sub> |
 | <img src="docs/v4/swiss-bauhaus.gif" alt="Swiss Editorial Light" width="100%" /><br />**⊞ Swiss Editorial Light**（瑞士国际主义亮色）<br /><sub>温润典藏网格纸 · 极细排版标尺 · 朱红精准信号</sub> | <img src="docs/v4/crt-phosphor.gif" alt="Phosphor Terminal" width="100%" /><br />**▸ Phosphor Terminal**（复古荧光示波器终端）<br /><sub>精密示波器刻度网格 · 琥珀/翠绿荧光扫描轨迹</sub> | <img src="docs/v4/obsidian-eclipse.gif" alt="Obsidian Eclipse" width="100%" /><br />**☾ Obsidian Eclipse**（静奢黑金日蚀）<br /><sub>香槟鎏金日蚀弧光 · 克制高级暗色丝绒质感</sub> |
 | <img src="docs/v4/kyoto-paper.gif" alt="Kyoto Washi Light" width="100%" /><br />**❀ Kyoto Washi Light**（京都和纸亮色）<br /><sub>日光白瓷和纸 · 水墨晕染樱粉丝绸微光</sub> | <img src="docs/v4/nordic-frost.gif" alt="Nordic Glacier Glass" width="100%" /><br />**❖ Nordic Glacier Glass**（北欧冰川毛玻璃）<br /><sub>极地灰蓝雾面玻璃 · 冰晶折射极静流光</sub> | <img src="docs/v4/linear-cyber.gif" alt="Linear Prism" width="100%" /><br />**◆ Linear Prism**（Linear 极客棱镜）<br /><sub>紫靛精密等轴网格 · 锐利双轨开发者流光</sub> |
 
-> **可选第 10 套拓展包（`pokemon-volt`）**：上方全部 9 套主力设计风格默认 `core: "none"`、`companion: "none"`（完全不含任何动漫元素）。喜欢彩蛋挂件的用户可通过 `/aurora pokemon` 按需开启第 10 套可选包 **Pokémon Celestial**。
+> **可选第 10 套拓展包（`pokemon-volt`）**：上方全部 9 套主力设计风格默认 `core: "none"`、`companion: "none"`（完全不含动漫元素）。可通过 `/aurora pokemon` 按需开启第 10 套可选包 **Pokémon Celestial**。
+
+### 开箱即用的自定义矢量 Logo 示例（[`examples/`](examples/)）
+复制到 `~/.claude/aurora-themes/` 后执行 `/aurora reload`，或直接 `/aurora import <json>` 导入：
+- **[`examples/doubao-prism.json`](examples/doubao-prism.json)** — **豆包 · Doubao Prism**（豆包官方三色矢量标精准同心居中于旋转液态光环 + 薄荷青/电光蓝紫局部流光）
+- **[`examples/deepseek-abyss.json`](examples/deepseek-abyss.json)** — **DeepSeek · Abyss Whale**（DeepSeek 官方 `#4D6BFE` 蓝鲸矢量标居中悬浮于深海声呐光晕与极地冰川之上）
+- **[`examples/lucario-aura.json`](examples/lucario-aura.json)** — **Lucario Wave Aura**（深钴蓝赛博流光自定义主题）
 
 ---
 
-## 为什么选择 Claude Aurora Mod？
+## 6. 默认低内存架构 &amp; Claude Code `2.1.335+` 适配
 
-| 维度 | 传统整包主题皮肤 | **Claude Aurora Mod (`aurora-studio` v3.0)** |
-| --- | --- | --- |
-| **光影信噪比** | 整窗静态换皮或全屏泛光，无法区分任务状态 | **6 档局部光影区域（`composer-tasks` / `composer` / `tasks` / `frame` / `all` / `off`）** + 实时 **运行中 / 待审批 / 报错 / 空闲** 子任务状态条 |
-| **对话即造 Mod** | 需手改配置文件并手动重载或重启 | **一句话自然语言定制 + `.activate.json` 会话内自动热启用** + `validate-theme.mjs` 自动对比度与安全校验 |
-| **设计审美跨度** | 单一画风或简单改色 | **10 套跨流派精调预设**：苹果液态玻璃、博朗工业、瑞士排版亮色、荧光示波器、复古像素、北欧冰川、京都和纸等 |
-| **官方架构 &amp; 跨平台** | 依赖非官方注入，升级易失效且常不支持 Linux | **100% 官方 Function Hooks &amp; `Backdrop` API**，原生支持 **macOS / Windows / Linux**，通过 `--strict --profile directory` 0 告警校验 |
-| **模块化混搭自由度** | 整包绑定切换 | **8 维独立自由混搭**：10 套预设 × 6 种光影区域 × 11 种流光引擎 × 10 种背景氛围 × 磨砂模糊/透明度 × 动画速度 × Hex 改色 + 安全过滤 `customSvg` |
+针对长时间编码会话专门优化了 Electron GPU 显存与 JS 堆内存占用：
+
+- **默认低内存模式（`glassBlur: 0px` + `speed: 'calm'`）**：默认关闭会吃掉大量 GPU 临时纹理的全屏 `backdrop-filter` 高斯模糊，同时保留清晰的局部对话框与侧边栏流光。需要毛玻璃可随时点 `Glass` 或 `/aurora set blur 12`；需要极致 `0fps` 静默省电可点 `Eco` 或 `/aurora eco`（剥离全部 `@keyframes` 动画计时器）。
+- **零拷贝 64-bit 场景指纹 &amp; 4-entry LRU 调色板缓存**：切换光影区域、流光、模糊度或速度时跳过 OKLab 色域重算，且不再将 16 KB 自定义 SVG 序列化成巨型缓存键。
+- **轮次内 I/O 降低 ~75%**：`Read`/`Grep`/`Glob`/`LS`/`WebSearch` 等只读工具自动跳过磁盘探测；本地原子时间戳快路径减少 `$.store.get` IPC；面板关闭时懒加载 `customThemesAtom`；任务列表自动裁剪并限制上限为 6 条。
+- **全面适配 Claude Code `2.1.325 – 2.1.335+`**：注册 `session.stop` 自动释放缓存、兼容 `2.1.335+` `stopReason: 'interrupted'` / `interrupted` 中断事件，并通过 `claude plugin validate --strict --profile directory` **0 错误 0 告警**校验。
 
 ---
 
-## 一键安装到 Claude Desktop
+## 一键安装与更新
 
-> 环境要求：Claude Code `2.1.325+`（Claude Desktop 的 **Code** 标签页）。
+> 环境要求：Claude Code `2.1.325 – 2.1.335+`（Claude Desktop 的 **Code** 标签页）。
 
 ### 方式一：Claude Desktop 图形界面安装（最简单）
 
 1. 打开 **Claude Desktop** → **Settings → Plugins**
 2. 点击 **Add → Add marketplace**
 3. 输入仓库地址：`https://github.com/NingyuSUN/claude-aurora-mod.git`
-4. 安装 **`aurora-studio`**（**Claude Aurora Mod**），重启 Claude Desktop，在 Code 标签页发一条消息即刻生效！
+4. 安装 **`aurora-studio`**（**Claude Aurora Mod**），重启 Claude Desktop 后即可直接点击输入框上方的 **`[✦ Aurora]`** 快捷栏！
 
-### 方式二：命令行一键安装
+### 方式二：命令行一键安装 / 更新
 
 ```sh
 claude plugin marketplace add NingyuSUN/claude-aurora-mod
 claude plugin install aurora-studio@claude-aurora-mod
+
+# 已安装用户一键更新到 v3.3.0：
+claude plugin update aurora-studio@claude-aurora-mod
 ```
 
 ### 方式三：克隆后免安装直接体验
@@ -120,9 +149,9 @@ claude --plugin-dir ./claude-aurora-mod/mods/aurora-studio
 
 ---
 
-## `/aurora` 会话内工作台与命令大全
+## `/aurora` 命令大全
 
-所有修改通过 `$.store` 自动持久化，重启客户端不丢失：
+所有修改与 Buddy 拍打计数均通过 `$.store` 自动持久化，重启客户端不丢失：
 
 | 命令 | 作用 |
 | --- | --- |
@@ -140,19 +169,20 @@ claude --plugin-dir ./claude-aurora-mod/mods/aurora-studio
 | `/aurora test <状态>` | 实时预览四态光影：`working` / `tool` / `waiting` / `error` |
 | `/aurora export` | 导出单行分享口令 `/aurora import ...` |
 | `/aurora import <json>` | 一键导入配置 JSON 或完整自定义主题 JSON（如 [`examples/doubao-prism.json`](examples/doubao-prism.json)、[`examples/deepseek-abyss.json`](examples/deepseek-abyss.json)、[`examples/lucario-aura.json`](examples/lucario-aura.json)） |
-| `/aurora list` / `/aurora reset` | 查看当前配置与主题清单 / 一键恢复默认 Apple Liquid Glass |
+| `/aurora list` / `/aurora reset` | 查看当前配置与主题清单 / 一键恢复默认低内存 Apple Liquid Glass |
 
 <details>
 <summary><strong>展开查看 <code>/aurora set</code> 支持的全部自由度参数</strong></summary>
 
+- **`enabled`** *(别名 `power` / `on`)*：`on` | `off`
 - **`zone`** *(别名 `glow` / `glowZone` / `target`)*：`composer-tasks` | `composer` | `tasks` | `frame` | `all` | `off`
 - **`beam`**：`liquid` | `industrial` | `pixel` | `swiss` | `phosphor` | `frost` | `cyber` | `aurora` | `pulse` | `minimal` | `off`
 - **`sky`** *(背景氛围)*：`apple` | `industrial` | `pixel` | `swiss` | `phosphor` | `nordic` | `calm` | `cybergrid` | `aurora` | `starfall`
 - **`core`** *(可选拓展包)*：`none` | `pokeball` | `masterball` | `greatball` | `ultraball`
-- **`companion`** *(可选拓展包)*：`none` | `pikachu` | `umbreon` | `gengar` | `eevee`
-- **`speed`**：`calm` | `normal` | `hyper` | `still`（静止省电）
-- **`blur`**：`0`–`32`（磨砂模糊像素）
-- **`opacity`**：`0.20`–`0.88` 或 `20%`–`88%`（毛玻璃透明度）
+- **`companion`** *(别名 `buddy` / `pet`)*：`none` | `bongocat` | `pikachu` | `umbreon` | `gengar` | `eevee` | `custom`
+- **`speed`**：`calm`（默认低内存） | `normal` | `hyper` | `still`（0fps 静态省电）
+- **`blur`**：`0`–`32`（默认 `0` 节省 GPU 显存）
+- **`opacity`**：`0.20`–`0.88` 或 `20%`–`88%`
 - **`reactive`**：`on` | `off`（开关状态联动动画）
 - **自定义 Hex 配色**：`accent` / `beamPrimary` / `beamSecondary` / `waitingColor` / `surface` / `tint`（传 `#RRGGBB` 或 `clear` 清除）
 
@@ -181,4 +211,4 @@ uvx --with playwright python3 scripts/record-showcase.py
 
 ## License
 
-[MIT](LICENSE) — 社区开源 Mod，与 Anthropic、Apple、Braun 或 Nintendo / The Pokémon Company 无官方隶属关系。
+[MIT](LICENSE) — 社区开源 Mod，与 Anthropic、Apple、Braun、ByteDance、DeepSeek 或 Nintendo / The Pokémon Company 无官方隶属关系。
