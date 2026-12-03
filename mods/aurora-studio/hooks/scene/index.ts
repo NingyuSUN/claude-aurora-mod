@@ -1,0 +1,141 @@
+// Composable SVG Backdrop assembler for Claude Aurora Mod.
+// Combines Aesthetic Atmosphere (Apple / Industrial / Pixel / Eclipse / Linear / Sakura / Swiss / Phosphor /
+// Nordic / Pokémon), style-tailored beam engines (liquid / industrial / pixel / swiss / phosphor / frost / cyber / …),
+// Selectable Targeted Glow Zones (composer-tasks | composer | tasks | frame | all | off),
+// optional Energy Core, optional Anime Companion, and sanitized custom SVG overlays.
+
+import type { AtmosphereStyle, CustomThemeDef, Signal, ThemeConfig } from '../../types'
+import { DEFAULT_CONFIG, speedFactor } from '../config.js'
+import { resolveThemePreset, type ScenePalette } from '../presets.js'
+import { beams } from './beams.js'
+import { BALL, HEIGHT, PIKA, WIDTH, type Part, type SceneContext, type SceneMode } from './layout.js'
+import { companion } from './pikachu.js'
+import { pokeball } from './pokeball.js'
+import { sky } from './sky.js'
+import { burstSparks, motes } from './sparks.js'
+
+// Atmospheres that never receive floating anime motes
+const CRISP_ATMOSPHERES: readonly AtmosphereStyle[] = ['apple', 'industrial', 'calm', 'swiss', 'phosphor', 'nordic']
+
+export interface BuildSceneOptions {
+  mode?: SceneMode
+  burst?: number
+  config?: ThemeConfig
+  customThemes?: Record<string, CustomThemeDef>
+}
+
+function effectivePalette(base: ScenePalette, config: ThemeConfig): ScenePalette {
+  const cc = config.customColors
+  if (!cc) return base
+  return {
+    ...base,
+    ...(cc.beamPrimary ? { beamA: cc.beamPrimary } : {}),
+    ...(cc.beamSecondary ? { beamB: cc.beamSecondary } : {}),
+    ...(cc.waitingColor ? { waitMain: cc.waitingColor, waitSub: cc.waitingColor } : {}),
+    ...(cc.tint ? { glassTint: cc.tint } : {}),
+  }
+}
+
+export function buildScene(burstOrOptions?: number | BuildSceneOptions): string {
+  const opts: BuildSceneOptions = typeof burstOrOptions === 'number' ? { mode: 'waiting', burst: burstOrOptions } : (burstOrOptions ?? {})
+  const config = opts.config ?? DEFAULT_CONFIG
+  const rawMode: SceneMode = opts.mode ?? (opts.burst !== undefined ? 'waiting' : 'working')
+  const mode: SceneMode = config.reactive ? rawMode : 'working'
+  const burst = mode === 'waiting' || mode === 'error' ? (opts.burst ?? 250025) : undefined
+
+  const resolved = resolveThemePreset(config.preset, opts.customThemes)
+  const palette = effectivePalette(resolved.scene, config)
+  const scale = speedFactor(config.speed)
+
+  const ctx: SceneContext = { mode, palette, speedScale: scale }
+
+  const skyPart = sky(ctx, config.atmosphere)
+  const beamPart = beams(ctx, config.beamStyle, config.glowZone)
+  const ballPart = pokeball(ctx, config.core)
+  const buddyPart = companion(ctx, config.companion)
+  // Keep clean minimalist / architectural atmospheres ultra-crisp without random floating motes
+  const useMotes = !CRISP_ATMOSPHERES.includes(config.atmosphere)
+  const motesPart = useMotes ? motes(14, palette, scale) : { defs: '', css: '', animated: [], svg: '' }
+  const burstPart: Part[] =
+    burst !== undefined && scale > 0 && config.core !== 'none'
+      ? [burstSparks(burst, palette, scale, mode === 'error' ? 'error' : 'waiting')]
+      : []
+
+  const parts = [skyPart, beamPart, ballPart, buddyPart, motesPart, ...burstPart]
+  const animatedSelectors = [...new Set(parts.flatMap(p => p.animated))]
+  const customOverlay = resolved.custom?.customSvg ? `<g id="custom-theme-layer">${resolved.custom.customSvg}</g>` : ''
+
+  const skyCenter = mode === 'waiting' ? palette.skyWaitCenter : mode === 'error' ? palette.skyErrCenter : palette.skyCenter
+  const reducedBlock =
+    animatedSelectors.length > 0
+      ? `@media (prefers-reduced-motion: reduce) {\n    ${animatedSelectors.join(', ')} { animation: none; }\n    ${parts.map(p => p.still ?? '').join('')}\n  }`
+      : `@media (prefers-reduced-motion: reduce) { .aurora-still { opacity: 1; } }`
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="xMidYMid slice">
+<defs>
+  <radialGradient id="night-sky" gradientUnits="userSpaceOnUse" cx="1185" cy="420" r="1280">
+    <stop offset="0" stop-color="${skyCenter}"/>
+    <stop offset="0.45" stop-color="${palette.skyMid}"/>
+    <stop offset="1" stop-color="${palette.skyEdge}"/>
+  </radialGradient>
+  ${parts.map(p => p.defs).join('')}
+</defs>
+<style>
+  ${parts.map(p => p.css).join('\n  ')}
+  ${reducedBlock}
+</style>
+<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#night-sky)"/>
+${skyPart.svg}
+${motesPart.svg}
+${customOverlay}
+<g transform="translate(${BALL.x} ${BALL.y})">
+${ballPart.svg}
+${burstPart.map(p => p.svg).join('\n')}
+</g>
+<g transform="translate(${PIKA.x} ${PIKA.y})">
+${buddyPart.svg}
+</g>
+${beamPart.svg}
+</svg>`
+}
+
+function signalMode(signal: Signal): { mode: SceneMode; burst?: number } {
+  switch (signal.mode) {
+    case 'waiting':
+      return { mode: 'waiting', burst: signal.burst }
+    case 'error':
+      return { mode: 'error', burst: signal.burst }
+    case 'tool':
+      return { mode: 'tool' }
+    default:
+      return { mode: 'working' }
+  }
+}
+
+let cachedKey = ''
+let cachedSvg = ''
+
+export function sceneFor(signal: Signal, config: ThemeConfig = DEFAULT_CONFIG, customThemes?: Record<string, CustomThemeDef>): string {
+  const { mode, burst } = signalMode(signal)
+  const activeCustom = customThemes?.[config.preset]
+  const key = JSON.stringify([mode, burst ?? 0, config, activeCustom ?? null])
+  if (key !== cachedKey) {
+    cachedKey = key
+    cachedSvg = buildScene({ mode, burst, config, customThemes })
+  }
+  return cachedSvg
+}
+
+export function altFor(signal: Signal, config: ThemeConfig = DEFAULT_CONFIG, customThemes?: Record<string, CustomThemeDef>): string {
+  const { label } = resolveThemePreset(config.preset, customThemes)
+  switch (signal.mode) {
+    case 'waiting':
+      return `${label} (${config.glowZone}): amber pulse waiting for your approval`
+    case 'error':
+      return `${label} (${config.glowZone}): crimson alert pulse`
+    case 'tool':
+      return `${label} (${config.glowZone}): overdrive beam while running ${signal.tool}`
+    default:
+      return `${label} (${config.glowZone}): active task & composer glow while Claude works`
+  }
+}

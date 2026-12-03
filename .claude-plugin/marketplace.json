@@ -1,18 +1,18 @@
 {
   "name": "claude-aurora-mod",
-  "description": "Claude Aurora Mod — Agy-Powertools style targeted dialog & running-task glow and multi-style Theme Studio for Claude Desktop (Apple Liquid Glass, Braun Industrial, Retro Pixel, Obsidian Gold, Linear Prism, Kyoto Washi Light & optional Pokémon pack).",
+  "description": "Targeted dialog and running-task glow for Claude Desktop, with a multi-style Theme Studio. Build custom mods in chat and apply them instantly through .activate.json. Includes an optional Pokémon pack.",
   "owner": {
     "name": "NingyuSUN"
   },
   "plugins": [
     {
-      "name": "pokemon-aurora",
-      "description": "Claude Aurora Mod — Targeted dialog & running-task glow engine and 7-style Theme Studio for Claude Desktop: Apple Liquid Glass, Braun Industrial, Retro Pixel Craft, Obsidian Eclipse, Linear Prism, Kyoto Washi Light, plus an optional Pokémon anime pack. Selectable glow zones (composer-tasks, composer, tasks, frame, all, off), live subagent task tracker, 8 mixable layers, /aurora switcher strip & AI theme creator.",
-      "version": "2.0.0",
-      "source": "./mods/pokemon-aurora",
+      "name": "aurora-studio",
+      "description": "Claude Aurora Mod — Targeted dialog and running-task glow for Claude Desktop, with a multi-style Theme Studio. Build custom mods in chat and apply them instantly through .activate.json. Includes an optional Pokémon pack.",
+      "version": "3.0.0",
+      "source": "./mods/aurora-studio",
       "category": "Themes (Desktop app)",
       "tags": [
-        "claude-mod",
+        "aurora-studio",
         "theme",
         "desktop",
         "aurora",
@@ -21,7 +21,8 @@
         "apple-glass",
         "industrial",
         "pixel",
-        "studio"
+        "studio",
+        "chat-to-mod"
       ]
     }
   ]
