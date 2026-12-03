@@ -52,10 +52,19 @@ export const DEFAULT_CONFIG: ThemeConfig = {
   core: 'none',
   companion: 'none',
   atmosphere: 'apple',
-  glassBlur: 20,
+  glassBlur: 12,
   glassOpacity: 0.62,
   speed: 'normal',
   reactive: true,
+}
+
+export const ECO_PRESET_OVERRIDES: Pick<ThemeConfig, 'glassBlur' | 'glassOpacity' | 'speed' | 'core' | 'companion' | 'glowZone'> = {
+  glassBlur: 0,
+  glassOpacity: 0.72,
+  speed: 'still',
+  core: 'none',
+  companion: 'none',
+  glowZone: 'composer-tasks',
 }
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/
@@ -478,10 +487,10 @@ export function cycleValue<T>(list: readonly T[], current: T): T {
 }
 
 export const GLASS_STEPS: readonly { blur: number; opacity: number; tag: string }[] = [
-  { blur: 10, opacity: 0.44, tag: 'Clear' },
-  { blur: 16, opacity: 0.56, tag: 'Balanced' },
-  { blur: 20, opacity: 0.62, tag: 'Frosted' },
-  { blur: 24, opacity: 0.74, tag: 'Deep' },
+  { blur: 0, opacity: 0.72, tag: 'Eco' },
+  { blur: 6, opacity: 0.52, tag: 'Crisp' },
+  { blur: 12, opacity: 0.62, tag: 'Balanced' },
+  { blur: 16, opacity: 0.7, tag: 'Frosted' },
 ]
 
 export function nextGlassStep(current: ThemeConfig): { blur: number; opacity: number; tag: string } {

@@ -3,6 +3,11 @@
 // Nordic / Pokémon), style-tailored beam engines (liquid / industrial / pixel / swiss / phosphor / frost / cyber / …),
 // Selectable Targeted Glow Zones (composer-tasks | composer | tasks | frame | all | off),
 // optional Energy Core, optional Anime Companion, and sanitized custom SVG overlays.
+//
+// Performance & Memory:
+// - Uses a zero-allocation dual-32-bit FNV-1a fingerprint instead of serializing 16KB custom SVGs into cache keys.
+// - Emits zero @keyframes / animation timers in `still` (Eco) mode so Chromium's GPU compositor stays idle at 0 fps.
+// - Exposes `clearSceneCache()` for clean session.stop teardown.
 
 import type { AtmosphereStyle, CustomThemeDef, Signal, ThemeConfig } from '../../types'
 import { DEFAULT_CONFIG, speedFactor } from '../config.js'
@@ -36,6 +41,13 @@ function effectivePalette(base: ScenePalette, config: ThemeConfig): ScenePalette
   }
 }
 
+function compactCss(css: string): string {
+  return css
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/\n{2,}/g, '\n')
+    .trim()
+}
+
 export function buildScene(burstOrOptions?: number | BuildSceneOptions): string {
   const opts: BuildSceneOptions = typeof burstOrOptions === 'number' ? { mode: 'waiting', burst: burstOrOptions } : (burstOrOptions ?? {})
   const config = opts.config ?? DEFAULT_CONFIG
@@ -54,49 +66,37 @@ export function buildScene(burstOrOptions?: number | BuildSceneOptions): string 
   const ballPart = pokeball(ctx, config.core)
   const buddyPart = companion(ctx, config.companion)
   // Keep clean minimalist / architectural atmospheres ultra-crisp without random floating motes
-  const useMotes = !CRISP_ATMOSPHERES.includes(config.atmosphere)
-  const motesPart = useMotes ? motes(14, palette, scale) : { defs: '', css: '', animated: [], svg: '' }
+  const useMotes = scale > 0 && !CRISP_ATMOSPHERES.includes(config.atmosphere)
+  const motesPart = useMotes ? motes(12, palette, scale) : { defs: '', css: '', animated: [], svg: '' }
   const burstPart: Part[] =
     burst !== undefined && scale > 0 && config.core !== 'none'
       ? [burstSparks(burst, palette, scale, mode === 'error' ? 'error' : 'waiting')]
       : []
 
   const parts = [skyPart, beamPart, ballPart, buddyPart, motesPart, ...burstPart]
-  const animatedSelectors = [...new Set(parts.flatMap(p => p.animated))]
+  const animatedSelectors = scale > 0 ? [...new Set(parts.flatMap(p => p.animated))] : []
   const customOverlay = resolved.custom?.customSvg ? `<g id="custom-theme-layer">${resolved.custom.customSvg}</g>` : ''
 
   const skyCenter = mode === 'waiting' ? palette.skyWaitCenter : mode === 'error' ? palette.skyErrCenter : palette.skyCenter
   const reducedBlock =
     animatedSelectors.length > 0
-      ? `@media (prefers-reduced-motion: reduce) {\n    ${animatedSelectors.join(', ')} { animation: none; }\n    ${parts.map(p => p.still ?? '').join('')}\n  }`
-      : `@media (prefers-reduced-motion: reduce) { .aurora-still { opacity: 1; } }`
+      ? `@media (prefers-reduced-motion: reduce){${animatedSelectors.join(',')}{animation:none}${parts.map(p => p.still ?? '').join('')}}`
+      : `@media (prefers-reduced-motion: reduce){.aurora-still{opacity:1}}`
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="xMidYMid slice">
-<defs>
-  <radialGradient id="night-sky" gradientUnits="userSpaceOnUse" cx="1185" cy="420" r="1280">
-    <stop offset="0" stop-color="${skyCenter}"/>
-    <stop offset="0.45" stop-color="${palette.skyMid}"/>
-    <stop offset="1" stop-color="${palette.skyEdge}"/>
-  </radialGradient>
-  ${parts.map(p => p.defs).join('')}
-</defs>
-<style>
-  ${parts.map(p => p.css).join('\n  ')}
-  ${reducedBlock}
-</style>
-<rect width="${WIDTH}" height="${HEIGHT}" fill="url(#night-sky)"/>
-${skyPart.svg}
-${motesPart.svg}
-${customOverlay}
-<g transform="translate(${BALL.x} ${BALL.y})">
-${ballPart.svg}
-${burstPart.map(p => p.svg).join('\n')}
-</g>
-<g transform="translate(${PIKA.x} ${PIKA.y})">
-${buddyPart.svg}
-</g>
-${beamPart.svg}
-</svg>`
+  // In `still` (Eco) mode, omit CSS animation rules so Chromium registers 0 animation timers.
+  const styleBody =
+    scale > 0
+      ? compactCss(`${parts.map(p => p.css).filter(Boolean).join('\n')}\n${reducedBlock}`)
+      : reducedBlock
+
+  const defsBody = parts.map(p => p.defs).filter(Boolean).join('')
+  const ballSvg =
+    ballPart.svg || burstPart.length > 0
+      ? `<g transform="translate(${BALL.x} ${BALL.y})">${ballPart.svg}${burstPart.map(p => p.svg).join('')}</g>`
+      : ''
+  const buddySvg = buddyPart.svg ? `<g transform="translate(${PIKA.x} ${PIKA.y})">${buddyPart.svg}</g>` : ''
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="night-sky" gradientUnits="userSpaceOnUse" cx="1185" cy="420" r="1280"><stop offset="0" stop-color="${skyCenter}"/><stop offset="0.45" stop-color="${palette.skyMid}"/><stop offset="1" stop-color="${palette.skyEdge}"/></radialGradient>${defsBody}</defs><style>${styleBody}</style><rect width="${WIDTH}" height="${HEIGHT}" fill="url(#night-sky)"/>${skyPart.svg}${motesPart.svg}${customOverlay}${ballSvg}${buddySvg}${beamPart.svg}</svg>`
 }
 
 function signalMode(signal: Signal): { mode: SceneMode; burst?: number } {
@@ -112,13 +112,49 @@ function signalMode(signal: Signal): { mode: SceneMode; burst?: number } {
   }
 }
 
+// Dual 32-bit FNV-1a hash (64-bit collision resistance, zero string allocation).
+function hashString(s: string): string {
+  let h1 = 0x811c9dc5
+  let h2 = 0x9e3779b9
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i)
+    h1 = Math.imul(h1 ^ c, 0x01000193)
+    h2 = Math.imul(h2 ^ ((c + i) & 0xffff), 0x85ebca6b)
+  }
+  return `${(h1 >>> 0).toString(36)}:${(h2 >>> 0).toString(36)}:${s.length}`
+}
+
+function hashRecord(rec?: Readonly<Record<string, string | undefined>>): string {
+  if (!rec) return ''
+  let out = ''
+  for (const k of Object.keys(rec)) {
+    const v = rec[k]
+    if (v !== undefined) out += `${k}=${v};`
+  }
+  return out
+}
+
+function sceneCacheKey(mode: SceneMode, burst: number, config: ThemeConfig, activeCustom?: CustomThemeDef): string {
+  const cc = config.customColors ? hashRecord(config.customColors as Record<string, string | undefined>) : ''
+  const customPart = activeCustom
+    ? `${activeCustom.id}|${activeCustom.basePreset ?? ''}|${activeCustom.mode ?? ''}|${hashRecord(activeCustom.sceneColors)}|${activeCustom.customSvg ? hashString(activeCustom.customSvg) : ''}`
+    : ''
+  return `${mode}|${burst}|${config.preset}|${config.glowZone}|${config.beamStyle}|${config.core}|${config.companion}|${config.atmosphere}|${config.speed}|${config.reactive ? 1 : 0}|${cc}|${customPart}`
+}
+
 let cachedKey = ''
 let cachedSvg = ''
+
+/** Releases the cached Backdrop SVG string (called on session.stop). */
+export function clearSceneCache(): void {
+  cachedKey = ''
+  cachedSvg = ''
+}
 
 export function sceneFor(signal: Signal, config: ThemeConfig = DEFAULT_CONFIG, customThemes?: Record<string, CustomThemeDef>): string {
   const { mode, burst } = signalMode(signal)
   const activeCustom = customThemes?.[config.preset]
-  const key = JSON.stringify([mode, burst ?? 0, config, activeCustom ?? null])
+  const key = sceneCacheKey(mode, burst ?? 0, config, activeCustom)
   if (key !== cachedKey) {
     cachedKey = key
     cachedSvg = buildScene({ mode, burst, config, customThemes })

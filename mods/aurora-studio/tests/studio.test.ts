@@ -978,3 +978,39 @@ test('theme validator API and CLI runner enforce WCAG AA contrast, preset reserv
     expect(badSvg.stderr).toContain('customSvg:')
   }
 })
+
+test('performance & Claude Code 2.1.335+ compat: /aurora eco strips animations, read-only tools skip disk probes, and session.stop + interrupted turns work cleanly', async ($, on) => {
+  const h = activationSession($, on)
+  on('session.stop', () => ({ isTurnRunning: false }))
+  await h.start()
+
+  // 1. Read-only tools (Read/Grep/Glob) must NOT read ~/.claude/aurora-themes/.activate.json mid-turn
+  const readsBefore = h.reads.filter(p => p.endsWith('/.activate.json')).length
+  await $.tool.call({ tool: 'Read', file_path: '/work/a.ts' } as any)
+  await $.tool.call({ tool: 'Grep', pattern: 'foo' } as any)
+  await $.tool.call({ tool: 'Glob', pattern: '*.ts' } as any)
+  expect(h.reads.filter(p => p.endsWith('/.activate.json')).length).toBe(readsBefore)
+
+  // 2. /aurora eco enables 0px blur + still speed and strips all @keyframes from the Backdrop SVG
+  const ecoOn = await $.command.run({ command: 'aurora', args: 'eco' } as any)
+  expect(ecoOn.text).toContain('Eco low-memory mode enabled')
+  expect(h.store.get('theme-config-v1').glassBlur).toBe(0)
+  expect(h.store.get('theme-config-v1').speed).toBe('still')
+  const ecoSvg = await h.svg()
+  expect(ecoSvg).not.toContain('@keyframes')
+  expect(ecoSvg).toContain('@media (prefers-reduced-motion: reduce)')
+
+  // 3. /aurora eco off restores preset defaults and motion
+  const ecoOff = await $.command.run({ command: 'aurora', args: 'eco off' } as any)
+  expect(ecoOff.text).toContain('Eco mode disabled')
+  expect(h.store.get('theme-config-v1').glassBlur).toBe(12)
+  expect(h.store.get('theme-config-v1').speed).toBe('normal')
+  expect(await h.svg()).toContain('@keyframes')
+
+  // 4. Claude Code 2.1.335+ interrupted turn field triggers crimson alert cleanly
+  await $.turn.complete({ turnId: 't-int', answer: '', durationMs: 4, isAborted: false, stopReason: 'interrupted', usage: null } as any)
+  expect(await h.svg()).toContain('#f43f5e')
+
+  // 5. session.stop hook runs cleanly to release caches
+  await ($.session as any).stop({ source: 'user', via: 'cli' })
+})

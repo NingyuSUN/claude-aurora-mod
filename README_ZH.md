@@ -7,10 +7,10 @@
     <a href="README.md">English</a> | <strong>简体中文</strong>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325+" />
+    <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Styles-10%20WCAG--AA%20Presets-38bdf8?style=flat-square" alt="10 Presets" />
-    <img src="https://img.shields.io/badge/Tests-27%2F27%20Passing-10b981?style=flat-square" alt="Tests" />
+    <img src="https://img.shields.io/badge/Tests-46%2F46%20Passing-10b981?style=flat-square" alt="Tests" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 </div>
@@ -126,7 +126,8 @@ claude --plugin-dir ./claude-aurora-mod/mods/aurora-studio
 
 | 命令 | 作用 |
 | --- | --- |
-| `/aurora` | 打开 / 关闭输入框上方的 **Aurora Studio 可视化切换条**（10 套风格直达、循环切 `Zone` 光影区域、流光与磨砂） |
+| `/aurora` | 打开 / 关闭输入框上方的 **Aurora Studio 可视化切换条**（10 套风格直达、循环切 `Zone` 光影区域、一键开 `Eco` 低内存模式、流光与磨砂） |
+| `/aurora eco [on\|off]` | 一键开关 **低内存省电模式**（`0px` 模糊、`0fps` 静态微光、零 CSS 动画计时器；支持别名 `lite` / `lowmem`） |
 | `/aurora make <想法>` | 对话式造 Mod 引导入口（支持别名 `create` / `build`）—— 也可以直接在聊天框对 Claude 说出想法！ |
 | `/aurora <风格>` | 秒切风格（支持简写：`apple` / `industrial` / `braun` / `pixel` / `swiss` / `phosphor` / `crt` / `obsidian` / `linear` / `kyoto` / `light` / `nordic` / `pokemon` 或自定义 ID） |
 | `/aurora set zone <区域>` | 指定局部发光区域：`composer-tasks` · `composer` · `tasks` · `frame` · `all` · `off` |
@@ -136,7 +137,7 @@ claude --plugin-dir ./claude-aurora-mod/mods/aurora-studio
 | `/aurora reload` | 手动重扫 `~/.claude/aurora-themes/*.json`（通过对话生成时由 `.activate.json` 自动触发，无需手动执行） |
 | `/aurora test <状态>` | 实时预览四态光影：`working` / `tool` / `waiting` / `error` |
 | `/aurora export` | 导出单行分享口令 `/aurora import ...` |
-| `/aurora import <json>` | 一键导入配置 JSON 或完整自定义主题 JSON（如 [`examples/lucario-aura.json`](examples/lucario-aura.json)） |
+| `/aurora import <json>` | 一键导入配置 JSON 或完整自定义主题 JSON（如 [`examples/doubao-prism.json`](examples/doubao-prism.json)、[`examples/deepseek-abyss.json`](examples/deepseek-abyss.json)、[`examples/lucario-aura.json`](examples/lucario-aura.json)） |
 | `/aurora list` / `/aurora reset` | 查看当前配置与主题清单 / 一键恢复默认 Apple Liquid Glass |
 
 <details>

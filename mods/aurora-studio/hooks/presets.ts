@@ -96,7 +96,7 @@ export const BUILTIN_PRESETS: readonly ThemePreset[] = [
       core: 'none',
       companion: 'none',
       atmosphere: 'apple',
-      glassBlur: 20,
+      glassBlur: 12,
       glassOpacity: 0.62,
     },
     ui: {
@@ -159,7 +159,7 @@ export const BUILTIN_PRESETS: readonly ThemePreset[] = [
       core: 'none',
       companion: 'none',
       atmosphere: 'industrial',
-      glassBlur: 14,
+      glassBlur: 8,
       glassOpacity: 0.68,
     },
     ui: {
@@ -222,7 +222,7 @@ export const BUILTIN_PRESETS: readonly ThemePreset[] = [
       core: 'none',
       companion: 'none',
       atmosphere: 'pixel',
-      glassBlur: 10,
+      glassBlur: 6,
       glassOpacity: 0.6,
     },
     ui: {
@@ -285,7 +285,7 @@ export const BUILTIN_PRESETS: readonly ThemePreset[] = [
       core: 'none',
       companion: 'none',
       atmosphere: 'calm',
-      glassBlur: 20,
+      glassBlur: 12,
       glassOpacity: 0.64,
     },
     ui: {
@@ -348,7 +348,7 @@ export const BUILTIN_PRESETS: readonly ThemePreset[] = [
       core: 'none',
       companion: 'none',
       atmosphere: 'cybergrid',
-      glassBlur: 18,
+      glassBlur: 10,
       glassOpacity: 0.62,
     },
     ui: {
@@ -411,7 +411,7 @@ export const BUILTIN_PRESETS: readonly ThemePreset[] = [
       core: 'none',
       companion: 'none',
       atmosphere: 'aurora',
-      glassBlur: 16,
+      glassBlur: 10,
       glassOpacity: 0.74,
     },
     ui: {
@@ -474,7 +474,7 @@ export const BUILTIN_PRESETS: readonly ThemePreset[] = [
       core: 'none',
       companion: 'none',
       atmosphere: 'swiss',
-      glassBlur: 12,
+      glassBlur: 6,
       glassOpacity: 0.78,
     },
     ui: {
@@ -537,7 +537,7 @@ export const BUILTIN_PRESETS: readonly ThemePreset[] = [
       core: 'none',
       companion: 'none',
       atmosphere: 'phosphor',
-      glassBlur: 12,
+      glassBlur: 6,
       glassOpacity: 0.7,
     },
     ui: {
@@ -600,7 +600,7 @@ export const BUILTIN_PRESETS: readonly ThemePreset[] = [
       core: 'none',
       companion: 'none',
       atmosphere: 'nordic',
-      glassBlur: 24,
+      glassBlur: 12,
       glassOpacity: 0.6,
     },
     ui: {
@@ -663,7 +663,7 @@ export const BUILTIN_PRESETS: readonly ThemePreset[] = [
       core: 'pokeball',
       companion: 'pikachu',
       atmosphere: 'aurora',
-      glassBlur: 16,
+      glassBlur: 10,
       glassOpacity: 0.56,
     },
     ui: {

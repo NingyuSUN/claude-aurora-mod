@@ -1,5 +1,6 @@
 // Desktop palette and translucent frosted-glass backdrop configuration builder.
-// Supports all 6 built-in presets (Dark + Light), user custom themes, and live custom hex overrides.
+// Supports all 10 built-in presets (Dark + Light), user custom themes, live custom hex overrides,
+// and a bounded 4-entry LRU palette cache so blur/zone/beam/speed changes skip OKLab recalculation.
 
 import type { ThemeSetArgs } from 'claude-code'
 
@@ -15,6 +16,36 @@ export interface BuiltLook {
   problems: string[]
   unpaintable?: string
   fellBackToBase: boolean
+}
+
+type MakeColorsResult = ReturnType<typeof makeColors>
+interface CachedPaletteEntry {
+  result: MakeColorsResult
+  fellBackToBase: boolean
+  scheme: 'dark' | 'light'
+}
+
+const PALETTE_CACHE_MAX = 4
+const paletteCache = new Map<string, CachedPaletteEntry>()
+
+/** Releases memoized palettes (called on session.stop so multi-tab Electron sessions stay lean). */
+export function clearLookCache(): void {
+  paletteCache.clear()
+}
+
+function paletteCacheKey(
+  label: string,
+  uiBase: ThemePreset,
+  mode: 'dark' | 'light',
+  custom?: CustomThemeDef,
+  config?: ThemeConfig,
+): string {
+  const accent = config?.customColors?.accent ?? ''
+  const surface = config?.customColors?.surface ?? ''
+  const customKey = custom
+    ? `${custom.id}|${custom.mode ?? ''}|${custom.roles ? Object.entries(custom.roles).map(([k, v]) => `${k}:${v}`).join(',') : ''}|${custom.surfaces ? Object.entries(custom.surfaces).map(([k, v]) => `${k}:${v}`).join(',') : ''}`
+    : ''
+  return `${label}|${uiBase.id}|${mode}|${accent}|${surface}|${customKey}`
 }
 
 function buildPaletteFor(
@@ -67,14 +98,23 @@ function buildPaletteFor(
   })
 }
 
-export function buildLook(
-  config: ThemeConfig = DEFAULT_CONFIG,
-  customThemes?: Record<string, CustomThemeDef>,
-): BuiltLook {
-  const { uiBase, custom, scene, mode, label } = resolveThemePreset(config.preset, customThemes)
-  const glassTint = config.customColors?.tint ?? scene.glassTint
+function getOrBuildPalette(
+  label: string,
+  uiBase: ThemePreset,
+  mode: 'dark' | 'light',
+  custom?: CustomThemeDef,
+  config?: ThemeConfig,
+): CachedPaletteEntry {
+  const key = paletteCacheKey(label, uiBase, mode, custom, config)
+  const hit = paletteCache.get(key)
+  if (hit) {
+    // Refresh LRU order
+    paletteCache.delete(key)
+    paletteCache.set(key, hit)
+    return hit
+  }
 
-  let result: ReturnType<typeof makeColors>
+  let result: MakeColorsResult
   let fellBackToBase = false
   try {
     result = buildPaletteFor(label, uiBase, mode, custom, config)
@@ -89,7 +129,28 @@ export function buildLook(
     fellBackToBase = true
   }
 
+  const entry: CachedPaletteEntry = {
+    result,
+    fellBackToBase,
+    scheme: fellBackToBase ? uiBase.mode : mode,
+  }
+  if (paletteCache.size >= PALETTE_CACHE_MAX) {
+    const oldest = paletteCache.keys().next().value
+    if (oldest !== undefined) paletteCache.delete(oldest)
+  }
+  paletteCache.set(key, entry)
+  return entry
+}
+
+export function buildLook(
+  config: ThemeConfig = DEFAULT_CONFIG,
+  customThemes?: Record<string, CustomThemeDef>,
+): BuiltLook {
+  const { uiBase, custom, scene, mode, label } = resolveThemePreset(config.preset, customThemes)
+  const glassTint = config.customColors?.tint ?? scene.glassTint
+  const { result, fellBackToBase, scheme } = getOrBuildPalette(label, uiBase, mode, custom, config)
   const unpaintable = result.problems.find(line => line.startsWith("Desktop won't paint"))
+
   return {
     look: {
       colors: result.theme,
@@ -101,7 +162,7 @@ export function buildLook(
           opacity: config.glassOpacity,
         },
       },
-      overrideColorScheme: fellBackToBase ? uiBase.mode : mode,
+      overrideColorScheme: scheme,
     },
     problems: result.problems,
     unpaintable,

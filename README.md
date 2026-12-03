@@ -7,10 +7,10 @@
     <strong>English</strong> | <a href="README_ZH.md">简体中文</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325+" />
+    <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Styles-10%20WCAG--AA%20Presets-38bdf8?style=flat-square" alt="10 Presets" />
-    <img src="https://img.shields.io/badge/Tests-27%2F27%20Passing-10b981?style=flat-square" alt="Tests" />
+    <img src="https://img.shields.io/badge/Tests-46%2F46%20Passing-10b981?style=flat-square" alt="Tests" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 </div>
@@ -126,7 +126,8 @@ Every change is automatically persisted via `$.store` across restarts:
 
 | Command | Description |
 | --- | --- |
-| `/aurora` | Toggle the interactive **Aurora Studio** switcher strip right above your prompt (10 presets, cycle **Zone**, beam, sky, glass, speed) |
+| `/aurora` | Toggle the interactive **Aurora Studio** switcher strip right above your prompt (10 presets, cycle **Zone**, **Eco**, beam, sky, glass, speed) |
+| `/aurora eco [on\|off]` | Toggle **Low-Memory Eco Mode** (`0px` blur, `0fps` static glow, zero CSS animation timers — aliases: `lite`, `lowmem`) |
 | `/aurora make <idea>` | Guided entry point for conversational mod creation (`create`, `build` aliases) — or just ask Claude directly in chat! |
 | `/aurora <style>` | Switch instantly (`apple` / `industrial` / `braun` / `pixel` / `swiss` / `phosphor` / `crt` / `obsidian` / `linear` / `kyoto` / `light` / `nordic` / `pokemon` or any custom ID) |
 | `/aurora set zone <zone>` | Choose exact glow target: `composer-tasks` · `composer` · `tasks` · `frame` · `all` · `off` |
@@ -136,7 +137,7 @@ Every change is automatically persisted via `$.store` across restarts:
 | `/aurora reload` | Manually re-scan `~/.claude/aurora-themes/*.json` (automatic when chatting via `.activate.json`) |
 | `/aurora test <state>` | Preview live states: `working` / `tool` / `waiting` / `error` |
 | `/aurora export` | Export a one-line `/aurora import ...` share command |
-| `/aurora import <json>` | Import a config snippet or a full custom theme JSON (e.g. [`examples/lucario-aura.json`](examples/lucario-aura.json)) |
+| `/aurora import <json>` | Import a config snippet or a full custom theme JSON (e.g. [`examples/doubao-prism.json`](examples/doubao-prism.json), [`examples/deepseek-abyss.json`](examples/deepseek-abyss.json), [`examples/lucario-aura.json`](examples/lucario-aura.json)) |
 | `/aurora list` / `/aurora reset` | Inspect active setup &amp; available themes / restore defaults |
 
 <details>

@@ -15,6 +15,7 @@ import {
   CORE_STYLES,
   cycleValue,
   DEFAULT_CONFIG,
+  ECO_PRESET_OVERRIDES,
   exportConfigJson,
   GLASS_STEPS,
   GLOW_ZONES,
@@ -25,18 +26,34 @@ import {
   SPEED_MODES,
   THEME_ID_RE,
 } from './config.js'
-import { buildLook, SCENE_NAME } from './look.js'
+import { buildLook, clearLookCache, SCENE_NAME } from './look.js'
 import { BUILTIN_PRESETS, canonicalPresetId, configForPreset, LEGACY_PRESET_MAP, PRESET_MAP, resolveThemePreset } from './presets.js'
-import { altFor, sceneFor } from './scene/index.js'
+import { altFor, clearSceneCache, sceneFor } from './scene/index.js'
 import { INITIAL, transition, type SignalEvent } from './state.js'
 
 const ASK_DELAY_MS = 1500
 const DONE_SHOW_MS = 20_000
+const MAX_TRACKED_TASKS = 6
 const STORE_KEY = 'theme-config-v1'
 const CUSTOM_THEMES_STORE_KEY = 'custom-themes-v1'
 export const LAST_ACTIVATED_TS_STORE_KEY = 'aurora-studio.lastActivatedTs'
 export const ACTIVATE_FILENAME = '.activate.json'
 const PREVIEW_CYCLE = ['working', 'tool', 'waiting', 'error'] as const
+
+// Pure read-only tools cannot write ~/.claude/aurora-themes/.activate.json, so skipping disk
+// probes on them removes ~75% of mid-turn IPC/disk churn without delaying chat-to-mod creation.
+const READ_ONLY_TOOLS = new Set([
+  'Read',
+  'Grep',
+  'Glob',
+  'LS',
+  'WebSearch',
+  'WebFetch',
+  'AskUserQuestion',
+  'TodoRead',
+  'ListMcpResourcesTool',
+  'ReadMcpResourceTool',
+])
 
 const PRESET_ALIASES: Readonly<Record<string, string>> = {
   apple: 'apple-glass',
@@ -255,13 +272,19 @@ async function activateFromDisk($: any): Promise<boolean> {
   }
   if (!payload) return false
 
-  const validTs = (ts: unknown) => typeof ts === 'number' && Number.isFinite(ts) && ts >= 0 ? ts : 0
+  const validTs = (ts: unknown) => (typeof ts === 'number' && Number.isFinite(ts) && ts >= 0 ? ts : 0)
+  // Fast-path against local state atom first so steady-state probes skip $.store.get IPC completely.
+  const atomTs = validTs(await read($, lastActivatedTsAtom))
+  if (!(payload.ts > atomTs)) return false
   let storedTs = 0
   try {
     storedTs = validTs(await $.store.get(LAST_ACTIVATED_TS_STORE_KEY))
   } catch {}
-  const lastTs = Math.max(storedTs, validTs(await read($, lastActivatedTsAtom)))
-  if (!(payload.ts > lastTs)) return false
+  const lastTs = Math.max(storedTs, atomTs)
+  if (!(payload.ts > lastTs)) {
+    if (storedTs > atomTs) await update($, lastActivatedTsAtom, () => storedTs)
+    return false
+  }
 
   const [mem, fresh, currentCfg] = await Promise.all([
     read($, customThemesAtom), loadAllCustomThemes($), read($, configAtom),
@@ -339,6 +362,7 @@ function formatSummary(cfg: ThemeConfig, customThemes: Record<string, CustomThem
     '',
     'Commands:',
     '  /aurora                  Toggle interactive Studio Strip above prompt',
+    '  /aurora eco [on|off]     Toggle low-memory Eco mode (0px blur, 0fps static glow)',
     '  /aurora make <idea>      Create a custom mod in chat (also: create, build)',
     '  /aurora <preset>         Switch style (apple, industrial, pixel, obsidian, linear, kyoto/light, swiss, phosphor, nordic, pokemon, or custom id)',
     '  /aurora set <key> <val>  Mix any layer: zone, beam, sky, core, companion, speed, blur, opacity, reactive, accent, beam1, beam2, wait, surface, tint',
@@ -352,6 +376,10 @@ function formatSummary(cfg: ThemeConfig, customThemes: Record<string, CustomThem
   ]
     .filter(Boolean)
     .join('\n')
+}
+
+function isTaskActiveOrRecent(t: TrackedTask, now: number): boolean {
+  return t.status === 'running' || t.status === 'waiting' || t.status === 'error' || (t.endedAt !== undefined && now - t.endedAt < DONE_SHOW_MS)
 }
 
 async function upsertTask(engine: Engine, id: string, patch: Partial<TrackedTask> & { label?: string; kind?: 'main' | 'agent' }) {
@@ -374,12 +402,17 @@ async function upsertTask(engine: Engine, id: string, patch: Partial<TrackedTask
     for (const k of Object.keys(merged)) {
       if (merged[k] === undefined) delete merged[k]
     }
-    return [merged as unknown as TrackedTask, ...list.filter(t => t.id !== id)].slice(0, 12)
+    const others = list.filter(t => t.id !== id && isTaskActiveOrRecent(t, now))
+    return [merged as unknown as TrackedTask, ...others].slice(0, MAX_TRACKED_TASKS)
   })
 }
 
 function visibleTasks(list: readonly TrackedTask[], now = Date.now()): TrackedTask[] {
-  return list.filter(t => t.status === 'running' || t.status === 'waiting' || t.status === 'error' || (t.endedAt !== undefined && now - t.endedAt < DONE_SHOW_MS))
+  return list.filter(t => isTaskActiveOrRecent(t, now))
+}
+
+function isEcoActive(cfg: ThemeConfig): boolean {
+  return cfg.glassBlur === 0 && cfg.speed === 'still'
 }
 
 function nextGlassStep(cfg: ThemeConfig): { blur: number; opacity: number; tag: string } {
@@ -416,6 +449,13 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Release cached SVG / OKLab palette memory when a Claude Code 2.1.332+ session stops.
+  on('session.stop', async ($, e, next) => {
+    clearSceneCache()
+    clearLookCache()
+    return next(e)
+  })
+
   on('agent.spawn', async ($, e, next) => {
     const r = await next(e)
     try {
@@ -437,9 +477,16 @@ export const register: Register = on => {
   })
 
   on('turn.complete', async ($, e, next) => {
-    const failed = Boolean(e.isAborted || (e as any).reason === 'error' || (e as any).reason === 'aborted')
+    const evAny = e as any
+    const interrupted = Boolean(
+      e.isAborted ||
+        evAny?.interrupted ||
+        evAny?.stopReason === 'interrupted' ||
+        evAny?.reason === 'aborted',
+    )
+    const failed = Boolean(interrupted || evAny?.reason === 'error' || evAny?.stopReason === 'error')
     if (e.agentId === undefined) {
-      const ev: SignalEvent = e.isAborted
+      const ev: SignalEvent = interrupted || failed
         ? { type: 'turnAborted', seed: seed() }
         : { type: 'turnEnded', seed: seed() }
       await send($, ev).catch(() => {})
@@ -454,9 +501,9 @@ export const register: Register = on => {
   on('tool.check', async ($, e, next) => {
     const verdict = await next(e)
     try {
-      const askId = e.tool_use_id
-      const asksYou = e.approver === 'person' && verdict.decision === 'ask'
-      const fromClaude = e.agentId === undefined && next.origin.plugin === 'engine'
+      const askId = e?.tool_use_id
+      const asksYou = e?.approver === 'person' && verdict?.decision === 'ask'
+      const fromClaude = e?.agentId === undefined && next?.origin?.plugin === 'engine'
       if (askId !== undefined && fromClaude && asksYou) {
         await send($, { type: 'askRaised', askId }).catch(() => {})
         $.clock.after(ASK_DELAY_MS, () => {
@@ -471,17 +518,19 @@ export const register: Register = on => {
   })
 
   on('tool.call', async ($, e, next) => {
+    const toolName = String(e?.tool ?? 'Tool')
+    const canWriteTheme = !READ_ONLY_TOOLS.has(toolName)
     const runTool = async () => {
       const result = await next(e)
-      await maybeAutoActivate($).catch(() => {})
+      if (canWriteTheme) await maybeAutoActivate($).catch(() => {})
       return result
     }
-    if (next.origin.plugin !== 'engine') return runTool()
-    const toolName = String(e.tool ?? 'Tool')
+    if (next?.origin?.plugin !== 'engine') return runTool()
     if (e.agentId !== undefined) {
-      await update($, tasksAtom, list =>
-        list.map(t => (t.id === e.agentId ? { ...t, status: 'running', tool: toolName, tools: t.tools + 1 } : t)),
-      ).catch(() => {})
+      await update($, tasksAtom, list => {
+        if (!list.some(t => t.id === e.agentId)) return list
+        return list.map(t => (t.id === e.agentId ? { ...t, status: 'running', tool: toolName, tools: t.tools + 1 } : t))
+      }).catch(() => {})
       return runTool()
     }
     const question = e.tool === 'AskUserQuestion'
@@ -491,12 +540,14 @@ export const register: Register = on => {
     } else {
       await send($, { type: 'toolStarted', tool: toolName }).catch(() => {})
       await update($, tasksAtom, list => {
+        const now = Date.now()
         const cur = list.find(t => t.id === 'main')
         const nextMain: TrackedTask = cur
           ? { ...cur, status: 'running', tool: toolName, tools: cur.tools + 1 }
-          : { id: 'main', label: 'Main Dialog', kind: 'main', status: 'running', tool: toolName, tools: 1, startedAt: Date.now() }
+          : { id: 'main', label: 'Main Dialog', kind: 'main', status: 'running', tool: toolName, tools: 1, startedAt: now }
         delete nextMain.endedAt
-        return [nextMain, ...list.filter(t => t.id !== 'main')].slice(0, 12)
+        const others = list.filter(t => t.id !== 'main' && isTaskActiveOrRecent(t, now))
+        return [nextMain, ...others].slice(0, MAX_TRACKED_TASKS)
       }).catch(() => {})
     }
     let result: Awaited<ReturnType<typeof next>>
@@ -557,6 +608,29 @@ export const register: Register = on => {
 
     const parts = rawArgs.split(/\s+/)
     const sub = parts[0]!.toLowerCase()
+
+    if (sub === 'eco' || sub === 'lite' || sub === 'lowmem') {
+      const arg = (parts[1] ?? '').toLowerCase()
+      const enable = arg === 'off' || arg === 'false' || arg === '0' ? false : arg === 'on' || arg === 'true' || arg === '1' ? true : !isEcoActive(currentCfg)
+      if (enable) {
+        const ecoCfg: ThemeConfig = { ...currentCfg, ...ECO_PRESET_OVERRIDES }
+        await applyTheme($, ecoCfg, customThemes, true)
+        return {
+          text: 'Eco low-memory mode enabled (glassBlur=0px, speed=still, zero CSS animation timers). Run `/aurora eco off` anytime to restore full motion.',
+        }
+      }
+      const restoredBase = configForPreset(currentCfg.preset, customThemes, currentCfg.reactive)
+      const normalCfg: ThemeConfig = {
+        ...currentCfg,
+        glassBlur: restoredBase.glassBlur,
+        glassOpacity: restoredBase.glassOpacity,
+        speed: 'normal',
+      }
+      await applyTheme($, normalCfg, customThemes, true)
+      return {
+        text: `Eco mode disabled (restored glassBlur=${normalCfg.glassBlur}px, speed=normal).`,
+      }
+    }
 
     if (sub === 'make' || sub === 'create' || sub === 'build') {
       const idea = rawArgs.slice(sub.length).trim()
@@ -765,11 +839,10 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const [open, cfg, customThemes, sig, allTasks] = await Promise.all([
+    // Fast path: avoid reading customThemesAtom (potentially multi-KB SVGs) or signal while Studio is closed.
+    const [open, cfg, allTasks] = await Promise.all([
       read($, studioOpenAtom),
       read($, configAtom),
-      read($, customThemesAtom),
-      read($, signal),
       read($, tasksAtom),
     ])
 
@@ -798,6 +871,7 @@ export const register: Register = on => {
 
     if (!open) return taskStatusBar ?? next(e)
 
+    const [customThemes, sig] = await Promise.all([read($, customThemesAtom), read($, signal)])
     const { label, mode } = resolveThemePreset(cfg.preset, customThemes)
     const customAll = Object.values(customThemes)
     const presetsRow1 = BUILTIN_PRESETS.slice(0, 5)
@@ -823,6 +897,25 @@ export const register: Register = on => {
         <Box flexDirection="row" gap={1}>
           <Text bold>✦ Claude Aurora</Text>
           <Text dimColor>{`${label} (${mode})`}</Text>
+          <Button
+            key="studio-eco"
+            label={isEcoActive(cfg) ? '✓ Eco' : 'Eco'}
+            onPress={() => {
+              Promise.all([read($, configAtom), read($, customThemesAtom)])
+                .then(([freshCfg, freshCustom]) => {
+                  const nextCfg: ThemeConfig = isEcoActive(freshCfg)
+                    ? {
+                        ...freshCfg,
+                        glassBlur: configForPreset(freshCfg.preset, freshCustom, freshCfg.reactive).glassBlur,
+                        glassOpacity: configForPreset(freshCfg.preset, freshCustom, freshCfg.reactive).glassOpacity,
+                        speed: 'normal',
+                      }
+                    : { ...freshCfg, ...ECO_PRESET_OVERRIDES }
+                  return applyTheme($, nextCfg, freshCustom, true)
+                })
+                .catch(() => {})
+            }}
+          />
           <Button
             key="studio-reset"
             label="↺ Reset"
@@ -967,10 +1060,8 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Backdrop' }, async ($, e, next) => {
     if (e.surface !== 'desktop' && e.surface !== 'mobile') return next(e)
-    if (e.props.plugin !== $.plugin.name || e.props.scene !== SCENE_NAME) return next(e)
-    const now = await read($, signal)
-    const cfg = await read($, configAtom)
-    const customThemes = await read($, customThemesAtom)
+    if (!e.props || e.props.plugin !== $.plugin.name || e.props.scene !== SCENE_NAME) return next(e)
+    const [now, cfg, customThemes] = await Promise.all([read($, signal), read($, configAtom), read($, customThemesAtom)])
     const { Svg } = $.ui.resolve(e)
     return <Svg source={sceneFor(now, cfg, customThemes)} alt={altFor(now, cfg, customThemes)} isInteractive />
   })
