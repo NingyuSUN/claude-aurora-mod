@@ -7,11 +7,11 @@
     <strong>English</strong> | <a href="README_ZH.md">简体中文</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Version-v3.3.0-6366f1?style=flat-square" alt="v3.3.0" />
+    <img src="https://img.shields.io/badge/Version-v3.3.1-6366f1?style=flat-square" alt="v3.3.1" />
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Memory-Low--Memory%20Default-14b8a6?style=flat-square" alt="Low-Memory Default" />
-    <img src="https://img.shields.io/badge/Tests-48%2F48%20Passing-10b981?style=flat-square" alt="48/48 Tests Passing" />
+    <img src="https://img.shields.io/badge/Tests-49%2F49%20Passing-10b981?style=flat-square" alt="49/49 Tests Passing" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 </div>
@@ -28,7 +28,7 @@
 
 ## 1. Zero-Typing 1-Click Quick Dock &amp; Master Turn ON / OFF Switch
 
-No need to remember or type `/aurora` every time you want to tweak your workspace. A whisper-minimal **1-row Quick Dock** stays right above your prompt:
+No need to remember or type `/aurora` every time you want to tweak your workspace. A whisper-minimal **1-row Quick Dock** renders natively on **Claude Desktop** (`Placed` card) and **Terminal CLI** (`AbovePrompt`), and `/aurora pane` opens a dedicated side panel anytime:
 
 - **`[✦ Aurora]`** — 1-click toggle for the full Studio panel (presets, zones, beams, glass, speed, eco).
 - **`[✦ Create]`** — 1-click shortcut straight into **Visual Create / Edit Mode** (base styles, live color swatches, Buddy picker &amp; 1-click `Save Mod`).

@@ -1,11 +1,11 @@
-# Claude Aurora Mod (`aurora-studio` v3.3.0)
+# Claude Aurora Mod (`aurora-studio` v3.3.1)
 
 PowerTools-style **Dialog & Multi-Task Sidebar Glow**, **Always-Visible 1-Click Quick Dock & Create Mode**, **Steam Bongo-Cat Clickable Buddy**, **Conversational Mod & Custom Buddy Builder**, and **10 Curated Design Styles** for **Claude Desktop (Code tab)** — built 100% on official Claude Code Function Hooks & the `Backdrop` API, **low-memory by default**.
 
 ## Highlights
 
 - **Always-Visible 1-Click Quick Dock & Master ON/OFF Switch**:
-  - Single-row Quick Dock above your prompt (`[✦ Aurora]` · `[✦ Create]` · `[● ON]` · `[✦ Buddy · Tap N]`) — no need to type `/aurora`!
+  - Renders natively on **Claude Desktop** (`Placed` interactive card) and **Terminal CLI** (`AbovePrompt`), plus `/aurora pane` for a dedicated side panel (`[✦ Aurora]` · `[✦ Create]` · `[● ON]` · `[✦ Buddy · Tap N]`) — no need to type `/aurora`!
   - 1-click **Turn OFF** calls `$.theme.clear()`, releases all caches, and skips all Backdrop/hook overhead; 1-click **Turn On** restores everything instantly.
 - **Low-Memory by Default & Claude Code `2.1.325 – 2.1.335+` Ready**:
   - Boots with `glassBlur: 0px` (eliminates full-viewport Chromium GPU blur scratch textures) and `speed: 'calm'`; `/aurora eco` strips 100% of `@keyframes` for 0fps static mode.
@@ -34,7 +34,8 @@ PowerTools-style **Dialog & Multi-Task Sidebar Glow**, **Always-Visible 1-Click 
 claude plugin marketplace add NingyuSUN/claude-aurora-mod
 claude plugin install aurora-studio@claude-aurora-mod
 
-# Update existing installation:
+# Update existing installation (refresh marketplace first, then restart Claude Desktop):
+claude plugin marketplace update claude-aurora-mod
 claude plugin update aurora-studio@claude-aurora-mod
 ```
 

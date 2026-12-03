@@ -148,6 +148,7 @@ declare module 'claude-code' {
       config: ThemeConfig
       studioOpen: boolean
       studioTab: StudioTab
+      dockPlaced: boolean
       buddyTap: BuddyTapState
       customThemes: Record<string, CustomThemeDef>
       tasks: TrackedTask[]

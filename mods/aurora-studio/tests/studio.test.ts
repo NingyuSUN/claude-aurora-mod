@@ -1150,3 +1150,85 @@ test('v3.3.0 UX: low-memory default, always-visible Quick Dock, Turn ON/OFF powe
   expect(h.store.get('buddy-taps-v1')).toBe(1)
   expect(await h.svg()).toContain('class="bt-hop"')
 })
+
+test('v3.3.1 Desktop Placed Quick Dock, null-free JSX tree, AbovePrompt dedupe, and /aurora pane', async ($, on) => {
+  const placedCalls: any[] = []
+  const openCalls: any[] = []
+  const closeCalls: any[] = []
+
+  on('ui.place', (_$, e) => {
+    placedCalls.push(e)
+    return { value: { isPlaced: true } as any }
+  })
+  on('ui.open', (_$, e) => {
+    openCalls.push(e)
+    return { value: { isPlaced: true } as any }
+  })
+  on('ui.close', (_$, e) => {
+    closeCalls.push(e)
+    return { value: {} as any }
+  })
+
+  const h = activationSession($, on)
+  await h.start()
+
+  // 1. session.start places the native Desktop Quick Dock card immediately
+  expect(placedCalls.some(c => c.id === 'aurora-dock')).toBe(true)
+  expect(h.atoms.get('dockPlaced')).toBe(true)
+
+  // 2. Placed component renders the collapsed 1-row Quick Dock with both label & child text on every button
+  const placed = await $.ui.mount({
+    plugin: 'aurora-studio',
+    component: 'Placed',
+    requestId: 'placed-dock',
+    surface: 'desktop',
+    viewport: { columns: 120, rows: 30 },
+    props: { plugin: 'aurora-studio', id: 'aurora-dock' },
+  } as any)
+  const dockOpen = (await placed.find({ key: 'dock-open' })) as any
+  const dockCreate = (await placed.find({ key: 'dock-create' })) as any
+  const powerBtn = (await placed.find({ key: 'power-toggle' })) as any
+  expect(dockOpen).toBeTruthy()
+  expect(dockCreate).toBeTruthy()
+  expect(powerBtn).toBeTruthy()
+  expect(dockOpen.props.label).toBe('✦ Aurora')
+
+  // 3. AbovePrompt on desktop yields no duplicate dock when Placed is active, while terminal still renders it
+  const desktopBand = await $.ui.mount({
+    plugin: 'aurora-studio',
+    component: 'AbovePrompt',
+    requestId: 'ap-desktop-dedupe',
+    surface: 'desktop',
+    viewport: { columns: 120, rows: 30 },
+    props: {},
+  } as any)
+  expect(await desktopBand.find({ key: 'dock-open' })).toBeUndefined()
+
+  const termBand = await $.ui.mount({
+    plugin: 'aurora-studio',
+    component: 'AbovePrompt',
+    requestId: 'ap-term',
+    surface: 'terminal',
+    viewport: { columns: 120, rows: 30 },
+    props: {},
+  } as any)
+  expect(await termBand.find({ key: 'dock-open' })).toBeTruthy()
+
+  // 4. /aurora pane opens the dedicated side pane and Pane renders interactive buttons + close
+  const paneRes = await $.command.run({ command: 'aurora', args: 'pane' } as any)
+  expect(paneRes.text).toContain('side pane')
+  expect(openCalls.some(c => c.id === 'aurora-studio')).toBe(true)
+
+  const pane = await $.ui.mount({
+    plugin: 'aurora-studio',
+    component: 'Pane',
+    requestId: 'aurora-studio',
+    surface: 'desktop',
+    viewport: { columns: 80, rows: 24 },
+    props: {},
+  } as any)
+  const paneClose = (await pane.find({ key: 'pane-close' })) as any
+  expect(paneClose).toBeTruthy()
+  await (pane as any).press(paneClose)
+  expect(closeCalls.some(c => c.id === 'aurora-studio')).toBe(true)
+})

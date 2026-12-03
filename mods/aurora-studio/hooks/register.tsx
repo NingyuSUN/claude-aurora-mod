@@ -38,6 +38,8 @@ const MAX_TRACKED_TASKS = 6
 const STORE_KEY = 'theme-config-v1'
 const CUSTOM_THEMES_STORE_KEY = 'custom-themes-v1'
 const BUDDY_TAPS_STORE_KEY = 'buddy-taps-v1'
+const DOCK_CARD_ID = 'aurora-dock'
+const STUDIO_PANE_ID = 'aurora-studio'
 export const LAST_ACTIVATED_TS_STORE_KEY = 'aurora-studio.lastActivatedTs'
 export const ACTIVATE_FILENAME = '.activate.json'
 const PREVIEW_CYCLE = ['working', 'tool', 'waiting', 'error'] as const
@@ -121,6 +123,7 @@ const signal = atom({ plugin: 'aurora-studio', key: 'signal' } as const, INITIAL
 const configAtom = atom({ plugin: 'aurora-studio', key: 'config' } as const, DEFAULT_CONFIG)
 const studioOpenAtom = atom({ plugin: 'aurora-studio', key: 'studioOpen' } as const, false)
 const studioTabAtom = atom({ plugin: 'aurora-studio', key: 'studioTab' } as const, 'browse' as StudioTab)
+const dockPlacedAtom = atom({ plugin: 'aurora-studio', key: 'dockPlaced' } as const, false)
 const buddyTapAtom = atom({ plugin: 'aurora-studio', key: 'buddyTap' } as const, INITIAL_BUDDY_TAP)
 const customThemesAtom = atom(
   { plugin: 'aurora-studio', key: 'customThemes' } as const,
@@ -572,6 +575,391 @@ function activePreviewMode(s: Signal): 'working' | 'tool' | 'waiting' | 'error' 
   return s.mode === 'asking' ? 'working' : s.mode
 }
 
+async function placeDockCard($: any): Promise<boolean> {
+  try {
+    const placed = await $.ui.place({ id: DOCK_CARD_ID })
+    const isPlaced = Boolean(placed?.isPlaced)
+    await update($, dockPlacedAtom, () => isPlaced)
+    return isPlaced
+  } catch {
+    return false
+  }
+}
+
+async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
+  // Fast path: avoid reading customThemesAtom (potentially multi-KB SVGs) or signal while Studio is closed.
+  const [open, cfg, allTasks, tapState] = await Promise.all([
+    read($, studioOpenAtom),
+    read($, configAtom),
+    read($, tasksAtom),
+    read($, buddyTapAtom),
+  ])
+
+  const { Box, Text, Button } = $.ui.resolve(e)
+  // Desktop draws Button's `label`; terminal/other surfaces draw its children — pass both (official theme-examples rule).
+  const btn = (key: string, label: string, onPress: () => void) => (
+    <Button key={key} label={label} onPress={onPress}>
+      {label}
+    </Button>
+  )
+
+  // Master OFF state: show ONLY a single whisper-minimal Turn On button (zero other work!)
+  if (!cfg.enabled) {
+    return (
+      <Box flexDirection="row" gap={1}>
+        {btn('power-toggle', '○ Aurora OFF · Turn On', () => {
+          read($, customThemesAtom)
+            .then(freshCustom => setPowerEnabled($, true, freshCustom))
+            .catch(() => {})
+        })}
+      </Box>
+    )
+  }
+
+  const showTaskBar = cfg.glowZone === 'composer-tasks' || cfg.glowZone === 'tasks' || cfg.glowZone === 'all'
+  const liveTasks = showTaskBar ? visibleTasks(allTasks) : []
+  const hasBuddy = cfg.companion !== 'none'
+
+  const customBuddyLabel =
+    cfg.companion === 'custom'
+      ? (await read($, customThemesAtom).catch(() => ({} as Record<string, CustomThemeDef>)))[cfg.preset]?.customBuddy?.label
+      : undefined
+
+  const subCount = liveTasks.filter(t => t.kind === 'agent' && (t.status === 'running' || t.status === 'waiting')).length
+  const buddyTapPill = hasBuddy
+    ? btn('buddy-tap', `✦ ${buddyDisplayName(cfg.companion, customBuddyLabel)} · Tap ${tapState.count}`, () => {
+        tapBuddy($, true).catch(() => {})
+      })
+    : null
+
+  const taskLines =
+    liveTasks.length > 0 ? (
+      <Box key="task-lines" flexDirection="column">
+        {liveTasks.slice(0, 3).map(t => {
+          const color = t.status === 'waiting' ? 'yellow' : t.status === 'error' ? 'red' : t.status === 'done' ? 'green' : 'cyan'
+          const glyph = t.status === 'waiting' ? '◐' : t.status === 'error' ? '✕' : t.status === 'done' ? '✓' : '●'
+          const tag = t.status === 'waiting' ? 'WAITING' : t.status === 'error' ? 'ERROR' : t.status === 'done' ? 'DONE' : 'RUNNING'
+          const subBadge = t.kind === 'main' && subCount > 0 ? ` · ${subCount} sub` : ''
+          return (
+            <Text key={`task-${t.id}`} wrap="truncate-end">
+              <Text color={color} bold>{`${glyph} ${t.label}`}</Text>
+              <Text dimColor>{`  [${tag}]${t.tool ? ` · ${t.tool}` : ''}${t.tools > 0 ? ` · ${t.tools} steps` : ''}${subBadge}`}</Text>
+            </Text>
+          )
+        })}
+      </Box>
+    ) : null
+
+  const dockButtons = [
+    btn('dock-open', '✦ Aurora', () => {
+      Promise.all([update($, studioOpenAtom, () => true), update($, studioTabAtom, () => 'browse')])
+        .then(() => $.ui.invalidate('ui.render'))
+        .catch(() => {})
+    }),
+    btn('dock-create', '✦ Create', () => {
+      Promise.all([update($, studioOpenAtom, () => true), update($, studioTabAtom, () => 'create')])
+        .then(() => $.ui.invalidate('ui.render'))
+        .catch(() => {})
+    }),
+    btn('power-toggle', '● ON', () => {
+      read($, customThemesAtom)
+        .then(freshCustom => setPowerEnabled($, false, freshCustom))
+        .catch(() => {})
+    }),
+    ...(buddyTapPill ? [buddyTapPill] : []),
+  ]
+
+  // Always-visible 1-line Quick Dock when full Studio is collapsed — flat tree with zero null/false children!
+  if (!open) {
+    if (!taskLines) {
+      return (
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {dockButtons}
+        </Box>
+      )
+    }
+    return (
+      <Box flexDirection="column">
+        {taskLines}
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {dockButtons}
+        </Box>
+      </Box>
+    )
+  }
+
+  const headerStatusItems = [
+    ...(taskLines ? [taskLines] : []),
+    ...(buddyTapPill ? [<Box key="buddy-row" flexDirection="row" gap={1}>{buddyTapPill}</Box>] : []),
+  ]
+
+  const [tab, customThemes, sig] = await Promise.all([read($, studioTabAtom), read($, customThemesAtom), read($, signal)])
+  const { label, mode } = resolveThemePreset(cfg.preset, customThemes)
+  const customAll = Object.values(customThemes)
+  const presetsRow1 = BUILTIN_PRESETS.slice(0, 5)
+  const presetsRow2 = BUILTIN_PRESETS.slice(5, 10)
+
+  const selectPreset = async (id: string) => {
+    const [freshCfg, freshCustom] = await Promise.all([read($, configAtom), read($, customThemesAtom)])
+    const nextCfg = configForPreset(id, freshCustom, freshCfg.reactive)
+    await applyTheme($, nextCfg, freshCustom, true)
+  }
+
+  const updateLayer = async (updater: (cur: ThemeConfig) => Partial<ThemeConfig>) => {
+    const [freshCfg, freshCustom] = await Promise.all([read($, configAtom), read($, customThemesAtom)])
+    const nextCfg = { ...freshCfg, ...updater(freshCfg) }
+    await applyTheme($, nextCfg, freshCustom, true)
+  }
+
+  const switchTab = async (nextTab: StudioTab) => {
+    await update($, studioTabAtom, () => nextTab)
+    try {
+      await $.ui.invalidate('ui.render')
+    } catch {}
+  }
+
+  const curPreview = activePreviewMode(sig)
+  const cardFrameProps = isPlacedSurface ? { borderStyle: 'round' as const, paddingX: 1 } : {}
+
+  // ── CREATE / EDIT MODE inside Studio ──
+  if (tab === 'create') {
+    const starterIds = ['apple-glass', 'braun-industrial', 'pixel-craft', 'swiss-bauhaus', 'crt-phosphor', 'nordic-frost']
+    const starters = starterIds.map(id => PRESET_MAP.get(id)!).filter(Boolean)
+    const activeAccent = cfg.customColors?.accent?.toLowerCase()
+
+    return (
+      <Box flexDirection="column" gap={1} {...cardFrameProps}>
+        {headerStatusItems}
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          <Text bold>✦ Create / Edit Mod</Text>
+          <Text dimColor>{`${label} (${mode})`}</Text>
+          {btn('studio-tab-browse', '← Browse', () => {
+            switchTab('browse').catch(() => {})
+          })}
+          {btn('create-save', 'Save Mod', () => {
+            Promise.all([read($, configAtom), read($, customThemesAtom)])
+              .then(([freshCfg, freshCustom]) => saveQuickCustomMod($, freshCfg, freshCustom))
+              .catch(() => {})
+          })}
+          {btn('power-toggle', '● ON', () => {
+            read($, customThemesAtom)
+              .then(freshCustom => setPowerEnabled($, false, freshCustom))
+              .catch(() => {})
+          })}
+          {btn('studio-close', '✕', () => {
+            update($, studioOpenAtom, () => false)
+              .then(() => $.ui.invalidate('ui.render'))
+              .catch(() => {})
+          })}
+        </Box>
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {starters.map(p =>
+            btn(`create-base-${p.id}`, cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel, () => {
+              selectPreset(p.id).catch(() => {})
+            }),
+          )}
+        </Box>
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {[
+            ...CREATE_SWATCHES.map(sw =>
+              btn(`swatch-${sw.id}`, activeAccent === sw.accent ? `✓ ${sw.label}` : sw.label, () => {
+                updateLayer(cur => ({
+                  customColors: {
+                    ...(cur.customColors ?? {}),
+                    accent: sw.accent,
+                    beamPrimary: sw.beamPrimary,
+                    beamSecondary: sw.beamSecondary,
+                  },
+                })).catch(() => {})
+              }),
+            ),
+            btn('swatch-clear', 'Reset Color', () => {
+              Promise.all([read($, configAtom), read($, customThemesAtom)])
+                .then(([freshCfg, freshCustom]) => {
+                  const nextCfg: ThemeConfig = { ...freshCfg }
+                  delete nextCfg.customColors
+                  return applyTheme($, nextCfg, freshCustom, true)
+                })
+                .catch(() => {})
+            }),
+          ]}
+        </Box>
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {btn('cyc-zone', `Zone:${cfg.glowZone}`, () => {
+            updateLayer(cur => ({ glowZone: cycleValue(GLOW_ZONES, cur.glowZone) })).catch(() => {})
+          })}
+          {btn('cyc-beam', `Beam:${cfg.beamStyle}`, () => {
+            updateLayer(cur => ({ beamStyle: cycleValue(BEAM_STYLES, cur.beamStyle) })).catch(() => {})
+          })}
+          {btn('cyc-sky', `Style:${cfg.atmosphere}`, () => {
+            updateLayer(cur => ({ atmosphere: cycleValue(ATMOSPHERE_STYLES, cur.atmosphere) })).catch(() => {})
+          })}
+          {btn('cyc-companion', `Buddy:${cfg.companion}`, () => {
+            updateLayer(cur => ({ companion: cycleValue(COMPANION_STYLES, cur.companion) })).catch(() => {})
+          })}
+          {btn('cyc-glass', `Glass:${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}%`, () => {
+            updateLayer(cur => {
+              const g = nextGlassStep(cur)
+              return { glassBlur: g.blur, glassOpacity: g.opacity }
+            }).catch(() => {})
+          })}
+        </Box>
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {btn('create-surprise', '✦ Surprise Mix', () => {
+            Promise.all([read($, configAtom), read($, customThemesAtom)])
+              .then(([freshCfg, freshCustom]) => {
+                const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)]!
+                const base = pick(BUILTIN_PRESETS.slice(0, 9))
+                const sw = pick(CREATE_SWATCHES)
+                const nextCfg: ThemeConfig = {
+                  ...configForPreset(base.id, freshCustom, freshCfg.reactive),
+                  glowZone: 'composer-tasks',
+                  customColors: { accent: sw.accent, beamPrimary: sw.beamPrimary, beamSecondary: sw.beamSecondary },
+                }
+                return applyTheme($, nextCfg, freshCustom, true)
+              })
+              .catch(() => {})
+          })}
+          {btn('create-buddy-tip', '✦ Custom Buddy Tip', () => {
+            try {
+              $.ui.toast('Chat example: "帮我画一只柴犬/招财猫可点击 Buddy + 赛博紫蓝流光 Mod 并立刻启用"')
+            } catch {}
+          })}
+          {btn('create-export', 'Export JSON', () => {
+            read($, configAtom)
+              .then(freshCfg => $.ui.toast(`/aurora import ${exportConfigJson(freshCfg)}`))
+              .catch(() => {})
+          })}
+          <Text dimColor>Or describe any style/buddy in chat — Claude builds &amp; auto-applies it live!</Text>
+        </Box>
+      </Box>
+    )
+  }
+
+  const customRows =
+    customAll.length > 0
+      ? [
+          <Box key="custom-row" flexDirection="row" flexWrap="wrap" gap={1}>
+            {[
+              ...customAll.slice(0, 3).map(c =>
+                btn(`custom-${c.id}`, cfg.preset === c.id ? `✓ ★ ${c.label}` : `★ ${c.label}`, () => {
+                  selectPreset(c.id).catch(() => {})
+                }),
+              ),
+              ...(customAll.length > 3
+                ? [
+                    btn('custom-cycle', `★ More (${customAll.length})`, () => {
+                      Promise.all([read($, configAtom), read($, customThemesAtom)])
+                        .then(([freshCfg, freshCustom]) => {
+                          const ids = Object.keys(freshCustom)
+                          if (ids.length === 0) return
+                          const nextId = cycleValue(ids, freshCfg.preset)
+                          return applyTheme($, configForPreset(nextId, freshCustom, freshCfg.reactive), freshCustom, true)
+                        })
+                        .catch(() => {})
+                    }),
+                  ]
+                : []),
+            ]}
+          </Box>,
+        ]
+      : []
+
+  return (
+    <Box flexDirection="column" gap={1} {...cardFrameProps}>
+      {headerStatusItems}
+      <Box flexDirection="row" flexWrap="wrap" gap={1}>
+        <Text bold>✦ Claude Aurora</Text>
+        <Text dimColor>{`${label} (${mode})`}</Text>
+        {btn('studio-tab-create', '✦ Create', () => {
+          switchTab('create').catch(() => {})
+        })}
+        {btn('power-toggle', '● ON', () => {
+          read($, customThemesAtom)
+            .then(freshCustom => setPowerEnabled($, false, freshCustom))
+            .catch(() => {})
+        })}
+        {btn('studio-eco', isEcoActive(cfg) ? '✓ Eco' : 'Eco', () => {
+          Promise.all([read($, configAtom), read($, customThemesAtom)])
+            .then(([freshCfg, freshCustom]) => {
+              const nextCfg: ThemeConfig = isEcoActive(freshCfg)
+                ? {
+                    ...freshCfg,
+                    glassBlur: configForPreset(freshCfg.preset, freshCustom, freshCfg.reactive).glassBlur,
+                    glassOpacity: configForPreset(freshCfg.preset, freshCustom, freshCfg.reactive).glassOpacity,
+                    speed: 'normal',
+                  }
+                : { ...freshCfg, ...ECO_PRESET_OVERRIDES }
+              return applyTheme($, nextCfg, freshCustom, true)
+            })
+            .catch(() => {})
+        })}
+        {btn('studio-reset', '↺ Reset', () => {
+          read($, customThemesAtom)
+            .then(freshCustom => applyTheme($, DEFAULT_CONFIG, freshCustom, true))
+            .catch(() => {})
+        })}
+        {btn('studio-close', '✕', () => {
+          update($, studioOpenAtom, () => false)
+            .then(() => $.ui.invalidate('ui.render'))
+            .catch(() => {})
+        })}
+      </Box>
+      <Box flexDirection="row" flexWrap="wrap" gap={1}>
+        {presetsRow1.map(p =>
+          btn(`preset-${p.id}`, cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel, () => {
+            selectPreset(p.id).catch(() => {})
+          }),
+        )}
+      </Box>
+      <Box flexDirection="row" flexWrap="wrap" gap={1}>
+        {presetsRow2.map(p =>
+          btn(`preset-${p.id}`, cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel, () => {
+            selectPreset(p.id).catch(() => {})
+          }),
+        )}
+      </Box>
+      {customRows}
+      <Box flexDirection="row" flexWrap="wrap" gap={1}>
+        {btn('cyc-zone', `Zone:${cfg.glowZone}`, () => {
+          updateLayer(cur => ({ glowZone: cycleValue(GLOW_ZONES, cur.glowZone) })).catch(() => {})
+        })}
+        {btn('cyc-beam', `Beam:${cfg.beamStyle}`, () => {
+          updateLayer(cur => ({ beamStyle: cycleValue(BEAM_STYLES, cur.beamStyle) })).catch(() => {})
+        })}
+        {btn('cyc-sky', `Style:${cfg.atmosphere}`, () => {
+          updateLayer(cur => ({ atmosphere: cycleValue(ATMOSPHERE_STYLES, cur.atmosphere) })).catch(() => {})
+        })}
+        {btn('cyc-core', `Core:${cfg.core}`, () => {
+          updateLayer(cur => ({ core: cycleValue(CORE_STYLES, cur.core) })).catch(() => {})
+        })}
+      </Box>
+      <Box flexDirection="row" flexWrap="wrap" gap={1}>
+        {btn('cyc-companion', `Buddy:${cfg.companion}`, () => {
+          updateLayer(cur => ({ companion: cycleValue(COMPANION_STYLES, cur.companion) })).catch(() => {})
+        })}
+        {btn('cyc-glass', `Glass:${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}%`, () => {
+          updateLayer(cur => {
+            const g = nextGlassStep(cur)
+            return { glassBlur: g.blur, glassOpacity: g.opacity }
+          }).catch(() => {})
+        })}
+        {btn('cyc-speed', `Speed:${cfg.speed}`, () => {
+          updateLayer(cur => ({ speed: cycleValue(SPEED_MODES, cur.speed) })).catch(() => {})
+        })}
+        {btn('cyc-preview', `State:${curPreview}`, () => {
+          read($, signal)
+            .then(freshSig => {
+              const nextPreview = cycleValue(PREVIEW_CYCLE, activePreviewMode(freshSig))
+              return send($, { type: 'preview', mode: nextPreview, seed: seed() })
+            })
+            .catch(() => {})
+        })}
+      </Box>
+    </Box>
+  )
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     try {
@@ -579,7 +967,8 @@ export const register: Register = on => {
         name: 'aurora',
         description: 'Open Claude Aurora Theme Studio, build a mod in chat, or adjust dialog and running-task glow',
         argumentHint:
-          '[preset | make <idea> | set <key> <val> | save <id> | delete <id> | list | export | import <json> | test <mode> | reload | reset]',
+          '[preset | create | pane | on | off | eco | tap | make <idea> | set <key> <val> | save <id> | list | reset]',
+        immediate: true,
       })
     } catch {
       // Tolerate environments or minimal tests where command.register is not implemented
@@ -598,6 +987,8 @@ export const register: Register = on => {
     }
     const activated = await maybeAutoActivate($)
     if (!activated && savedCfg.enabled) await applyTheme($, savedCfg, customThemes, false)
+    // Place the compact 1-line Quick Dock natively on Desktop (falls back to AbovePrompt on terminal)
+    await placeDockCard($)
     return next(e)
   })
 
@@ -737,14 +1128,17 @@ export const register: Register = on => {
       const wasOpen = await read($, studioOpenAtom)
       const nextOpen = !wasOpen
       await update($, studioOpenAtom, () => nextOpen)
-      if (nextOpen) await update($, studioTabAtom, () => 'browse')
+      if (nextOpen) {
+        await update($, studioTabAtom, () => 'browse')
+        await placeDockCard($)
+      }
       try {
         await $.ui.invalidate('ui.render')
       } catch {}
       return {
         text: nextOpen
-          ? 'Aurora Theme Studio opened above your prompt! Click presets, switch to ✦ Create to design your own mod, or run `/aurora list`.'
-          : 'Aurora Theme Studio closed.',
+          ? 'Aurora Theme Studio opened! Click presets, switch to ✦ Create to design your own mod, or run `/aurora list`.'
+          : 'Aurora Theme Studio closed (Quick Dock stays ready).',
       }
     }
 
@@ -758,12 +1152,28 @@ export const register: Register = on => {
       return { text: 'Claude Aurora turned ON!' }
     }
 
-    if (rawArgs === 'open') {
+    if (rawArgs === 'pane' || rawArgs === 'panel' || rawArgs === 'sidebar') {
+      try {
+        const opened = await $.ui.open({ id: STUDIO_PANE_ID, title: 'Claude Aurora Studio', closeOnEscape: true })
+        if (opened?.isPlaced !== false) {
+          return { text: 'Opened Claude Aurora Studio side pane.' }
+        }
+      } catch {}
       await update($, studioOpenAtom, () => true)
+      await placeDockCard($)
       try {
         await $.ui.invalidate('ui.render')
       } catch {}
-      return { text: 'Aurora Theme Studio opened above your prompt.' }
+      return { text: 'Opened Claude Aurora Studio card.' }
+    }
+
+    if (rawArgs === 'open') {
+      await update($, studioOpenAtom, () => true)
+      await placeDockCard($)
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
+      return { text: 'Aurora Theme Studio opened.' }
     }
 
     if (rawArgs === 'close' || rawArgs === 'hide') {
@@ -821,6 +1231,7 @@ export const register: Register = on => {
       const idea = rawArgs.slice(sub.length).trim()
       await update($, studioOpenAtom, () => true)
       await update($, studioTabAtom, () => 'create')
+      await placeDockCard($)
       try {
         await $.ui.invalidate('ui.render')
       } catch {}
@@ -1028,497 +1439,88 @@ export const register: Register = on => {
     }
   })
 
+  // Claude Desktop native interactive Placed card (identical to official theme-examples pattern)
+  on('ui.render', { component: 'Placed' }, async ($, e, next) => {
+    if (!e.props || e.props.plugin !== $.plugin.name || e.props.id !== DOCK_CARD_ID) return next(e)
+    return renderStudioCard($, e, true)
+  })
+
+  // Terminal / CLI (and fallback when Placed is unsupported) AbovePrompt Quick Dock + Studio
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    // Fast path: avoid reading customThemesAtom (potentially multi-KB SVGs) or signal while Studio is closed.
-    const [open, cfg, allTasks, tapState] = await Promise.all([
-      read($, studioOpenAtom),
+    const isPlaced = await read($, dockPlacedAtom)
+    if (isPlaced && e.surface === 'desktop') return next(e)
+    return renderStudioCard($, e, false)
+  })
+
+  // Dedicated side/widget pane via `/aurora pane`
+  on('ui.render', { component: 'Pane', requestId: STUDIO_PANE_ID }, async ($, e, next) => {
+    const [cfg, customThemes, tapState] = await Promise.all([
       read($, configAtom),
-      read($, tasksAtom),
+      read($, customThemesAtom),
       read($, buddyTapAtom),
     ])
-
     const { Box, Text, Button } = $.ui.resolve(e)
-
-    // Master OFF state: show ONLY a single whisper-minimal Turn On button (zero other work!)
-    if (!cfg.enabled) {
-      return (
-        <Box flexDirection="row" gap={1} paddingX={1}>
-          <Button
-            key="power-toggle"
-            label="○ Aurora OFF · Turn On"
-            onPress={() => {
-              read($, customThemesAtom)
-                .then(freshCustom => setPowerEnabled($, true, freshCustom))
-                .catch(() => {})
-            }}
-          />
-        </Box>
-      )
-    }
-
-    const showTaskBar = cfg.glowZone === 'composer-tasks' || cfg.glowZone === 'tasks' || cfg.glowZone === 'all'
-    const liveTasks = showTaskBar ? visibleTasks(allTasks) : []
-    const hasBuddy = cfg.companion !== 'none'
-
-    const customBuddyLabel =
-      cfg.companion === 'custom'
-        ? (await read($, customThemesAtom).catch(() => ({} as Record<string, CustomThemeDef>)))[cfg.preset]?.customBuddy?.label
-        : undefined
-
-    const subCount = liveTasks.filter(t => t.kind === 'agent' && (t.status === 'running' || t.status === 'waiting')).length
-    const buddyTapPill = hasBuddy ? (
-      <Button
-        key="buddy-tap"
-        label={`✦ ${buddyDisplayName(cfg.companion, customBuddyLabel)} · Tap ${tapState.count}`}
-        onPress={() => {
-          tapBuddy($, true).catch(() => {})
-        }}
-      />
-    ) : null
-
-    const taskLines =
-      liveTasks.length > 0 ? (
-        <Box flexDirection="column">
-          {liveTasks.slice(0, 3).map(t => {
-            const color = t.status === 'waiting' ? 'yellow' : t.status === 'error' ? 'red' : t.status === 'done' ? 'green' : 'cyan'
-            const glyph = t.status === 'waiting' ? '◐' : t.status === 'error' ? '✕' : t.status === 'done' ? '✓' : '●'
-            const tag = t.status === 'waiting' ? 'WAITING' : t.status === 'error' ? 'ERROR' : t.status === 'done' ? 'DONE' : 'RUNNING'
-            const subBadge = t.kind === 'main' && subCount > 0 ? ` · ${subCount} sub` : ''
-            return (
-              <Text wrap="truncate-end">
-                <Text color={color} bold>{`${glyph} ${t.label}`}</Text>
-                <Text dimColor>{`  [${tag}]${t.tool ? ` · ${t.tool}` : ''}${t.tools > 0 ? ` · ${t.tools} steps` : ''}${subBadge}`}</Text>
-              </Text>
-            )
-          })}
-        </Box>
-      ) : null
-
-    // Always-visible 1-line Quick Dock when full Studio is collapsed — zero need to type /aurora!
-    if (!open) {
-      return (
-        <Box flexDirection="column" paddingX={1}>
-          {taskLines}
-          <Box flexDirection="row" gap={1}>
-            <Button
-              key="dock-open"
-              label="✦ Aurora"
-              onPress={() => {
-                Promise.all([update($, studioOpenAtom, () => true), update($, studioTabAtom, () => 'browse')])
-                  .then(() => $.ui.invalidate('ui.render'))
-                  .catch(() => {})
-              }}
-            />
-            <Button
-              key="dock-create"
-              label="✦ Create"
-              onPress={() => {
-                Promise.all([update($, studioOpenAtom, () => true), update($, studioTabAtom, () => 'create')])
-                  .then(() => $.ui.invalidate('ui.render'))
-                  .catch(() => {})
-              }}
-            />
-            <Button
-              key="power-toggle"
-              label="● ON"
-              onPress={() => {
-                read($, customThemesAtom)
-                  .then(freshCustom => setPowerEnabled($, false, freshCustom))
-                  .catch(() => {})
-              }}
-            />
-            {buddyTapPill}
-          </Box>
-        </Box>
-      )
-    }
-
-    const taskStatusBar =
-      taskLines || buddyTapPill ? (
-        <Box flexDirection="column">
-          {taskLines}
-          {buddyTapPill && <Box flexDirection="row" gap={1}>{buddyTapPill}</Box>}
-        </Box>
-      ) : null
-
-    const [tab, customThemes, sig] = await Promise.all([read($, studioTabAtom), read($, customThemesAtom), read($, signal)])
+    const btn = (key: string, label: string, onPress: () => void) => (
+      <Button key={key} label={label} onPress={onPress}>
+        {label}
+      </Button>
+    )
     const { label, mode } = resolveThemePreset(cfg.preset, customThemes)
-    const customAll = Object.values(customThemes)
-    const presetsRow1 = BUILTIN_PRESETS.slice(0, 5)
-    const presetsRow2 = BUILTIN_PRESETS.slice(5, 10)
-
-    const selectPreset = async (id: string) => {
-      const [freshCfg, freshCustom] = await Promise.all([read($, configAtom), read($, customThemesAtom)])
-      const nextCfg = configForPreset(id, freshCustom, freshCfg.reactive)
-      await applyTheme($, nextCfg, freshCustom, true)
-    }
-
-    const updateLayer = async (updater: (cur: ThemeConfig) => Partial<ThemeConfig>) => {
-      const [freshCfg, freshCustom] = await Promise.all([read($, configAtom), read($, customThemesAtom)])
-      const nextCfg = { ...freshCfg, ...updater(freshCfg) }
-      await applyTheme($, nextCfg, freshCustom, true)
-    }
-
-    const switchTab = async (nextTab: StudioTab) => {
-      await update($, studioTabAtom, () => nextTab)
-      try {
-        await $.ui.invalidate('ui.render')
-      } catch {}
-    }
-
-    const curPreview = activePreviewMode(sig)
-
-    // ── CREATE / EDIT MODE inside /aurora Studio Strip ──
-    if (tab === 'create') {
-      const starterIds = ['apple-glass', 'braun-industrial', 'pixel-craft', 'swiss-bauhaus', 'crt-phosphor', 'nordic-frost']
-      const starters = starterIds.map(id => PRESET_MAP.get(id)!).filter(Boolean)
-      const activeAccent = cfg.customColors?.accent?.toLowerCase()
-
-      return (
-        <Box flexDirection="column" gap={1} paddingX={1}>
-          {taskStatusBar}
-          <Box flexDirection="row" gap={1}>
-            <Text bold>✦ Create / Edit Mod</Text>
-            <Text dimColor>{`${label} (${mode})`}</Text>
-            <Button
-              key="studio-tab-browse"
-              label="← Browse"
-              onPress={() => {
-                switchTab('browse').catch(() => {})
-              }}
-            />
-            <Button
-              key="create-save"
-              label="Save Mod"
-              onPress={() => {
-                Promise.all([read($, configAtom), read($, customThemesAtom)])
-                  .then(([freshCfg, freshCustom]) => saveQuickCustomMod($, freshCfg, freshCustom))
-                  .catch(() => {})
-              }}
-            />
-            <Button
-              key="power-toggle"
-              label="● ON"
-              onPress={() => {
-                read($, customThemesAtom)
-                  .then(freshCustom => setPowerEnabled($, false, freshCustom))
-                  .catch(() => {})
-              }}
-            />
-            <Button
-              key="studio-close"
-              label="✕"
-              onPress={() => {
-                update($, studioOpenAtom, () => false)
-                  .then(() => $.ui.invalidate('ui.render'))
-                  .catch(() => {})
-              }}
-            />
-          </Box>
-          <Box flexDirection="row" gap={1}>
-            {starters.map(p => (
-              <Button
-                key={`create-base-${p.id}`}
-                label={cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel}
-                onPress={() => {
-                  selectPreset(p.id).catch(() => {})
-                }}
-              />
-            ))}
-          </Box>
-          <Box flexDirection="row" gap={1}>
-            {CREATE_SWATCHES.map(sw => (
-              <Button
-                key={`swatch-${sw.id}`}
-                label={activeAccent === sw.accent ? `✓ ${sw.label}` : sw.label}
-                onPress={() => {
-                  updateLayer(cur => ({
-                    customColors: {
-                      ...(cur.customColors ?? {}),
-                      accent: sw.accent,
-                      beamPrimary: sw.beamPrimary,
-                      beamSecondary: sw.beamSecondary,
-                    },
-                  })).catch(() => {})
-                }}
-              />
-            ))}
-            <Button
-              key="swatch-clear"
-              label="Reset Color"
-              onPress={() => {
-                Promise.all([read($, configAtom), read($, customThemesAtom)])
-                  .then(([freshCfg, freshCustom]) => {
-                    const nextCfg: ThemeConfig = { ...freshCfg }
-                    delete nextCfg.customColors
-                    return applyTheme($, nextCfg, freshCustom, true)
-                  })
-                  .catch(() => {})
-              }}
-            />
-          </Box>
-          <Box flexDirection="row" gap={1}>
-            <Button
-              key="cyc-zone"
-              label={`Zone:${cfg.glowZone}`}
-              onPress={() => {
-                updateLayer(cur => ({ glowZone: cycleValue(GLOW_ZONES, cur.glowZone) })).catch(() => {})
-              }}
-            />
-            <Button
-              key="cyc-beam"
-              label={`Beam:${cfg.beamStyle}`}
-              onPress={() => {
-                updateLayer(cur => ({ beamStyle: cycleValue(BEAM_STYLES, cur.beamStyle) })).catch(() => {})
-              }}
-            />
-            <Button
-              key="cyc-sky"
-              label={`Style:${cfg.atmosphere}`}
-              onPress={() => {
-                updateLayer(cur => ({ atmosphere: cycleValue(ATMOSPHERE_STYLES, cur.atmosphere) })).catch(() => {})
-              }}
-            />
-            <Button
-              key="cyc-companion"
-              label={`Buddy:${cfg.companion}`}
-              onPress={() => {
-                updateLayer(cur => ({ companion: cycleValue(COMPANION_STYLES, cur.companion) })).catch(() => {})
-              }}
-            />
-            <Button
-              key="cyc-glass"
-              label={`Glass:${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}%`}
-              onPress={() => {
-                updateLayer(cur => {
-                  const g = nextGlassStep(cur)
-                  return { glassBlur: g.blur, glassOpacity: g.opacity }
-                }).catch(() => {})
-              }}
-            />
-          </Box>
-          <Box flexDirection="row" gap={1}>
-            <Button
-              key="create-surprise"
-              label="✦ Surprise Mix"
-              onPress={() => {
-                Promise.all([read($, configAtom), read($, customThemesAtom)])
-                  .then(([freshCfg, freshCustom]) => {
-                    const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)]!
-                    const base = pick(BUILTIN_PRESETS.slice(0, 9))
-                    const sw = pick(CREATE_SWATCHES)
-                    const nextCfg: ThemeConfig = {
-                      ...configForPreset(base.id, freshCustom, freshCfg.reactive),
-                      glowZone: 'composer-tasks',
-                      customColors: { accent: sw.accent, beamPrimary: sw.beamPrimary, beamSecondary: sw.beamSecondary },
-                    }
-                    return applyTheme($, nextCfg, freshCustom, true)
-                  })
-                  .catch(() => {})
-              }}
-            />
-            <Button
-              key="create-buddy-tip"
-              label="✦ Custom Buddy Tip"
-              onPress={() => {
-                try {
-                  $.ui.toast('Chat example: "帮我画一只柴犬/招财猫可点击 Buddy + 赛博紫蓝流光 Mod 并立刻启用"')
-                } catch {}
-              }}
-            />
-            <Button
-              key="create-export"
-              label="Export JSON"
-              onPress={() => {
-                read($, configAtom)
-                  .then(freshCfg => $.ui.toast(`/aurora import ${exportConfigJson(freshCfg)}`))
-                  .catch(() => {})
-              }}
-            />
-            <Text dimColor>Or describe any style/buddy in chat — Claude builds &amp; auto-applies it live!</Text>
-          </Box>
-        </Box>
-      )
-    }
+    const customBuddyLabel = cfg.companion === 'custom' ? customThemes[cfg.preset]?.customBuddy?.label : undefined
 
     return (
-      <Box flexDirection="column" gap={1} paddingX={1}>
-        {taskStatusBar}
-        <Box flexDirection="row" gap={1}>
-          <Text bold>✦ Claude Aurora</Text>
+      <Box flexDirection="column" gap={1}>
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          <Text bold>✦ Claude Aurora Studio</Text>
           <Text dimColor>{`${label} (${mode})`}</Text>
-          <Button
-            key="studio-tab-create"
-            label="✦ Create"
-            onPress={() => {
-              switchTab('create').catch(() => {})
-            }}
-          />
-          <Button
-            key="power-toggle"
-            label="● ON"
-            onPress={() => {
-              read($, customThemesAtom)
-                .then(freshCustom => setPowerEnabled($, false, freshCustom))
-                .catch(() => {})
-            }}
-          />
-          <Button
-            key="studio-eco"
-            label={isEcoActive(cfg) ? '✓ Eco' : 'Eco'}
-            onPress={() => {
+          {btn('pane-power', cfg.enabled ? '● ON' : '○ OFF', () => {
+            read($, customThemesAtom)
+              .then(fresh => setPowerEnabled($, !cfg.enabled, fresh))
+              .catch(() => {})
+          })}
+          {btn('pane-close', '✕', () => {
+            try {
+              Promise.resolve($.ui.close({ id: STUDIO_PANE_ID })).catch(() => {})
+            } catch {}
+          })}
+        </Box>
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {BUILTIN_PRESETS.slice(0, 5).map(p =>
+            btn(`pane-p-${p.id}`, cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel, () => {
               Promise.all([read($, configAtom), read($, customThemesAtom)])
-                .then(([freshCfg, freshCustom]) => {
-                  const nextCfg: ThemeConfig = isEcoActive(freshCfg)
-                    ? {
-                        ...freshCfg,
-                        glassBlur: configForPreset(freshCfg.preset, freshCustom, freshCfg.reactive).glassBlur,
-                        glassOpacity: configForPreset(freshCfg.preset, freshCustom, freshCfg.reactive).glassOpacity,
-                        speed: 'normal',
-                      }
-                    : { ...freshCfg, ...ECO_PRESET_OVERRIDES }
-                  return applyTheme($, nextCfg, freshCustom, true)
-                })
+                .then(([cur, fresh]) => applyTheme($, configForPreset(p.id, fresh, cur.reactive), fresh, true))
                 .catch(() => {})
-            }}
-          />
-          <Button
-            key="studio-reset"
-            label="↺ Reset"
-            onPress={() => {
-              read($, customThemesAtom)
-                .then(freshCustom => applyTheme($, DEFAULT_CONFIG, freshCustom, true))
+            }),
+          )}
+        </Box>
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {BUILTIN_PRESETS.slice(5, 10).map(p =>
+            btn(`pane-p-${p.id}`, cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel, () => {
+              Promise.all([read($, configAtom), read($, customThemesAtom)])
+                .then(([cur, fresh]) => applyTheme($, configForPreset(p.id, fresh, cur.reactive), fresh, true))
                 .catch(() => {})
-            }}
-          />
-          <Button
-            key="studio-close"
-            label="✕"
-            onPress={() => {
-              update($, studioOpenAtom, () => false)
-                .then(() => $.ui.invalidate('ui.render'))
-                .catch(() => {})
-            }}
-          />
+            }),
+          )}
         </Box>
-        <Box flexDirection="row" gap={1}>
-          {presetsRow1.map(p => (
-            <Button
-              key={`preset-${p.id}`}
-              label={cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel}
-              onPress={() => {
-                selectPreset(p.id).catch(() => {})
-              }}
-            />
-          ))}
-        </Box>
-        <Box flexDirection="row" gap={1}>
-          {presetsRow2.map(p => (
-            <Button
-              key={`preset-${p.id}`}
-              label={cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel}
-              onPress={() => {
-                selectPreset(p.id).catch(() => {})
-              }}
-            />
-          ))}
-        </Box>
-        {customAll.length > 0 && (
-          <Box flexDirection="row" gap={1}>
-            {customAll.slice(0, 3).map(c => (
-              <Button
-                key={`custom-${c.id}`}
-                label={cfg.preset === c.id ? `✓ ★ ${c.label}` : `★ ${c.label}`}
-                onPress={() => {
-                  selectPreset(c.id).catch(() => {})
-                }}
-              />
-            ))}
-            {customAll.length > 3 && (
-              <Button
-                key="custom-cycle"
-                label={`★ More (${customAll.length})`}
-                onPress={() => {
-                  Promise.all([read($, configAtom), read($, customThemesAtom)])
-                    .then(([freshCfg, freshCustom]) => {
-                      const ids = Object.keys(freshCustom)
-                      if (ids.length === 0) return
-                      const nextId = cycleValue(ids, freshCfg.preset)
-                      return applyTheme($, configForPreset(nextId, freshCustom, freshCfg.reactive), freshCustom, true)
-                    })
-                    .catch(() => {})
-                }}
-              />
-            )}
-          </Box>
-        )}
-        <Box flexDirection="row" gap={1}>
-          <Button
-            key="cyc-zone"
-            label={`Zone:${cfg.glowZone}`}
-            onPress={() => {
-              updateLayer(cur => ({ glowZone: cycleValue(GLOW_ZONES, cur.glowZone) })).catch(() => {})
-            }}
-          />
-          <Button
-            key="cyc-beam"
-            label={`Beam:${cfg.beamStyle}`}
-            onPress={() => {
-              updateLayer(cur => ({ beamStyle: cycleValue(BEAM_STYLES, cur.beamStyle) })).catch(() => {})
-            }}
-          />
-          <Button
-            key="cyc-sky"
-            label={`Style:${cfg.atmosphere}`}
-            onPress={() => {
-              updateLayer(cur => ({ atmosphere: cycleValue(ATMOSPHERE_STYLES, cur.atmosphere) })).catch(() => {})
-            }}
-          />
-          <Button
-            key="cyc-core"
-            label={`Core:${cfg.core}`}
-            onPress={() => {
-              updateLayer(cur => ({ core: cycleValue(CORE_STYLES, cur.core) })).catch(() => {})
-            }}
-          />
-        </Box>
-        <Box flexDirection="row" gap={1}>
-          <Button
-            key="cyc-companion"
-            label={`Buddy:${cfg.companion}`}
-            onPress={() => {
-              updateLayer(cur => ({ companion: cycleValue(COMPANION_STYLES, cur.companion) })).catch(() => {})
-            }}
-          />
-          <Button
-            key="cyc-glass"
-            label={`Glass:${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}%`}
-            onPress={() => {
-              updateLayer(cur => {
-                const g = nextGlassStep(cur)
-                return { glassBlur: g.blur, glassOpacity: g.opacity }
-              }).catch(() => {})
-            }}
-          />
-          <Button
-            key="cyc-speed"
-            label={`Speed:${cfg.speed}`}
-            onPress={() => {
-              updateLayer(cur => ({ speed: cycleValue(SPEED_MODES, cur.speed) })).catch(() => {})
-            }}
-          />
-          <Button
-            key="cyc-preview"
-            label={`State:${curPreview}`}
-            onPress={() => {
-              read($, signal)
-                .then(freshSig => {
-                  const nextPreview = cycleValue(PREVIEW_CYCLE, activePreviewMode(freshSig))
-                  return send($, { type: 'preview', mode: nextPreview, seed: seed() })
-                })
-                .catch(() => {})
-            }}
-          />
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {btn('pane-zone', `Zone:${cfg.glowZone}`, () => {
+            Promise.all([read($, configAtom), read($, customThemesAtom)])
+              .then(([cur, fresh]) => applyTheme($, { ...cur, glowZone: cycleValue(GLOW_ZONES, cur.glowZone) }, fresh, true))
+              .catch(() => {})
+          })}
+          {btn('pane-buddy', `Buddy:${cfg.companion}`, () => {
+            Promise.all([read($, configAtom), read($, customThemesAtom)])
+              .then(([cur, fresh]) => applyTheme($, { ...cur, companion: cycleValue(COMPANION_STYLES, cur.companion) }, fresh, true))
+              .catch(() => {})
+          })}
+          {btn('pane-tap', `✦ ${buddyDisplayName(cfg.companion, customBuddyLabel)} · Tap ${tapState.count}`, () => {
+            tapBuddy($, true).catch(() => {})
+          })}
+          {btn('pane-save', 'Save Mod', () => {
+            Promise.all([read($, configAtom), read($, customThemesAtom)])
+              .then(([cur, fresh]) => saveQuickCustomMod($, cur, fresh))
+              .catch(() => {})
+          })}
         </Box>
       </Box>
     )

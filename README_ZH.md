@@ -7,11 +7,11 @@
     <a href="README.md">English</a> | <strong>简体中文</strong>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Version-v3.3.0-6366f1?style=flat-square" alt="v3.3.0" />
+    <img src="https://img.shields.io/badge/Version-v3.3.1-6366f1?style=flat-square" alt="v3.3.1" />
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Memory-默认低内存模式-14b8a6?style=flat-square" alt="默认低内存模式" />
-    <img src="https://img.shields.io/badge/Tests-48%2F48%20Passing-10b981?style=flat-square" alt="48/48 Tests Passing" />
+    <img src="https://img.shields.io/badge/Tests-49%2F49%20Passing-10b981?style=flat-square" alt="49/49 Tests Passing" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 </div>
@@ -28,7 +28,7 @@
 
 ## 1. 免敲命令常驻快捷栏 &amp; 全局 Turn ON / Turn OFF 开关
 
-不用每次都手动输入 `/aurora` 才能改设置！面板收起时，输入框上方常驻一行极简按钮，全程鼠标直点：
+不用每次都手动输入 `/aurora` 才能改设置！**Claude Desktop** 会通过官方原生 `Placed` 交互卡片自动展示单行快捷栏，**终端 CLI** 自动回退至 `AbovePrompt`，任何时候也可输入 `/aurora pane` 呼出独立侧边面板，全程鼠标直点：
 
 - **`[✦ Aurora]`** — 一键展开 / 收起完整工作台（预设、光影区域、流光、玻璃、速度、省电）。
 - **`[✦ Create]`** — 一键直达可视化 **Create / Edit 创作模式**（选基底、点色板实时改色、切伙伴、一键保存）。
