@@ -5,7 +5,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { ActivatePayload, BuddyTapState, CompanionStyle, CustomThemeDef, ModFilter, Signal, StandaloneBuddyDef, StudioTab, ThemeConfig, TrackedTask } from '../types'
+import type { ActivatePayload, BuddyTapState, CompanionStyle, CustomThemeDef, EffectToggles, ModFilter, Signal, StandaloneBuddyDef, StudioTab, ThemeConfig, TrackedTask } from '../types'
 import {
   applyConfigPatch,
   applySetting,
@@ -22,12 +22,14 @@ import {
   GLOW_ZONES,
   isBuiltinCompanion,
   isCustomThemeDefPayload,
+  isEffectOn,
   normalizeConfig,
   parseActivatePayload,
   parseCustomThemeDef,
   parseStandaloneBuddyDef,
   SPEED_MODES,
   THEME_ID_RE,
+  withEffectToggle,
 } from './config.js'
 import { buildLook, clearLookCache, SCENE_NAME } from './look.js'
 import { BUILTIN_PRESETS, canonicalPresetId, configForPreset, LEGACY_PRESET_MAP, PRESET_MAP, resolveThemePreset } from './presets.js'
@@ -770,9 +772,9 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
     )
   }
 
-  const showTaskBar = cfg.glowZone === 'composer-tasks' || cfg.glowZone === 'tasks' || cfg.glowZone === 'all'
+  const showTaskBar = isEffectOn(cfg, 'sidebar') && (cfg.glowZone === 'composer-tasks' || cfg.glowZone === 'tasks' || cfg.glowZone === 'all')
   const liveTasks = showTaskBar ? visibleTasks(allTasks) : []
-  const hasBuddy = cfg.companion !== 'none'
+  const hasBuddy = isEffectOn(cfg, 'buddy') && cfg.companion !== 'none'
 
   const customBuddyLabel =
     cfg.companion === 'custom'
@@ -1099,19 +1101,101 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
     )
   }
 
-  // ── CLEAN MAIN STUDIO HOME (click [◫ Mods] to browse unlimited mods without cluttering this panel!) ──
+  const toggleEffect = async (key: keyof EffectToggles) => {
+    const [freshCfg, freshCustom, freshBuddies] = await Promise.all([
+      read($, configAtom),
+      read($, customThemesAtom),
+      read($, customBuddiesAtom),
+    ])
+    const currentlyOn = key === 'buddy' ? isEffectOn(freshCfg, 'buddy') && freshCfg.companion !== 'none' : isEffectOn(freshCfg, key)
+    let nextCfg = withEffectToggle(freshCfg, key, !currentlyOn)
+    if (key === 'buddy' && !currentlyOn && nextCfg.companion === 'none') {
+      const firstCustomBuddy = Object.keys(freshBuddies)[0]
+      nextCfg = { ...nextCfg, companion: firstCustomBuddy ?? 'bongocat' }
+    }
+    await applyTheme($, nextCfg, freshCustom, true)
+  }
+
+  // ── DEDICATED SETTINGS SUB-PAGE (Style, Beam, Speed, Glass, Zone, Core, Buddy picker, Reactive, State) ──
+  if (tab === 'settings') {
+    return (
+      <Box flexDirection="column" gap={1} {...cardFrameProps}>
+        {headerStatusItems}
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          <Text bold>⚙ Style &amp; Motion</Text>
+          <Text dimColor>{`${label} (${mode})`}</Text>
+          {btn('studio-tab-browse', '← Home', () => {
+            switchTab('browse').catch(() => {})
+          })}
+          {btn('studio-tab-mods', `◫ Mods (${totalModsCount})`, () => {
+            switchTab('mods').catch(() => {})
+          })}
+          {btn('studio-close', '✕', () => {
+            update($, studioOpenAtom, () => false)
+              .then(() => $.ui.invalidate('ui.render'))
+              .catch(() => {})
+          })}
+        </Box>
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {btn('cyc-sky', `Style:${cfg.atmosphere}`, () => {
+            updateLayer(cur => ({ atmosphere: cycleValue(ATMOSPHERE_STYLES, cur.atmosphere) })).catch(() => {})
+          })}
+          {btn('cyc-beam', `Beam:${cfg.beamStyle}`, () => {
+            updateLayer(cur => ({ beamStyle: cycleValue(BEAM_STYLES, cur.beamStyle) })).catch(() => {})
+          })}
+          {btn('cyc-speed', `Speed:${cfg.speed}`, () => {
+            updateLayer(cur => ({ speed: cycleValue(SPEED_MODES, cur.speed) })).catch(() => {})
+          })}
+          {btn('cyc-glass', `Glass:${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}%`, () => {
+            updateLayer(cur => {
+              const g = nextGlassStep(cur)
+              return { glassBlur: g.blur, glassOpacity: g.opacity }
+            }).catch(() => {})
+          })}
+        </Box>
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {btn('cyc-zone', `Zone:${cfg.glowZone}`, () => {
+            updateLayer(cur => ({ glowZone: cycleValue(GLOW_ZONES, cur.glowZone) })).catch(() => {})
+          })}
+          {btn('cyc-companion', `Buddy:${buddyDisplayName(cfg.companion, customBuddyLabel, customBuddies)}`, () => {
+            updateLayer(cur => ({
+              companion: cycleValue(
+                companionCycleList(customBuddies, Boolean(customThemes[cur.preset]?.customBuddy)),
+                cur.companion,
+              ),
+            })).catch(() => {})
+          })}
+          {btn('cyc-core', `Core:${cfg.core}`, () => {
+            updateLayer(cur => ({ core: cycleValue(CORE_STYLES, cur.core) })).catch(() => {})
+          })}
+          {btn('cyc-reactive', `Reactive:${cfg.reactive ? 'on' : 'off'}`, () => {
+            updateLayer(cur => ({ reactive: !cur.reactive })).catch(() => {})
+          })}
+          {btn('cyc-preview', `State:${curPreview}`, () => {
+            read($, signal)
+              .then(freshSig => {
+                const nextPreview = cycleValue(PREVIEW_CYCLE, activePreviewMode(freshSig))
+                return send($, { type: 'preview', mode: nextPreview, seed: seed() })
+              })
+              .catch(() => {})
+          })}
+        </Box>
+      </Box>
+    )
+  }
+
+  // ── CLEAN MAIN STUDIO HOME: Module Portals + Independent Per-Effect ON/OFF Toggles ──
+  const bgOn = isEffectOn(cfg, 'background')
+  const chatOn = isEffectOn(cfg, 'composer')
+  const sideOn = isEffectOn(cfg, 'sidebar')
+  const buddyOn = isEffectOn(cfg, 'buddy') && cfg.companion !== 'none'
+
   return (
     <Box flexDirection="column" gap={1} {...cardFrameProps}>
       {headerStatusItems}
       <Box flexDirection="row" flexWrap="wrap" gap={1}>
         <Text bold>✦ Claude Aurora</Text>
         <Text dimColor>{`${label} (${mode})`}</Text>
-        {btn('studio-tab-mods', `◫ Mods (${totalModsCount})`, () => {
-          switchTab('mods').catch(() => {})
-        })}
-        {btn('studio-tab-create', '✦ Create', () => {
-          switchTab('create').catch(() => {})
-        })}
         {btn('power-toggle', '● ON', () => {
           read($, customThemesAtom)
             .then(freshCustom => setPowerEnabled($, false, freshCustom))
@@ -1144,44 +1228,28 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
         })}
       </Box>
       <Box flexDirection="row" flexWrap="wrap" gap={1}>
-        {btn('cyc-zone', `Zone:${cfg.glowZone}`, () => {
-          updateLayer(cur => ({ glowZone: cycleValue(GLOW_ZONES, cur.glowZone) })).catch(() => {})
+        {btn('studio-tab-mods', `◫ Mods (${totalModsCount})`, () => {
+          switchTab('mods').catch(() => {})
         })}
-        {btn('cyc-beam', `Beam:${cfg.beamStyle}`, () => {
-          updateLayer(cur => ({ beamStyle: cycleValue(BEAM_STYLES, cur.beamStyle) })).catch(() => {})
+        {btn('studio-tab-settings', '⚙ Style & Motion', () => {
+          switchTab('settings').catch(() => {})
         })}
-        {btn('cyc-sky', `Style:${cfg.atmosphere}`, () => {
-          updateLayer(cur => ({ atmosphere: cycleValue(ATMOSPHERE_STYLES, cur.atmosphere) })).catch(() => {})
-        })}
-        {btn('cyc-core', `Core:${cfg.core}`, () => {
-          updateLayer(cur => ({ core: cycleValue(CORE_STYLES, cur.core) })).catch(() => {})
+        {btn('studio-tab-create', '✦ Create', () => {
+          switchTab('create').catch(() => {})
         })}
       </Box>
       <Box flexDirection="row" flexWrap="wrap" gap={1}>
-        {btn('cyc-companion', `Buddy:${buddyDisplayName(cfg.companion, customBuddyLabel, customBuddies)}`, () => {
-          updateLayer(cur => ({
-            companion: cycleValue(
-              companionCycleList(customBuddies, Boolean(customThemes[cur.preset]?.customBuddy)),
-              cur.companion,
-            ),
-          })).catch(() => {})
+        {btn('fx-background', bgOn ? '● Bg' : '○ Bg', () => {
+          toggleEffect('background').catch(() => {})
         })}
-        {btn('cyc-glass', `Glass:${cfg.glassBlur}px/${Math.round(cfg.glassOpacity * 100)}%`, () => {
-          updateLayer(cur => {
-            const g = nextGlassStep(cur)
-            return { glassBlur: g.blur, glassOpacity: g.opacity }
-          }).catch(() => {})
+        {btn('fx-composer', chatOn ? '● Chat' : '○ Chat', () => {
+          toggleEffect('composer').catch(() => {})
         })}
-        {btn('cyc-speed', `Speed:${cfg.speed}`, () => {
-          updateLayer(cur => ({ speed: cycleValue(SPEED_MODES, cur.speed) })).catch(() => {})
+        {btn('fx-sidebar', sideOn ? '● Sidebar' : '○ Sidebar', () => {
+          toggleEffect('sidebar').catch(() => {})
         })}
-        {btn('cyc-preview', `State:${curPreview}`, () => {
-          read($, signal)
-            .then(freshSig => {
-              const nextPreview = cycleValue(PREVIEW_CYCLE, activePreviewMode(freshSig))
-              return send($, { type: 'preview', mode: nextPreview, seed: seed() })
-            })
-            .catch(() => {})
+        {btn('fx-buddy', buddyOn ? `● Buddy:${buddyDisplayName(cfg.companion, customBuddyLabel, customBuddies)}` : '○ Buddy', () => {
+          toggleEffect('buddy').catch(() => {})
         })}
       </Box>
     </Box>
@@ -1239,6 +1307,9 @@ export const register: Register = on => {
       if (typeof id === 'string' && id) {
         const rawLabel = String((e as any).description || (e as any).name || (e as any).subagentType || 'Subagent').trim()
         await upsertTask($, id, { label: rawLabel.slice(0, 32), kind: 'agent', status: 'running', tools: 0, startedAt: Date.now() })
+        try {
+          await $.ui.invalidate('ui.render')
+        } catch {}
       }
     } catch {}
     return r
@@ -1250,7 +1321,10 @@ export const register: Register = on => {
     if (e.agentId === undefined) {
       await send($, { type: 'turnStarted' }).catch(() => {})
       await upsertTask($, 'main', { label: 'Main Dialog', kind: 'main', status: 'running', startedAt: Date.now(), endedAt: undefined }).catch(() => {})
-      if (cfg.companion !== 'none') await tapBuddy($, false).catch(() => {})
+      if (isEffectOn(cfg, 'buddy') && cfg.companion !== 'none') await tapBuddy($, false).catch(() => {})
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
     }
     return next(e)
   })
@@ -1273,7 +1347,12 @@ export const register: Register = on => {
     } else {
       await upsertTask($, e.agentId, { status: failed ? 'error' : 'done', tool: undefined, endedAt: Date.now() }).catch(() => {})
     }
-    await maybeAutoActivate($).catch(() => {})
+    const activated = await maybeAutoActivate($).catch(() => false)
+    if (!activated) {
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
+    }
     return next(e)
   })
 
@@ -1286,8 +1365,10 @@ export const register: Register = on => {
       if (askId !== undefined && fromClaude && asksYou) {
         await send($, { type: 'askRaised', askId }).catch(() => {})
         $.clock.after(ASK_DELAY_MS, () => {
-          send($, { type: 'askUnanswered', askId, seed: seed() }).catch(() => {})
-          upsertTask($, 'main', { status: 'waiting', tool: String(e.tool ?? 'Approval') }).catch(() => {})
+          send($, { type: 'askUnanswered', askId, seed: seed() })
+            .then(() => upsertTask($, 'main', { status: 'waiting', tool: String(e.tool ?? 'Approval') }))
+            .then(() => $.ui.invalidate('ui.render'))
+            .catch(() => {})
         })
       }
     } catch {
@@ -1412,6 +1493,15 @@ export const register: Register = on => {
         await $.ui.invalidate('ui.render')
       } catch {}
       return { text: 'Opened Aurora Mod Library (filter by All / Built-in / My Mods / Dark / Light with pagination).' }
+    }
+
+    if (rawArgs === 'settings' || rawArgs === 'style' || rawArgs === 'motion' || rawArgs === 'fx') {
+      await Promise.all([update($, studioOpenAtom, () => true), update($, studioTabAtom, () => 'settings')])
+      await placeDockCard($)
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
+      return { text: 'Opened Aurora Style & Motion settings.' }
     }
 
     if (rawArgs === 'open') {
@@ -1837,10 +1927,11 @@ export const register: Register = on => {
       .slice(0, 3)
       .map(t => t.status)
     const { Svg, Shader } = $.ui.resolve(e) as any
-    const useTapShader = Shader !== undefined && cfg.companion !== 'none' && cfg.speed !== 'still'
+    const buddyActive = isEffectOn(cfg, 'buddy') && cfg.companion !== 'none'
+    const useTapShader = Shader !== undefined && buddyActive && cfg.speed !== 'still'
     const svgEl = (
       <Svg
-        source={sceneFor(now, cfg, customThemes, cfg.companion !== 'none' ? tapState : undefined, activeStatuses, customBuddies, useTapShader)}
+        source={sceneFor(now, cfg, customThemes, buddyActive ? tapState : undefined, activeStatuses, customBuddies, useTapShader)}
         alt={altFor(now, cfg, customThemes)}
         isInteractive
       />

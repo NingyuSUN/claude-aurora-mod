@@ -1,4 +1,4 @@
-# Claude Aurora Mod (`aurora-studio` v3.5.0)
+# Claude Aurora Mod (`aurora-studio` v3.6.0)
 
 PowerTools-style **Dialog & Multi-Task Sidebar Glow**, **Always-Visible 1-Click Quick Dock & Create Mode**, **Update-Safe User Themes & Standalone Clickable Buddies** (`~/.claude/aurora-themes/` & `~/.claude/aurora-buddies/`), and **10 Curated Design Styles** for **Claude Desktop (Code tab)** — built 100% on official Claude Code Function Hooks & the `Backdrop` API, **low-memory by default**.
 

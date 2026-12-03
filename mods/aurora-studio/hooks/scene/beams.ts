@@ -335,7 +335,12 @@ function alertBrackets(cls: string, w: number, h: number, color: string, len: nu
   )
 }
 
-export function beams(ctx: SceneContext, style: BeamStyle, zone: GlowZone = 'composer-tasks'): Part {
+export function beams(
+  ctx: SceneContext,
+  style: BeamStyle,
+  zone: GlowZone = 'composer-tasks',
+  flags?: { composer?: boolean; sidebar?: boolean },
+): Part {
   if (style === 'off' || zone === 'off') return EMPTY_PART
 
   const p = ctx.palette
@@ -350,9 +355,10 @@ export function beams(ctx: SceneContext, style: BeamStyle, zone: GlowZone = 'com
   const ease = style === 'pixel' || style === 'swiss' || style === 'phosphor' ? 'linear' : 'ease-in-out'
   const delay = (sec: number) => `${(sec * (still ? 1 : s)).toFixed(2)}s`
 
-  const hasComposer = zone === 'composer-tasks' || zone === 'composer' || zone === 'all'
-  const hasTasks = zone === 'composer-tasks' || zone === 'tasks' || zone === 'all'
+  const hasComposer = (zone === 'composer-tasks' || zone === 'composer' || zone === 'all') && flags?.composer !== false
+  const hasTasks = (zone === 'composer-tasks' || zone === 'tasks' || zone === 'all') && flags?.sidebar !== false
   const hasFrame = zone === 'frame' || zone === 'all'
+  if (!hasComposer && !hasTasks && !hasFrame) return EMPTY_PART
 
   const fallbackStatus: 'running' | 'waiting' | 'error' = isErr ? 'error' : isWait ? 'waiting' : 'running'
   const taskSlots: readonly ('running' | 'waiting' | 'error')[] = hasTasks
@@ -565,19 +571,32 @@ export function beams(ctx: SceneContext, style: BeamStyle, zone: GlowZone = 'com
       }
 
       // PowerTools signature: subtle glass card + gliding bottom-edge aurora filament + upward-only bloom
-      const halfSpan = Math.round(tw * 0.44)
+      // Drawn both on the outer sidebar rail (x=16) AND along the inner-left chat seam (x=266) so it
+      // stays unmistakably visible even when Claude Desktop's left sidebar is opaque or narrow-cropped!
+      const halfSpan = Math.round(tw * 0.46)
       const sweepRx = Math.round(L * 0.5)
-      svg +=
-        `<g transform="translate(16 ${sy})">` +
-        `<rect x="0" y="0" width="${tw}" height="${th}" rx="${r}" fill="${isLight ? '#ffffff' : '#0b0e18'}" fill-opacity="${isLight ? 0.24 : 0.24}" stroke="${slotStroke}" stroke-opacity="${slotWait || slotErr ? 0.55 : 0.22}" stroke-width="${style === 'swiss' ? 1 : 1.1}"${style === 'pixel' || style === 'swiss' ? ' shape-rendering="crispEdges"' : ''}/>` +
-        `<path class="tsk-pulse" d="M${tw / 2 - halfSpan},${th} A${halfSpan},30 0 0,1 ${tw / 2 + halfSpan},${th} Z" fill="url(#${bloomId})" opacity="0.62"/>` +
+      const cardMarkup =
+        `<rect x="0" y="0" width="${tw}" height="${th}" rx="${r}" fill="${isLight ? '#ffffff' : '#0b0e18'}" fill-opacity="${isLight ? 0.28 : 0.34}" stroke="${slotStroke}" stroke-opacity="${slotWait || slotErr ? 0.68 : 0.34}" stroke-width="${style === 'swiss' ? 1 : 1.25}"${style === 'pixel' || style === 'swiss' ? ' shape-rendering="crispEdges"' : ''}/>` +
+        `<path class="tsk-pulse" d="M${tw / 2 - halfSpan},${th} A${halfSpan},34 0 0,1 ${tw / 2 + halfSpan},${th} Z" fill="url(#${bloomId})" opacity="0.86"/>` +
+        `<rect x="0" y="${th - 2.6}" width="${tw}" height="2.6" rx="1.3" fill="url(#${barId})" opacity="0.52"/>` +
         state +
         `<g transform="translate(${restX} ${th})"><g class="${sweepCls}">` +
-        `<path d="M0,0 A${sweepRx},28 0 0,1 ${L},0 Z" fill="url(#${bloomId})"/>` +
-        `<rect x="0" y="-2.2" width="${L}" height="2.4" rx="1.2" fill="url(#${barId})"/>` +
-        `<rect x="${Math.round(L * 0.24)}" y="-1.1" width="${Math.round(L * 0.52)}" height="1.1" rx="0.55" fill="url(#spec-h)" opacity="0.92"/>` +
-        `</g></g>` +
-        `</g>`
+        `<path d="M0,0 A${sweepRx},32 0 0,1 ${L},0 Z" fill="url(#${bloomId})"/>` +
+        `<rect x="0" y="-2.8" width="${L}" height="3" rx="1.5" fill="url(#${barId})"/>` +
+        `<rect x="${Math.round(L * 0.22)}" y="-1.4" width="${Math.round(L * 0.56)}" height="1.3" rx="0.65" fill="url(#spec-h)" opacity="0.96"/>` +
+        `</g></g>`
+      // Inner-left visible chat-seam running aurora ribbon (x=266..482, never covered by opaque sidebar)
+      const seamW = 216
+      const seamHalf = Math.round(seamW * 0.46)
+      const seamMarkup =
+        `<rect x="0" y="${th - 3.2}" width="${seamW}" height="3.2" rx="1.6" fill="url(#${barId})" opacity="0.62"/>` +
+        `<path class="tsk-pulse" d="M${seamW / 2 - seamHalf},${th} A${seamHalf},34 0 0,1 ${seamW / 2 + seamHalf},${th} Z" fill="url(#${bloomId})" opacity="0.88"/>` +
+        `<rect class="tsk-pulse" x="0" y="6" width="3" height="${th - 10}" rx="1.5" fill="${slotErr ? p.errHot : slotWait ? p.waitHot : p.beamA}" opacity="0.92"/>` +
+        `<g transform="translate(${restX} ${th})"><g class="${sweepCls}">` +
+        `<path d="M0,0 A${sweepRx},32 0 0,1 ${L},0 Z" fill="url(#${bloomId})"/>` +
+        `<rect x="0" y="-3" width="${L}" height="3.2" rx="1.6" fill="url(#${barId})"/>` +
+        `</g></g>`
+      svg += `<g transform="translate(16 ${sy})">${cardMarkup}</g><g id="sidebar-running-seam-${idx}" transform="translate(266 ${sy})">${seamMarkup}</g>`
     }
   }
 

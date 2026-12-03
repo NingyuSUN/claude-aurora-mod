@@ -10,10 +10,10 @@
 // - Exposes `clearSceneCache()` for clean session.stop teardown.
 
 import type { AtmosphereStyle, BuddyTapState, CustomThemeDef, Signal, StandaloneBuddyDef, ThemeConfig } from '../../types'
-import { DEFAULT_CONFIG, isBuiltinCompanion, speedFactor } from '../config.js'
+import { DEFAULT_CONFIG, isBuiltinCompanion, isEffectOn, speedFactor } from '../config.js'
 import { resolveThemePreset, type ScenePalette } from '../presets.js'
 import { beams } from './beams.js'
-import { BALL, HEIGHT, PIKA, WIDTH, type Part, type SceneContext, type SceneMode } from './layout.js'
+import { BALL, EMPTY_PART, HEIGHT, PIKA, WIDTH, type Part, type SceneContext, type SceneMode } from './layout.js'
 import { companion } from './pikachu.js'
 import { pokeball } from './pokeball.js'
 import { sky } from './sky.js'
@@ -66,6 +66,13 @@ export function buildScene(burstOrOptions?: number | BuildSceneOptions): string 
   const effectiveTasks = opts.activeTasks && opts.activeTasks.length > 0
     ? (config.reactive ? opts.activeTasks : opts.activeTasks.map(() => 'running' as const))
     : undefined
+  const fxBackground = isEffectOn(config, 'background')
+  const fxComposer = isEffectOn(config, 'composer')
+  const fxSidebar = isEffectOn(config, 'sidebar')
+  const fxBuddy = isEffectOn(config, 'buddy')
+  const sidebarGlowActive =
+    fxSidebar && config.beamStyle !== 'off' && (config.glowZone === 'composer-tasks' || config.glowZone === 'tasks' || config.glowZone === 'all')
+
   const standaloneBuddy = !isBuiltinCompanion(config.companion) ? opts.customBuddies?.[config.companion] : undefined
   const activeCustomBuddy = standaloneBuddy ?? resolved.custom?.customBuddy
   const ctx: SceneContext = {
@@ -76,14 +83,15 @@ export function buildScene(burstOrOptions?: number | BuildSceneOptions): string 
     ...(activeCustomBuddy ? { customBuddy: activeCustomBuddy } : {}),
     ...(effectiveTasks ? { activeTasks: effectiveTasks } : {}),
     ...(opts.shaderSync ? { shaderSync: true } : {}),
+    ...(opts.shaderSync && sidebarGlowActive ? { shaderSidebarActive: true } : {}),
   }
 
-  const skyPart = sky(ctx, config.atmosphere)
-  const beamPart = beams(ctx, config.beamStyle, config.glowZone)
+  const skyPart = fxBackground ? sky(ctx, config.atmosphere) : EMPTY_PART
+  const beamPart = beams(ctx, config.beamStyle, config.glowZone, { composer: fxComposer, sidebar: fxSidebar })
   const ballPart = pokeball(ctx, config.core)
-  const buddyPart = companion(ctx, config.companion)
+  const buddyPart = fxBuddy ? companion(ctx, config.companion) : EMPTY_PART
   // Keep clean minimalist / architectural atmospheres ultra-crisp without random floating motes
-  const useMotes = scale > 0 && !CRISP_ATMOSPHERES.includes(config.atmosphere)
+  const useMotes = fxBackground && scale > 0 && !CRISP_ATMOSPHERES.includes(config.atmosphere)
   const motesPart = useMotes ? motes(12, palette, scale) : { defs: '', css: '', animated: [], svg: '' }
   const burstPart: Part[] =
     burst !== undefined && scale > 0 && config.core !== 'none'
@@ -92,7 +100,7 @@ export function buildScene(burstOrOptions?: number | BuildSceneOptions): string 
 
   const parts = [skyPart, beamPart, ballPart, buddyPart, motesPart, ...burstPart]
   const animatedSelectors = scale > 0 ? [...new Set(parts.flatMap(p => p.animated))] : []
-  const customOverlay = resolved.custom?.customSvg ? `<g id="custom-theme-layer">${resolved.custom.customSvg}</g>` : ''
+  const customOverlay = fxBackground && resolved.custom?.customSvg ? `<g id="custom-theme-layer">${resolved.custom.customSvg}</g>` : ''
 
   const skyCenter = mode === 'waiting' ? palette.skyWaitCenter : mode === 'error' ? palette.skyErrCenter : palette.skyCenter
   const reducedBlock =
@@ -166,9 +174,10 @@ function sceneCacheKey(
     ? `${activeCustom.id}|${activeCustom.basePreset ?? ''}|${activeCustom.mode ?? ''}|${hashRecord(activeCustom.sceneColors)}|${activeCustom.customSvg ? hashString(activeCustom.customSvg) : ''}|${activeCustom.customBuddy ? hashString(activeCustom.customBuddy.svg + (activeCustom.customBuddy.tapSvg ?? '')) : ''}`
     : ''
   const buddyPart = activeBuddy ? `${activeBuddy.id}:${hashString(activeBuddy.svg + (activeBuddy.tapSvg ?? ''))}` : ''
-  const tapPart = config.companion !== 'none' && buddyTap ? `${buddyTap.count}:${buddyTap.seq}:${buddyTap.paw}` : ''
+  const fxPart = `${isEffectOn(config, 'background') ? 1 : 0}${isEffectOn(config, 'composer') ? 1 : 0}${isEffectOn(config, 'sidebar') ? 1 : 0}${isEffectOn(config, 'buddy') ? 1 : 0}`
+  const tapPart = config.companion !== 'none' && isEffectOn(config, 'buddy') && buddyTap ? `${buddyTap.count}:${buddyTap.seq}:${buddyTap.paw}` : ''
   const taskPart = activeTasks && activeTasks.length > 0 ? activeTasks.join(',') : ''
-  return `${mode}|${burst}|${config.preset}|${config.glowZone}|${config.beamStyle}|${config.core}|${config.companion}|${config.atmosphere}|${config.speed}|${config.reactive ? 1 : 0}|${shaderSync ? 1 : 0}|${cc}|${customPart}|${buddyPart}|${tapPart}|${taskPart}`
+  return `${mode}|${burst}|${config.preset}|${config.glowZone}|${config.beamStyle}|${config.core}|${config.companion}|${config.atmosphere}|${config.speed}|${config.reactive ? 1 : 0}|${fxPart}|${shaderSync ? 1 : 0}|${cc}|${customPart}|${buddyPart}|${tapPart}|${taskPart}`
 }
 
 let cachedKey = ''

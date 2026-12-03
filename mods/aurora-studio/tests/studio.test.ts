@@ -353,12 +353,16 @@ test('end-to-end: /aurora commands, AbovePrompt Studio buttons, store persistenc
   const nordicBtn = (await strip.find({ key: 'preset-nordic-frost' })) as any
   expect(nordicBtn).toBeTruthy()
 
-  // Return to Studio Home and cycle beam style + glow zone
+  // Return to Studio Home, enter ⚙ Style & Motion settings, and cycle beam style + glow zone
   const backBtn = (await strip.find({ key: 'studio-tab-browse' })) as any
   expect(backBtn).toBeTruthy()
   await (strip as any).press(backBtn)
 
-  // Cycle beam style via AbovePrompt button
+  const settingsTabBtn = (await strip.find({ key: 'studio-tab-settings' })) as any
+  expect(settingsTabBtn).toBeTruthy()
+  await (strip as any).press(settingsTabBtn)
+
+  // Cycle beam style via Settings button
   const beamBtn = (await strip.find({ key: 'cyc-beam' })) as any
   expect(beamBtn).toBeTruthy()
   await (strip as any).press(beamBtn)
@@ -1392,6 +1396,70 @@ test('v3.5.0 dedicated paginated Mod Library (◫ Mods) & direct-click GPU buddy
     shaderSync: true,
   })
   expect(syncSvg).toContain('id="buddy-counter"')
-  // Count 6 = 0b00000000000110 -> exactly two #ffffff bit rects
-  expect((syncSvg.match(/width="3" height="3" fill="#ffffff"/g) ?? []).length).toBe(2)
+  // Count 6 = 0b00000000000110 -> two #ffffff bit rects (+ bit 14 = 1 for sidebar running glow = 3 total)
+  expect((syncSvg.match(/width="3" height="3" fill="#ffffff"/g) ?? []).length).toBe(3)
+})
+
+test('v3.6.0 independent per-effect toggles (Bg/Chat/Sidebar/Buddy), clean Home -> Settings drill-down & live Sidebar running glow', async ($, on) => {
+  const h = activationSession($, on)
+  on('turn.start', () => ({ turnId: 't-360' }))
+  await h.start()
+  await $.command.run({ command: 'aurora', args: 'open' } as any)
+
+  const ui = await $.ui.mount({
+    plugin: 'aurora-studio',
+    component: 'AbovePrompt',
+    requestId: 'ap-v360',
+    surface: 'terminal',
+    viewport: { columns: 120, rows: 30 },
+    props: {},
+  } as any)
+
+  // 1. Home view has clean module portals + 4 independent per-effect switches (no cluttered Style/Speed knobs)
+  expect(await ui.find({ key: 'studio-tab-mods' })).toBeTruthy()
+  expect(await ui.find({ key: 'studio-tab-settings' })).toBeTruthy()
+  expect(await ui.find({ key: 'studio-tab-create' })).toBeTruthy()
+  expect(await ui.find({ key: 'cyc-speed' })).toBeUndefined()
+
+  const fxBg = (await ui.find({ key: 'fx-background' })) as any
+  const fxChat = (await ui.find({ key: 'fx-composer' })) as any
+  const fxSidebar = (await ui.find({ key: 'fx-sidebar' })) as any
+  const fxBuddy = (await ui.find({ key: 'fx-buddy' })) as any
+  expect(fxBg && fxChat && fxSidebar && fxBuddy).toBeTruthy()
+
+  // 2. Visible inner-left sidebar running seam renders when Sidebar effect is ON, and disappears cleanly when toggled OFF
+  expect(await h.svg()).toContain('id="sidebar-running-seam-0"')
+  await (ui as any).press(fxSidebar)
+  expect(h.store.get('theme-config-v1').effects?.sidebar).toBe(false)
+  expect(await h.svg()).not.toContain('id="sidebar-running-seam-0"')
+  await (ui as any).press(await ui.find({ key: 'fx-sidebar' }))
+  expect(await h.svg()).toContain('id="sidebar-running-seam-0"')
+
+  // 3. Toggling Chat OFF removes composer glow while keeping Sidebar glow active
+  await (ui as any).press(await ui.find({ key: 'fx-composer' }))
+  const chatOffSvg = await h.svg()
+  expect(chatOffSvg).not.toContain('class="cmp-top"')
+  expect(chatOffSvg).toContain('id="sidebar-running-seam-0"')
+
+  // 4. Toggling Bg OFF strips atmosphere artwork cleanly
+  await (ui as any).press(await ui.find({ key: 'fx-background' }))
+  expect(h.store.get('theme-config-v1').effects?.background).toBe(false)
+
+  // 5. Toggling Buddy ON from none auto-picks Bongo Cat; toggling OFF hides it while preserving choice
+  await (ui as any).press(await ui.find({ key: 'fx-buddy' }))
+  expect(h.store.get('theme-config-v1').companion).toBe('bongocat')
+  await (ui as any).press(await ui.find({ key: 'fx-buddy' }))
+  expect(h.store.get('theme-config-v1').effects?.buddy).toBe(false)
+  expect(h.store.get('theme-config-v1').companion).toBe('bongocat')
+
+  // 6. turn.start triggers live ui.invalidate so running sidebar glow updates immediately
+  const invBefore = h.invalidations.length
+  await $.turn.start({ turnId: 't-360' } as any)
+  expect(h.invalidations.length).toBeGreaterThan(invBefore)
+
+  // 7. Clicking ⚙ Style & Motion opens detailed settings (Style, Beam, Speed, Glass, Reactive)
+  await (ui as any).press(await ui.find({ key: 'studio-tab-settings' }))
+  expect(await ui.find({ key: 'cyc-sky' })).toBeTruthy()
+  expect(await ui.find({ key: 'cyc-speed' })).toBeTruthy()
+  expect(await ui.find({ key: 'cyc-reactive' })).toBeTruthy()
 })

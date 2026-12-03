@@ -10,6 +10,7 @@ import type {
   CoreStyle,
   CustomColorOverrides,
   CustomThemeDef,
+  EffectToggles,
   GlowZone,
   SpeedMode,
   StandaloneBuddyDef,
@@ -98,6 +99,31 @@ const HEX_RE = /^#[0-9a-fA-F]{6}$/
 export const THEME_ID_RE = /^[a-z][a-z0-9-]{0,31}$/
 const ID_RE = THEME_ID_RE
 const COLOR_KEYS = ['accent', 'beamPrimary', 'beamSecondary', 'waitingColor', 'surface', 'tint'] as const
+const EFFECT_KEYS = ['background', 'composer', 'sidebar', 'buddy'] as const
+
+export function isEffectOn(cfg: ThemeConfig, key: keyof EffectToggles): boolean {
+  return cfg.effects?.[key] !== false
+}
+
+export function sanitizeEffects(raw: unknown): EffectToggles | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const obj = raw as Record<string, unknown>
+  const out: EffectToggles = {}
+  for (const k of EFFECT_KEYS) {
+    if (obj[k] === false) out[k] = false
+  }
+  return Object.keys(out).length > 0 ? out : undefined
+}
+
+export function withEffectToggle(cfg: ThemeConfig, key: keyof EffectToggles, enabled: boolean): ThemeConfig {
+  const nextEffects: EffectToggles = { ...(cfg.effects ?? {}) }
+  if (enabled) delete nextEffects[key]
+  else nextEffects[key] = false
+  const next: ThemeConfig = { ...cfg }
+  if (Object.keys(nextEffects).length > 0) next.effects = nextEffects
+  else delete next.effects
+  return next
+}
 const COLOR_ALIASES: Partial<Record<keyof CustomColorOverrides, string>> = {
   beamPrimary: 'beam1', beamSecondary: 'beam2', waitingColor: 'wait',
 }
@@ -173,6 +199,7 @@ export function normalizeConfig(raw: unknown, fallback: ThemeConfig = DEFAULT_CO
   const obj = raw as Record<string, unknown>
   const preset = typeof obj.preset === 'string' && ID_RE.test(obj.preset.trim()) ? obj.preset.trim() : fallback.preset
   const customColors = sanitizeCustomColors(obj.customColors)
+  const effects = sanitizeEffects(obj.effects)
   return {
     enabled: typeof obj.enabled === 'boolean' ? obj.enabled : fallback.enabled,
     preset,
@@ -186,6 +213,7 @@ export function normalizeConfig(raw: unknown, fallback: ThemeConfig = DEFAULT_CO
     speed: pickEnum(obj.speed, SPEED_MODES, fallback.speed),
     reactive: typeof obj.reactive === 'boolean' ? obj.reactive : fallback.reactive,
     ...(customColors ? { customColors } : {}),
+    ...(effects ? { effects } : {}),
   }
 }
 
@@ -237,14 +265,24 @@ function parseConfigPatch(raw: unknown): ThemeConfigPatch | undefined {
   }
   if (raw.customColors === null && Object.values(colors).every(color => color === null)) patch.customColors = null
   else if (Object.keys(colors).length) patch.customColors = colors
+
+  if (raw.effects === null) {
+    patch.effects = null
+  } else if (isPlainObject(raw.effects)) {
+    const fx: Partial<EffectToggles> = {}
+    for (const k of EFFECT_KEYS) {
+      if (typeof raw.effects[k] === 'boolean') fx[k] = raw.effects[k] as boolean
+    }
+    if (Object.keys(fx).length > 0) patch.effects = fx
+  }
   return Object.keys(patch).length ? patch : undefined
 }
 
 export function applyConfigPatch(base: ThemeConfig, rawPatch: unknown): ThemeConfig | undefined {
   const patch = parseConfigPatch(rawPatch)
   if (!patch) return undefined
-  const { customColors, ...fields } = patch
-  const next = { ...base, ...fields }
+  const { customColors, effects, ...fields } = patch
+  let next: ThemeConfig = { ...base, ...fields }
   const colors = { ...base.customColors }
   for (const key of COLOR_KEYS) {
     const value = customColors === null ? null : customColors?.[key]
@@ -253,6 +291,13 @@ export function applyConfigPatch(base: ThemeConfig, rawPatch: unknown): ThemeCon
   }
   if (Object.keys(colors).length) next.customColors = colors
   else delete next.customColors
+  if (effects === null) {
+    delete next.effects
+  } else if (effects) {
+    for (const k of EFFECT_KEYS) {
+      if (typeof effects[k] === 'boolean') next = withEffectToggle(next, k, effects[k]!)
+    }
+  }
   return next
 }
 
@@ -440,6 +485,34 @@ export function applySetting(
     }
     const enabled = low === 'on' || low === 'true' || low === '1'
     return { ok: true, config: { ...current, enabled }, message: `Claude Aurora -> ${enabled ? 'ON' : 'OFF'}` }
+  }
+
+  const effectAliasMap: Record<string, keyof EffectToggles> = {
+    bg: 'background',
+    background: 'background',
+    fxbackground: 'background',
+    chat: 'composer',
+    composer: 'composer',
+    dialog: 'composer',
+    fxcomposer: 'composer',
+    sidebar: 'sidebar',
+    tasks: 'sidebar',
+    running: 'sidebar',
+    fxsidebar: 'sidebar',
+    fxbuddy: 'buddy',
+    buddytoggle: 'buddy',
+  }
+  const fxKey = Object.hasOwn(effectAliasMap, key) ? effectAliasMap[key] : undefined
+  if (fxKey) {
+    if (!['on', 'off', 'true', 'false', '1', '0', 'toggle'].includes(low)) {
+      return { ok: false, config: current, message: `Effect "${fxKey}" must be on, off, or toggle (got "${val}").` }
+    }
+    const nextVal = low === 'toggle' ? !isEffectOn(current, fxKey) : low === 'on' || low === 'true' || low === '1'
+    return {
+      ok: true,
+      config: withEffectToggle(current, fxKey, nextVal),
+      message: `Effect ${fxKey} -> ${nextVal ? 'ON' : 'OFF'}`,
+    }
   }
 
   if (key === 'zone' || key === 'glow' || key === 'glowzone' || key === 'target' || key === 'scope') {

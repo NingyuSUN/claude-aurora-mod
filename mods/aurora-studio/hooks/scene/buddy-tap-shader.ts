@@ -57,23 +57,25 @@ const svgToUv = (sv: vec2): vec2 => {
   return vec2(((sv.x - W * 0.5) * z + size.x * 0.5) / size.x, ((H * 0.5 - sv.y) * z + size.y * 0.5) / size.y)
 }
 
-// Read persisted base count from the 14-bit monochrome sync bar embedded inside the counter pill
-const readBaseCount = (): number => {
+// Read persisted base count (bits 0..13) and sidebar-running flag (bit 14) from the monochrome sync bar
+const readSyncBits = (): vec2 => {
   let total = 0
   let weight = 1
   for (let b = 0; b < 14; b++) {
-    const uv = svgToUv(vec2(PIKA_X - 26 + b * 4, PILL_Y))
+    const uv = svgToUv(vec2(PIKA_X - 28 + b * 4, PILL_Y))
     const c = scene.sample(uv)
     const lum = dot(c.rgb, vec3(0.3, 0.6, 0.1))
     total = total + step(0.5, lum) * weight
     weight = weight * 2
   }
-  return total
+  const sbUv = svgToUv(vec2(PIKA_X - 28 + 14 * 4, PILL_Y))
+  const sbLum = dot(scene.sample(sbUv).rgb, vec3(0.3, 0.6, 0.1))
+  return vec2(total, step(0.5, sbLum))
 }
 
 // Persistent GPU state:
 // texel (0,0): (clicks, lastTapTime, lastPaw, hoverGlow)
-// texel (1,0): (hitSvgX, hitSvgY, baseCount, isLight)
+// texel (1,0): (hitSvgX, hitSvgY, baseCount, isLight + 2 * sidebarRunning)
 const tapBuf: Buffer = buffer({ size: [2, 1], float: 32, filter: 'nearest' }, (p): vec4 => {
   const k = p.cell.x
   const s0 = tapBuf.at(vec2(0, 0))
@@ -83,7 +85,8 @@ const tapBuf: Buffer = buffer({ size: [2, 1], float: 32, filter: 'nearest' }, (p
     if (k < 0.5) return vec4(0, -99, 0, 0)
     const bg = scene.sample(vec2(0.5, 0.5))
     const isLight = step(0.45, dot(bg.rgb, vec3(0.3, 0.6, 0.1)))
-    return vec4(PIKA_X, PIKA_Y + 25, readBaseCount(), isLight)
+    const sync = readSyncBits()
+    return vec4(PIKA_X, PIKA_Y + 25, sync.x, isLight + sync.y * 2)
   }
 
   let clicks = s0.x
@@ -160,7 +163,9 @@ const view = picture(p => {
   const hitX = s1.x
   const hitY = s1.y
   const baseCount = s1.z
-  const isLight = s1.w
+  const flagsPacked = s1.w
+  const isLight = mod(flagsPacked, 2)
+  const sidebarRunning = step(1.5, flagsPacked)
 
   const z = zoomOf()
   const pxSvg = p.px / z
@@ -197,6 +202,18 @@ const view = picture(p => {
   }
 
   let col = vec3(scene.sample(svgToUv(sampleSv)).rgb)
+
+  // Live PowerTools sidebar running-task aurora sweep (keeps sidebar glow animating smoothly at 30fps even while Buddy shader is active)
+  if (sidebarRunning > 0.5 && sv.x > 258 && sv.x < 490 && sv.y > 96 && sv.y < 236) {
+    const sweepX = 266 + mod(time * 92, 224)
+    const dx = (sv.x - sweepX) / 68
+    const dy = (154 - sv.y) / 28
+    const upOnly = step(0, dy) * step(dy, 1.4)
+    const glow = exp(-(dx * dx * 1.6 + dy * dy * 2.2)) * upOnly
+    const line = (1 - smoothstep(0.8, 3.2 + pxSvg, abs(sv.y - 154))) * exp(-(dx * dx * 1.4))
+    const auroraCol = vec3(mix(vec3(0.22, 0.88, 0.74), vec3(0.55, 0.44, 1.0), clamp((sv.x - 266) / 216, 0, 1)))
+    col = vec3(col + auroraCol * (glow * 0.42 + line * 0.85))
+  }
 
   // Subtle hover halo around the Buddy so it visually invites clicking
   const buddyDist = length(vec2((sv.x - PIKA_X) / 86, (sv.y - (PIKA_Y - 4)) / 78))

@@ -45,14 +45,14 @@ function renderTapCounterPill(ctx: SceneContext, tap: BuddyTapState): string {
   const count = Math.max(0, Math.min(999999, Math.floor(tap.count)))
   const pillY = 60
 
-  // When wrapped by buddy-tap-shader.ts, embed a crisp 14-bit monochrome count bar centered at y=72.5
-  // (PILL_Y = 805 + 72.5 = 877.5) which the GPU shader reads on frame 0 and overdraws with the live LED pill.
+  // When wrapped by buddy-tap-shader.ts, embed a crisp 15-bit monochrome sync bar centered at y=72.5
+  // (bits 0..13 = persisted tap count, bit 14 = sidebar running glow active).
   if (ctx.shaderSync) {
-    const clamped = Math.min(16383, count)
+    const clamped = Math.min(16383, count) | (ctx.shaderSidebarActive ? 1 << 14 : 0)
     let bits = ''
-    for (let b = 0; b < 14; b++) {
+    for (let b = 0; b < 15; b++) {
       const on = (clamped >> b) & 1
-      const bx = -26 + b * 4 - 1.5
+      const bx = -28 + b * 4 - 1.5
       bits += `<rect x="${bx}" y="71" width="3" height="3" fill="${on ? '#ffffff' : '#000000'}"/>`
     }
     return `<g id="buddy-counter"><rect x="-43" y="${pillY}" width="86" height="25" rx="12.5" fill="#000000"/>${bits}</g>`

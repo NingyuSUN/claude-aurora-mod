@@ -30,9 +30,16 @@ export interface StandaloneBuddyDef extends CustomBuddyDef {
   id: string
 }
 
-export type StudioTab = 'browse' | 'mods' | 'create'
+export type StudioTab = 'browse' | 'mods' | 'settings' | 'create'
 
 export type ModFilter = 'all' | 'builtin' | 'custom' | 'dark' | 'light'
+
+export interface EffectToggles {
+  background?: boolean
+  composer?: boolean
+  sidebar?: boolean
+  buddy?: boolean
+}
 
 export interface BuddyTapState {
   count: number
@@ -89,10 +96,12 @@ export interface ThemeConfig {
   speed: SpeedMode
   reactive: boolean
   customColors?: CustomColorOverrides
+  effects?: EffectToggles
 }
 
-export interface ThemeConfigPatch extends Partial<Omit<ThemeConfig, 'customColors'>> {
+export interface ThemeConfigPatch extends Partial<Omit<ThemeConfig, 'customColors' | 'effects'>> {
   customColors?: Partial<Record<keyof CustomColorOverrides, string | null>> | null
+  effects?: Partial<EffectToggles> | null
 }
 
 export interface ActivatePayload {
