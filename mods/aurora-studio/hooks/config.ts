@@ -17,6 +17,8 @@ import type {
   ThemeConfig,
   ThemeConfigPatch,
 } from '../types'
+import { canonicalPresetId } from './presets.js'
+import { svgSandboxProblem } from './svg-sandbox.js'
 
 export const GLOW_ZONES: readonly GlowZone[] = ['composer-tasks', 'composer', 'tasks', 'frame', 'all', 'off']
 export const BEAM_STYLES: readonly BeamStyle[] = [
@@ -197,7 +199,8 @@ function sanitizeCustomColors(raw: unknown): CustomColorOverrides | undefined {
 export function normalizeConfig(raw: unknown, fallback: ThemeConfig = DEFAULT_CONFIG): ThemeConfig {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...fallback }
   const obj = raw as Record<string, unknown>
-  const preset = typeof obj.preset === 'string' && ID_RE.test(obj.preset.trim()) ? obj.preset.trim() : fallback.preset
+  const rawPreset = typeof obj.preset === 'string' ? obj.preset.trim().toLowerCase() : ''
+  const preset = ID_RE.test(rawPreset) ? canonicalPresetId(rawPreset) : fallback.preset
   const customColors = sanitizeCustomColors(obj.customColors)
   const effects = sanitizeEffects(obj.effects)
   return {
@@ -228,10 +231,10 @@ function parseConfigPatch(raw: unknown): ThemeConfigPatch | undefined {
   if (!isPlainObject(raw)) return undefined
   const patch: ThemeConfigPatch = {}
   const preset = typeof raw.preset === 'string' ? raw.preset.trim().toLowerCase() : ''
-  if (THEME_ID_RE.test(preset)) patch.preset = preset
+  if (THEME_ID_RE.test(preset)) patch.preset = canonicalPresetId(preset)
 
   // Use the same units, bounds and value aliases as /aurora set.
-  function setting<K extends Exclude<keyof ThemeConfig, 'preset' | 'customColors'>>(key: K, value: unknown) {
+  function setting<K extends Exclude<keyof ThemeConfig, 'preset' | 'customColors' | 'effects'>>(key: K, value: unknown) {
     const numeric = (key === 'glassBlur' || key === 'glassOpacity') && typeof value === 'number'
     const boolean = key === 'reactive' && typeof value === 'boolean'
     if (!numeric && !boolean && (typeof value !== 'string' || !value.trim())) return
@@ -302,7 +305,7 @@ export function applyConfigPatch(base: ThemeConfig, rawPatch: unknown): ThemeCon
 }
 
 export function parseStandaloneBuddyDef(raw: unknown, fallbackId?: string): StandaloneBuddyDef | undefined {
-  if (!isPlainObject(raw)) return undefined
+  if (!isPlainObject(raw) || raw.deleted === true) return undefined
   const idRaw = typeof raw.id === 'string' ? raw.id.trim().toLowerCase() : fallbackId?.trim().toLowerCase()
   if (!idRaw || !ID_RE.test(idRaw) || isBuiltinCompanion(idRaw)) return undefined
   const svg = sanitizeCustomSvg(raw.svg)
@@ -331,60 +334,16 @@ export function parseActivatePayload(raw: unknown): ActivatePayload | undefined 
   }
 }
 
-const ALLOWED_SVG_TAGS = new Set([
-  'g', 'path', 'circle', 'ellipse', 'rect', 'polygon', 'polyline', 'line', 'defs', 'lineargradient', 'radialgradient', 'stop',
-])
-
 export function sanitizeCustomSvg(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined
-  let s = raw.trim()
-  if (!s || s.length > 16384) return undefined
-
-  for (let pass = 0; pass < 4; pass++) {
-    const prev = s
-    s = s
-      .replace(/<!--[\s\S]*?-->/g, '')
-      .replace(/<\s*(script|style|foreignObject|iframe|object|embed|clipPath|filter|a|image|use|animate|animateTransform|animateMotion|set)\b[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
-      .replace(/<\s*\/?\s*(script|style|foreignObject|iframe|object|embed|clipPath|filter|a|image|use|animate|animateTransform|animateMotion|set)\b[^>]*\/?\s*>/gi, '')
-    if (s === prev) break
-  }
-
-  s = s
-    .replace(/<\s*\/?\s*svg\b[^>]*>/gi, '')
-    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\s+(?:style|class|filter)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\s+(?:xlink:)?href\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\s+vector-effect\s*=\s*(?:"[^"]*"|'[^']*')/gi, '')
-    .replace(/\s+clip-path\s*=\s*(?:"[^"]*"|'[^']*')/gi, '')
-    .replace(/<\s*rect\b[^>]*?(?:width\s*=\s*(?:"(?:1600|\d+%)"|'(?:1600|\d+%)')[^>]*?height\s*=\s*(?:"(?:1000|\d+%)"|'(?:1000|\d+%)')|height\s*=\s*(?:"(?:1000|\d+%)"|'(?:1000|\d+%)')[^>]*?width\s*=\s*(?:"(?:1600|\d+%)"|'(?:1600|\d+%)'))[^>]*\/?\s*>/gi, '')
-
-  if (/\b(?:javascript|data|vbscript)\s*:/i.test(s) || /url\s*\(\s*['"]?\s*(?:https?:|\/\/)/i.test(s)) return undefined
-
-  const openCount = (s.match(/</g) || []).length
-  const closeCount = (s.match(/>/g) || []).length
-  if (openCount === 0 || openCount !== closeCount) return undefined
-
-  for (const m of s.matchAll(/<\s*\/?\s*([a-zA-Z][\w:-]*)\b([^>]*)>/g)) {
-    const tag = m[1]!.toLowerCase()
-    const attrs = m[2] || ''
-    if (!ALLOWED_SVG_TAGS.has(tag)) return undefined
-    const wMatch = /\bwidth\s*=\s*(?:"([^"]+)"|'([^']+)')/i.exec(attrs)
-    const hMatch = /\bheight\s*=\s*(?:"([^"]+)"|'([^']+)')/i.exec(attrs)
-    const wVal = wMatch?.[1] ?? wMatch?.[2] ?? ''
-    const hVal = hMatch?.[1] ?? hMatch?.[2] ?? ''
-    if (wVal.includes('%') || hVal.includes('%')) return undefined
-    const wNum = Number(wVal)
-    const hNum = Number(hVal)
-    if (Number.isFinite(wNum) && Number.isFinite(hNum) && wNum >= 1600 && hNum >= 1000) return undefined
-  }
-
-  s = s.trim()
-  return s.length > 0 ? s : undefined
+  const trimmed = raw.trim()
+  return svgSandboxProblem(trimmed) === undefined ? trimmed : undefined
 }
 
 export function parseCustomThemeDef(raw: unknown, fallbackId?: string): CustomThemeDef | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
   const obj = raw as Record<string, unknown>
+  if (obj.deleted === true) return undefined
   const idRaw = typeof obj.id === 'string' ? obj.id.trim().toLowerCase() : fallbackId?.trim().toLowerCase()
   if (!idRaw || !ID_RE.test(idRaw)) return undefined
   const label = typeof obj.label === 'string' && obj.label.trim().length > 0 ? obj.label.trim().slice(0, 48) : idRaw
