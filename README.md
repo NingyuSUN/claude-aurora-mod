@@ -7,11 +7,11 @@
     <strong>English</strong> | <a href="README_ZH.md">简体中文</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Version-v3.4.0-6366f1?style=flat-square" alt="v3.4.0" />
+    <img src="https://img.shields.io/badge/Version-v3.5.0-6366f1?style=flat-square" alt="v3.5.0" />
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Memory-Low--Memory%20Default-14b8a6?style=flat-square" alt="Low-Memory Default" />
-    <img src="https://img.shields.io/badge/Tests-51%2F51%20Passing-10b981?style=flat-square" alt="51/51 Tests Passing" />
+    <img src="https://img.shields.io/badge/Tests-52%2F52%20Passing-10b981?style=flat-square" alt="52/52 Tests Passing" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 </div>
@@ -30,7 +30,8 @@
 
 No need to remember or type `/aurora` every time you want to tweak your workspace. A whisper-minimal **1-row Quick Dock** renders natively on **Claude Desktop** (`Placed` card) and **Terminal CLI** (`AbovePrompt`), and `/aurora pane` opens a dedicated side panel anytime:
 
-- **`[✦ Aurora]`** — 1-click toggle for the full Studio panel (presets, zones, beams, glass, speed, eco).
+- **`[✦ Aurora]`** — 1-click toggle for the clean Studio Home (zones, beams, glass, buddy, speed, eco).
+- **`[◫ Mods]`** (or `/aurora mods`) — Opens the dedicated **Mod Library** with category filters (`All`, `Built-in`, `★ My Mods`, `Dark`, `Light`) and clean 6-per-page pagination so 100+ mods never overflow your panel.
 - **`[✦ Create]`** — 1-click shortcut straight into **Visual Create / Edit Mode** (base styles, live color swatches, Buddy picker &amp; 1-click `Save Mod`).
 - **`[● ON]` / `[○ Aurora OFF · Turn On]`** — **Master Power Switch** (or `/aurora off` / `/aurora on`):
   - Turning **OFF** immediately calls `$.theme.clear()`, flushes all scene/palette caches, skips every hook &amp; Backdrop render (**zero background RAM/CPU**), and collapses the dock to a single `[○ Aurora OFF · Turn On]` pill.
@@ -82,7 +83,7 @@ Build your own custom Mod style **and** your own interactive clickable Buddy in 
 
 Turn on a companion (`bongocat`, `gengar`, `pikachu`, `umbreon`, `eevee`, or your own **`customBuddy`** SVG) and interact with it just like Steam's **Bongo Cat**:
 
-- **Click &amp; Coding-Beat Reactions**: Click the always-visible `[✦ Bongo Cat · Tap N]` button above the prompt (or run `/aurora bongo` / `/aurora tap`) — and every new coding turn automatically taps along!
+- **Direct Mouse-Click GPU Reactions (`buddy-tap-shader.ts`)**: Click **directly on the Bongo Cat / Buddy in the lower-right backdrop** with your mouse — a lightweight 30fps `claude-code/shader` GPU pass detects clicks directly on the Buddy, animates real-time squash-and-stretch bounce + alternating paw-slap shockwaves + rising `✦` sparks, and increments the crisp LED counter (`🐾 0006 → 0007`) on screen with zero lag! (Plus you can also tap via `[✦ Buddy · Tap N]` or `/aurora tap`, and every coding turn taps along.)
 - **Tactile Effects on Every Buddy**: Squash-and-stretch bounce, alternating left/right paw-slap desk pose (or custom `tapSvg` pose swap), expanding impact ripple ring, and floating **`✦ +1`** star spark.
 - **Pure-Vector 7-Segment LED Counter**: Displayed cleanly underneath your Buddy right in the Backdrop (`🐾 0042`), zero font dependencies (never renders tofu boxes on Linux/macOS/Windows), and persisted across restarts via `$.store` (`/aurora tap reset` to clear).
 

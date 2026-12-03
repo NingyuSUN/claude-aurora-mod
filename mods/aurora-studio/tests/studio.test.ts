@@ -316,7 +316,7 @@ test('end-to-end: /aurora commands, AbovePrompt Studio buttons, store persistenc
   expect(saved.text).toContain('My Custom Mix')
   expect(files.has('/home/tester/.claude/aurora-themes/my-mix.json')).toBe(true)
 
-  // Open AbovePrompt Studio Strip and interact with buttons
+  // Open AbovePrompt Studio Strip, enter dedicated Mod Library (◫ Mods), and interact with buttons
   const openRes = await $.command.run({ command: 'aurora', args: '' } as any)
   expect(openRes.text).toContain('opened')
 
@@ -328,17 +328,35 @@ test('end-to-end: /aurora commands, AbovePrompt Studio buttons, store persistenc
     viewport: { columns: 120, rows: 30 },
     props: {},
   } as any)
+  const modsTabBtn = (await strip.find({ key: 'studio-tab-mods' })) as any
+  expect(modsTabBtn).toBeTruthy()
+  await (strip as any).press(modsTabBtn)
+
+  const builtinFilter = (await strip.find({ key: 'filter-builtin' })) as any
+  expect(builtinFilter).toBeTruthy()
+  await (strip as any).press(builtinFilter)
+
   const linearBtn = (await strip.find({ key: 'preset-linear-cyber' })) as any
   expect(linearBtn).toBeTruthy()
   expect(linearBtn.props.label).toBe('◆ Linear')
+  await (strip as any).press(linearBtn)
+  expect(store.get('theme-config-v1').preset).toBe('linear-cyber')
+
+  // Page 2 of Built-in mods shows Swiss, Phosphor, Nordic, Pokemon cleanly via pagination
+  const nextPageBtn = (await strip.find({ key: 'mods-next' })) as any
+  expect(nextPageBtn).toBeTruthy()
+  await (strip as any).press(nextPageBtn)
   const swissBtn = (await strip.find({ key: 'preset-swiss-bauhaus' })) as any
   expect(swissBtn).toBeTruthy()
   const phosphorBtn = (await strip.find({ key: 'preset-crt-phosphor' })) as any
   expect(phosphorBtn).toBeTruthy()
   const nordicBtn = (await strip.find({ key: 'preset-nordic-frost' })) as any
   expect(nordicBtn).toBeTruthy()
-  await (strip as any).press(linearBtn)
-  expect(store.get('theme-config-v1').preset).toBe('linear-cyber')
+
+  // Return to Studio Home and cycle beam style + glow zone
+  const backBtn = (await strip.find({ key: 'studio-tab-browse' })) as any
+  expect(backBtn).toBeTruthy()
+  await (strip as any).press(backBtn)
 
   // Cycle beam style via AbovePrompt button
   const beamBtn = (await strip.find({ key: 'cyc-beam' })) as any
@@ -571,9 +589,9 @@ test('regression: /aurora import CustomThemeDef, /aurora save preserves custom f
   expect(store.get('custom-themes-v1')['pocket-mix'].label).toBe('Pocket Mix')
   failFsWrite = false
 
-  // Add a 4th custom theme so AbovePrompt renders the custom-cycle button
+  // Add a 4th custom theme and browse My Mods inside the dedicated Mod Library
   await $.command.run({ command: 'aurora', args: 'save fourth-mix Fourth Mix' } as any)
-  await $.command.run({ command: 'aurora', args: 'open' } as any)
+  await $.command.run({ command: 'aurora', args: 'mods' } as any)
   const strip = await $.ui.mount({
     plugin: 'aurora-studio',
     component: 'AbovePrompt',
@@ -582,9 +600,12 @@ test('regression: /aurora import CustomThemeDef, /aurora save preserves custom f
     viewport: { columns: 80, rows: 24 },
     props: {},
   } as any)
-  const cycleCustom = (await strip.find({ key: 'custom-cycle' })) as any
-  expect(cycleCustom).toBeTruthy()
-  await (strip as any).press(cycleCustom)
+  const customFilter = (await strip.find({ key: 'filter-custom' })) as any
+  expect(customFilter).toBeTruthy()
+  await (strip as any).press(customFilter)
+  const lucarioBtn = (await strip.find({ key: 'custom-lucario-aura' })) as any
+  expect(lucarioBtn).toBeTruthy()
+  await (strip as any).press(lucarioBtn)
   expect(store.get('theme-config-v1').preset).toBe('lucario-aura')
 
   // 5. /aurora delete removes active custom theme and switches back to default
@@ -1308,4 +1329,69 @@ test('v3.4.0 update-safe standalone buddies (~/.claude/aurora-buddies/*.json): d
   const delRes = await $.command.run({ command: 'aurora', args: 'delete-buddy shiba' } as any)
   expect(delRes.text).toContain('Deleted custom buddy "shiba"')
   expect(h.store.get('theme-config-v1').companion).toBe('none')
+})
+
+test('v3.5.0 dedicated paginated Mod Library (◫ Mods) & direct-click GPU buddy-tap-shader integration', async ($, on) => {
+  const h = activationSession($, on)
+  await h.start()
+
+  // 1. Quick Dock exposes direct 1-click [◫ Mods] button straight into the dedicated Mod Library
+  const dock = await $.ui.mount({
+    plugin: 'aurora-studio',
+    component: 'AbovePrompt',
+    requestId: 'ap-v350',
+    surface: 'terminal',
+    viewport: { columns: 120, rows: 30 },
+    props: {},
+  } as any)
+  const dockMods = (await dock.find({ key: 'dock-mods' })) as any
+  expect(dockMods).toBeTruthy()
+  await (dock as any).press(dockMods)
+  expect(h.atoms.get('studioOpen')).toBe(true)
+  expect(h.atoms.get('studioTab')).toBe('mods')
+
+  // 2. Category filters (Light shows kyoto-paper & swiss-bauhaus) + pagination works cleanly
+  const lightFilter = (await dock.find({ key: 'filter-light' })) as any
+  expect(lightFilter).toBeTruthy()
+  await (dock as any).press(lightFilter)
+  expect(await dock.find({ key: 'preset-kyoto-paper' })).toBeTruthy()
+  expect(await dock.find({ key: 'preset-swiss-bauhaus' })).toBeTruthy()
+  expect(await dock.find({ key: 'preset-apple-glass' })).toBeUndefined()
+
+  // 3. When companion === 'none' (default), Backdrop stays pure <Svg> (zero GPU shader overhead)
+  const bdNone = await $.ui.mount({
+    plugin: 'aurora-studio',
+    component: 'Backdrop',
+    requestId: 'bd-none',
+    surface: 'desktop',
+    viewport: { columns: 120, rows: 30 },
+    props: { plugin: 'aurora-studio', scene: SCENE_NAME, glass: false },
+  } as any)
+  expect(await bdNone.find({ type: 'Shader' })).toBeUndefined()
+  expect(await bdNone.find({ type: 'Svg' })).toBeTruthy()
+
+  // 4. Enabling Bongo Cat wraps <Svg> with <Shader module="./scene/buddy-tap-shader.ts"> and embeds 14-bit count sync
+  await $.command.run({ command: 'aurora', args: 'set companion bongocat' } as any)
+  const bdBuddy = await $.ui.mount({
+    plugin: 'aurora-studio',
+    component: 'Backdrop',
+    requestId: 'bd-buddy',
+    surface: 'desktop',
+    viewport: { columns: 120, rows: 30 },
+    props: { plugin: 'aurora-studio', scene: SCENE_NAME, glass: false },
+  } as any)
+  const shaderEl = (await bdBuddy.find({ type: 'Shader' })) as any
+  expect(shaderEl).toBeTruthy()
+  expect(shaderEl.props.module).toContain('buddy-tap-shader.ts')
+  const svgEl = (await bdBuddy.find({ type: 'Svg' })) as any
+  expect(svgEl.props.source).toContain('id="buddy-counter"')
+  // Direct buildScene verification of shaderSync 14-bit count bar encoding
+  const syncSvg = buildScene({
+    config: { ...DEFAULT_CONFIG, companion: 'bongocat' },
+    buddyTap: { count: 6, seq: 0, paw: 'left' },
+    shaderSync: true,
+  })
+  expect(syncSvg).toContain('id="buddy-counter"')
+  // Count 6 = 0b00000000000110 -> exactly two #ffffff bit rects
+  expect((syncSvg.match(/width="3" height="3" fill="#ffffff"/g) ?? []).length).toBe(2)
 })

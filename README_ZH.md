@@ -7,11 +7,11 @@
     <a href="README.md">English</a> | <strong>简体中文</strong>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Version-v3.4.0-6366f1?style=flat-square" alt="v3.4.0" />
+    <img src="https://img.shields.io/badge/Version-v3.5.0-6366f1?style=flat-square" alt="v3.5.0" />
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Memory-默认低内存模式-14b8a6?style=flat-square" alt="默认低内存模式" />
-    <img src="https://img.shields.io/badge/Tests-51%2F51%20Passing-10b981?style=flat-square" alt="51/51 Tests Passing" />
+    <img src="https://img.shields.io/badge/Tests-52%2F52%20Passing-10b981?style=flat-square" alt="52/52 Tests Passing" />
     <img src="https://img.shields.io/badge/License-MIT-34d399?style=flat-square" alt="MIT License" />
   </p>
 </div>
@@ -30,7 +30,8 @@
 
 不用每次都手动输入 `/aurora` 才能改设置！**Claude Desktop** 会通过官方原生 `Placed` 交互卡片自动展示单行快捷栏，**终端 CLI** 自动回退至 `AbovePrompt`，任何时候也可输入 `/aurora pane` 呼出独立侧边面板，全程鼠标直点：
 
-- **`[✦ Aurora]`** — 一键展开 / 收起完整工作台（预设、光影区域、流光、玻璃、速度、省电）。
+- **`[✦ Aurora]`** — 一键展开 / 收起极简工作台主面板（光影区域、流光、玻璃、伙伴、速度、省电）。
+- **`[◫ Mods]`**（或 `/aurora mods`）— 独立 **Mod 分类库入口**，支持按 `All` / `Built-in` / `★ My Mods` / `Dark` / `Light` 筛选与每页 6 项分页切换，以后就算装上百套 Mod 也整洁不撑爆界面。
 - **`[✦ Create]`** — 一键直达可视化 **Create / Edit 创作模式**（选基底、点色板实时改色、切伙伴、一键保存）。
 - **`[● ON]` / `[○ Aurora OFF · Turn On]`** — **全局总开关**（也支持 `/aurora off` / `/aurora on`）：
   - 点击关闭后立即调用 `$.theme.clear()` 恢复 Claude Desktop 原生外观，清空全部缓存并跳过所有 Hook 与 Backdrop 渲染（**零后台内存与 CPU 开销**），仅保留一个极简 `[○ Aurora OFF · Turn On]` 按钮；
@@ -82,7 +83,7 @@
 
 开启任意伙伴（内置 **`Bongo Cat`**、**`Gengar`**、**`Pikachu`**、**`Umbreon`**、**`Eevee`**，或你用对话生成的 **`customBuddy`** 自定义双姿态矢量伙伴），即可像 Steam 的 **Bongo Cat** 一样互动：
 
-- **鼠标连点 + 编码节奏联跳**：直接点击输入框上方常驻的 **`[✦ Bongo Cat · Tap N]`** 按钮（或运行 `/aurora bongo` / `/aurora tap`），并且每轮开始干活时 Buddy 也会自动随节奏联跳 +1。
+- **鼠标直接点击小猫 GPU 实时交互（`buddy-tap-shader.ts`）**：用鼠标**直接点击右下角背景里的小猫 / Buddy 本身**，轻量级 30fps 官方 GPU Shader 实时检测点击命中，立刻触发弹性跳动、左右交替拍桌冲击波与 `✦` 星芒，同时右下角 LED 计数器实时 `+1`（`🐾 0006 → 0007`），零延迟！（同时保留 `[✦ Buddy · Tap N]` 持久化按钮与编码节奏联跳。）
 - **全伙伴弹跳拍打特效**：弹性缩放弹跳、左右交替拍桌动作（自定义伙伴支持 `svg` / `tapSvg` 双姿态切换）、扩散冲击波纹与浮现 **`✦ +1`** 星芒。
 - **纯矢量 7 段 LED 计数器**：直接显示在右下角 Buddy 下方（如 `🐾 0042`），纯矢量路径绘制零字体依赖（macOS / Windows / Linux 永不乱码），计数通过 `$.store` 持久化（可用 `/aurora tap reset` 清零）。
 

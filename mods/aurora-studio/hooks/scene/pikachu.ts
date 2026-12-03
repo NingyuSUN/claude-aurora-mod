@@ -43,12 +43,26 @@ function renderTapCounterPill(ctx: SceneContext, tap: BuddyTapState): string {
   const p = ctx.palette
   const isLight = p.mode === 'light'
   const count = Math.max(0, Math.min(999999, Math.floor(tap.count)))
+  const pillY = 60
+
+  // When wrapped by buddy-tap-shader.ts, embed a crisp 14-bit monochrome count bar centered at y=72.5
+  // (PILL_Y = 805 + 72.5 = 877.5) which the GPU shader reads on frame 0 and overdraws with the live LED pill.
+  if (ctx.shaderSync) {
+    const clamped = Math.min(16383, count)
+    let bits = ''
+    for (let b = 0; b < 14; b++) {
+      const on = (clamped >> b) & 1
+      const bx = -26 + b * 4 - 1.5
+      bits += `<rect x="${bx}" y="71" width="3" height="3" fill="${on ? '#ffffff' : '#000000'}"/>`
+    }
+    return `<g id="buddy-counter"><rect x="-43" y="${pillY}" width="86" height="25" rx="12.5" fill="#000000"/>${bits}</g>`
+  }
+
   const digits = String(count).padStart(4, '0')
   const digitPitch = 11.4
   const totalDigitW = digits.length * digitPitch - 3.6
   const pillW = Math.max(82, totalDigitW + 34)
   const pillX = -pillW / 2
-  const pillY = 60
   const bg = isLight ? '#ffffff' : '#080c19'
   const border = tap.seq > 0 ? (ctx.mode === 'waiting' ? p.waitMain : p.beamA) : p.beamB
   const ledColor = isLight ? p.inkDark : tap.seq > 0 ? p.beamBright : p.beamA

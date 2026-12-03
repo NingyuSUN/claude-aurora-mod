@@ -30,7 +30,9 @@ export interface StandaloneBuddyDef extends CustomBuddyDef {
   id: string
 }
 
-export type StudioTab = 'browse' | 'create'
+export type StudioTab = 'browse' | 'mods' | 'create'
+
+export type ModFilter = 'all' | 'builtin' | 'custom' | 'dark' | 'light'
 
 export interface BuddyTapState {
   count: number
@@ -154,6 +156,8 @@ declare module 'claude-code' {
       config: ThemeConfig
       studioOpen: boolean
       studioTab: StudioTab
+      modFilter: ModFilter
+      modPage: number
       dockPlaced: boolean
       buddyTap: BuddyTapState
       customThemes: Record<string, CustomThemeDef>

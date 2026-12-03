@@ -5,7 +5,7 @@
 import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { ActivatePayload, BuddyTapState, CompanionStyle, CustomThemeDef, Signal, StandaloneBuddyDef, StudioTab, ThemeConfig, TrackedTask } from '../types'
+import type { ActivatePayload, BuddyTapState, CompanionStyle, CustomThemeDef, ModFilter, Signal, StandaloneBuddyDef, StudioTab, ThemeConfig, TrackedTask } from '../types'
 import {
   applyConfigPatch,
   applySetting,
@@ -43,6 +43,7 @@ const CUSTOM_BUDDIES_STORE_KEY = 'custom-buddies-v1'
 const BUDDY_TAPS_STORE_KEY = 'buddy-taps-v1'
 const DOCK_CARD_ID = 'aurora-dock'
 const STUDIO_PANE_ID = 'aurora-studio'
+const MODS_PAGE_SIZE = 6
 export const LAST_ACTIVATED_TS_STORE_KEY = 'aurora-studio.lastActivatedTs'
 export const ACTIVATE_FILENAME = '.activate.json'
 const PREVIEW_CYCLE = ['working', 'tool', 'waiting', 'error'] as const
@@ -126,6 +127,8 @@ const signal = atom({ plugin: 'aurora-studio', key: 'signal' } as const, INITIAL
 const configAtom = atom({ plugin: 'aurora-studio', key: 'config' } as const, DEFAULT_CONFIG)
 const studioOpenAtom = atom({ plugin: 'aurora-studio', key: 'studioOpen' } as const, false)
 const studioTabAtom = atom({ plugin: 'aurora-studio', key: 'studioTab' } as const, 'browse' as StudioTab)
+const modFilterAtom = atom({ plugin: 'aurora-studio', key: 'modFilter' } as const, 'all' as ModFilter)
+const modPageAtom = atom({ plugin: 'aurora-studio', key: 'modPage' } as const, 0)
 const dockPlacedAtom = atom({ plugin: 'aurora-studio', key: 'dockPlaced' } as const, false)
 const buddyTapAtom = atom({ plugin: 'aurora-studio', key: 'buddyTap' } as const, INITIAL_BUDDY_TAP)
 const customThemesAtom = atom(
@@ -295,6 +298,42 @@ function companionCycleList(customBuddies: Record<string, StandaloneBuddyDef>, h
   const base: CompanionStyle[] = COMPANION_STYLES.filter(c => c !== 'custom' || hasThemeCustomBuddy)
   const extra = Object.keys(customBuddies).sort()
   return [...base, ...extra]
+}
+
+interface ModCatalogEntry {
+  id: string
+  label: string
+  mode: 'dark' | 'light'
+  isCustom: boolean
+}
+
+function buildModCatalog(customThemes: Record<string, CustomThemeDef>, filter: ModFilter): ModCatalogEntry[] {
+  const customEntries: ModCatalogEntry[] = Object.values(customThemes).map(c => ({
+    id: c.id,
+    label: `★ ${c.label}`,
+    mode: c.mode ?? PRESET_MAP.get(canonicalPresetId(c.basePreset ?? 'apple-glass'))?.mode ?? 'dark',
+    isCustom: true,
+  }))
+  const builtinEntries: ModCatalogEntry[] = BUILTIN_PRESETS.map(p => ({
+    id: p.id,
+    label: p.shortLabel,
+    mode: p.mode,
+    isCustom: false,
+  }))
+  // Show user custom mods first when browsing All or Custom so newly created mods are immediately on Page 1
+  const all = [...customEntries, ...builtinEntries]
+  switch (filter) {
+    case 'builtin':
+      return builtinEntries
+    case 'custom':
+      return customEntries
+    case 'dark':
+      return all.filter(m => m.mode === 'dark')
+    case 'light':
+      return all.filter(m => m.mode === 'light')
+    default:
+      return all
+  }
 }
 
 async function loadSavedConfig($: any): Promise<ThemeConfig> {
@@ -771,6 +810,11 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
         .then(() => $.ui.invalidate('ui.render'))
         .catch(() => {})
     }),
+    btn('dock-mods', '◫ Mods', () => {
+      Promise.all([update($, studioOpenAtom, () => true), update($, studioTabAtom, () => 'mods'), update($, modPageAtom, () => 0)])
+        .then(() => $.ui.invalidate('ui.render'))
+        .catch(() => {})
+    }),
     btn('dock-create', '✦ Create', () => {
       Promise.all([update($, studioOpenAtom, () => true), update($, studioTabAtom, () => 'create')])
         .then(() => $.ui.invalidate('ui.render'))
@@ -808,11 +852,16 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
     ...(buddyTapPill ? [<Box key="buddy-row" flexDirection="row" gap={1}>{buddyTapPill}</Box>] : []),
   ]
 
-  const [tab, customThemes, sig] = await Promise.all([read($, studioTabAtom), read($, customThemesAtom), read($, signal)])
+  const [tab, modFilter, modPageRaw, customThemes, sig] = await Promise.all([
+    read($, studioTabAtom),
+    read($, modFilterAtom),
+    read($, modPageAtom),
+    read($, customThemesAtom),
+    read($, signal),
+  ])
   const { label, mode } = resolveThemePreset(cfg.preset, customThemes)
-  const customAll = Object.values(customThemes)
-  const presetsRow1 = BUILTIN_PRESETS.slice(0, 5)
-  const presetsRow2 = BUILTIN_PRESETS.slice(5, 10)
+  const customCount = Object.keys(customThemes).length
+  const totalModsCount = BUILTIN_PRESETS.length + customCount
 
   const selectPreset = async (id: string) => {
     const [freshCfg, freshCustom] = await Promise.all([read($, configAtom), read($, customThemesAtom)])
@@ -833,8 +882,99 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
     } catch {}
   }
 
+  const setFilter = async (nextFilter: ModFilter) => {
+    await Promise.all([update($, modFilterAtom, () => nextFilter), update($, modPageAtom, () => 0)])
+    try {
+      await $.ui.invalidate('ui.render')
+    } catch {}
+  }
+
+  const setPage = async (nextPage: number) => {
+    await update($, modPageAtom, () => Math.max(0, nextPage))
+    try {
+      await $.ui.invalidate('ui.render')
+    } catch {}
+  }
+
   const curPreview = activePreviewMode(sig)
   const cardFrameProps = isPlacedSurface ? { borderStyle: 'round' as const, paddingX: 1 } : {}
+
+  // ── DEDICATED SCALABLE MOD LIBRARY (supports 100+ built-in & custom mods with categories + pagination) ──
+  if (tab === 'mods') {
+    const filtered = buildModCatalog(customThemes, modFilter)
+    const totalPages = Math.max(1, Math.ceil(filtered.length / MODS_PAGE_SIZE))
+    const page = Math.min(Math.max(0, modPageRaw), totalPages - 1)
+    const pageItems = filtered.slice(page * MODS_PAGE_SIZE, (page + 1) * MODS_PAGE_SIZE)
+
+    const filters: readonly { id: ModFilter; label: string }[] = [
+      { id: 'all', label: `All (${totalModsCount})` },
+      { id: 'builtin', label: `Built-in (${BUILTIN_PRESETS.length})` },
+      { id: 'custom', label: `★ My Mods (${customCount})` },
+      { id: 'dark', label: 'Dark' },
+      { id: 'light', label: 'Light' },
+    ]
+
+    const paginationRows =
+      totalPages > 1
+        ? [
+            <Box key="mods-pagination" flexDirection="row" flexWrap="wrap" gap={1}>
+              {btn('mods-prev', '← Prev', () => {
+                setPage(page > 0 ? page - 1 : totalPages - 1).catch(() => {})
+              })}
+              <Text dimColor>{`Page ${page + 1} / ${totalPages} (${filtered.length} mods)`}</Text>
+              {btn('mods-next', 'Next →', () => {
+                setPage((page + 1) % totalPages).catch(() => {})
+              })}
+            </Box>,
+          ]
+        : []
+
+    return (
+      <Box flexDirection="column" gap={1} {...cardFrameProps}>
+        {headerStatusItems}
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          <Text bold>◫ Mod Library</Text>
+          <Text dimColor>{`${label} (${mode})`}</Text>
+          {btn('studio-tab-browse', '← Studio', () => {
+            switchTab('browse').catch(() => {})
+          })}
+          {btn('studio-tab-create', '✦ Create', () => {
+            switchTab('create').catch(() => {})
+          })}
+          {btn('studio-close', '✕', () => {
+            update($, studioOpenAtom, () => false)
+              .then(() => $.ui.invalidate('ui.render'))
+              .catch(() => {})
+          })}
+        </Box>
+        <Box flexDirection="row" flexWrap="wrap" gap={1}>
+          {filters.map(f =>
+            btn(`filter-${f.id}`, modFilter === f.id ? `✓ ${f.label}` : f.label, () => {
+              setFilter(f.id).catch(() => {})
+            }),
+          )}
+        </Box>
+        {pageItems.length > 0 ? (
+          <Box flexDirection="row" flexWrap="wrap" gap={1}>
+            {pageItems.map(m =>
+              btn(
+                m.isCustom ? `custom-${m.id}` : `preset-${m.id}`,
+                cfg.preset === m.id ? `✓ ${m.label}` : m.label,
+                () => {
+                  selectPreset(m.id).catch(() => {})
+                },
+              ),
+            )}
+          </Box>
+        ) : (
+          <Box flexDirection="row" gap={1}>
+            <Text dimColor>No custom mods yet — click [✦ Create] or describe a style in chat to generate one!</Text>
+          </Box>
+        )}
+        {paginationRows}
+      </Box>
+    )
+  }
 
   // ── CREATE / EDIT MODE inside Studio ──
   if (tab === 'create') {
@@ -848,8 +988,11 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
         <Box flexDirection="row" flexWrap="wrap" gap={1}>
           <Text bold>✦ Create / Edit Mod</Text>
           <Text dimColor>{`${label} (${mode})`}</Text>
-          {btn('studio-tab-browse', '← Browse', () => {
+          {btn('studio-tab-browse', '← Studio', () => {
             switchTab('browse').catch(() => {})
+          })}
+          {btn('studio-tab-mods', `◫ Mods (${totalModsCount})`, () => {
+            switchTab('mods').catch(() => {})
           })}
           {btn('create-save', 'Save Mod', () => {
             Promise.all([read($, configAtom), read($, customThemesAtom)])
@@ -956,41 +1099,16 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
     )
   }
 
-  const customRows =
-    customAll.length > 0
-      ? [
-          <Box key="custom-row" flexDirection="row" flexWrap="wrap" gap={1}>
-            {[
-              ...customAll.slice(0, 3).map(c =>
-                btn(`custom-${c.id}`, cfg.preset === c.id ? `✓ ★ ${c.label}` : `★ ${c.label}`, () => {
-                  selectPreset(c.id).catch(() => {})
-                }),
-              ),
-              ...(customAll.length > 3
-                ? [
-                    btn('custom-cycle', `★ More (${customAll.length})`, () => {
-                      Promise.all([read($, configAtom), read($, customThemesAtom)])
-                        .then(([freshCfg, freshCustom]) => {
-                          const ids = Object.keys(freshCustom)
-                          if (ids.length === 0) return
-                          const nextId = cycleValue(ids, freshCfg.preset)
-                          return applyTheme($, configForPreset(nextId, freshCustom, freshCfg.reactive), freshCustom, true)
-                        })
-                        .catch(() => {})
-                    }),
-                  ]
-                : []),
-            ]}
-          </Box>,
-        ]
-      : []
-
+  // ── CLEAN MAIN STUDIO HOME (click [◫ Mods] to browse unlimited mods without cluttering this panel!) ──
   return (
     <Box flexDirection="column" gap={1} {...cardFrameProps}>
       {headerStatusItems}
       <Box flexDirection="row" flexWrap="wrap" gap={1}>
         <Text bold>✦ Claude Aurora</Text>
         <Text dimColor>{`${label} (${mode})`}</Text>
+        {btn('studio-tab-mods', `◫ Mods (${totalModsCount})`, () => {
+          switchTab('mods').catch(() => {})
+        })}
         {btn('studio-tab-create', '✦ Create', () => {
           switchTab('create').catch(() => {})
         })}
@@ -1025,21 +1143,6 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
             .catch(() => {})
         })}
       </Box>
-      <Box flexDirection="row" flexWrap="wrap" gap={1}>
-        {presetsRow1.map(p =>
-          btn(`preset-${p.id}`, cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel, () => {
-            selectPreset(p.id).catch(() => {})
-          }),
-        )}
-      </Box>
-      <Box flexDirection="row" flexWrap="wrap" gap={1}>
-        {presetsRow2.map(p =>
-          btn(`preset-${p.id}`, cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel, () => {
-            selectPreset(p.id).catch(() => {})
-          }),
-        )}
-      </Box>
-      {customRows}
       <Box flexDirection="row" flexWrap="wrap" gap={1}>
         {btn('cyc-zone', `Zone:${cfg.glowZone}`, () => {
           updateLayer(cur => ({ glowZone: cycleValue(GLOW_ZONES, cur.glowZone) })).catch(() => {})
@@ -1296,6 +1399,19 @@ export const register: Register = on => {
         await $.ui.invalidate('ui.render')
       } catch {}
       return { text: 'Opened Claude Aurora Studio card.' }
+    }
+
+    if (rawArgs === 'mods' || rawArgs === 'themes' || rawArgs === 'library' || rawArgs === 'presets') {
+      await Promise.all([
+        update($, studioOpenAtom, () => true),
+        update($, studioTabAtom, () => 'mods'),
+        update($, modPageAtom, () => 0),
+      ])
+      await placeDockCard($)
+      try {
+        await $.ui.invalidate('ui.render')
+      } catch {}
+      return { text: 'Opened Aurora Mod Library (filter by All / Built-in / My Mods / Dark / Light with pagination).' }
     }
 
     if (rawArgs === 'open') {
@@ -1612,11 +1728,12 @@ export const register: Register = on => {
 
   // Dedicated side/widget pane via `/aurora pane`
   on('ui.render', { component: 'Pane', requestId: STUDIO_PANE_ID }, async ($, e, next) => {
-    const [cfg, customThemes, customBuddies, tapState] = await Promise.all([
+    const [cfg, customThemes, customBuddies, tapState, modPageRaw] = await Promise.all([
       read($, configAtom),
       read($, customThemesAtom),
       read($, customBuddiesAtom),
       read($, buddyTapAtom),
+      read($, modPageAtom),
     ])
     const { Box, Text, Button } = $.ui.resolve(e)
     const btn = (key: string, label: string, onPress: () => void) => (
@@ -1627,6 +1744,10 @@ export const register: Register = on => {
     const { label, mode } = resolveThemePreset(cfg.preset, customThemes)
     const customBuddyLabel =
       cfg.companion === 'custom' ? customThemes[cfg.preset]?.customBuddy?.label : customBuddies[cfg.companion]?.label
+    const catalog = buildModCatalog(customThemes, 'all')
+    const totalPages = Math.max(1, Math.ceil(catalog.length / MODS_PAGE_SIZE))
+    const page = Math.min(Math.max(0, modPageRaw), totalPages - 1)
+    const pageItems = catalog.slice(page * MODS_PAGE_SIZE, (page + 1) * MODS_PAGE_SIZE)
 
     return (
       <Box flexDirection="column" gap={1}>
@@ -1645,22 +1766,26 @@ export const register: Register = on => {
           })}
         </Box>
         <Box flexDirection="row" flexWrap="wrap" gap={1}>
-          {BUILTIN_PRESETS.slice(0, 5).map(p =>
-            btn(`pane-p-${p.id}`, cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel, () => {
+          {pageItems.map(m =>
+            btn(`pane-p-${m.id}`, cfg.preset === m.id ? `✓ ${m.label}` : m.label, () => {
               Promise.all([read($, configAtom), read($, customThemesAtom)])
-                .then(([cur, fresh]) => applyTheme($, configForPreset(p.id, fresh, cur.reactive), fresh, true))
+                .then(([cur, fresh]) => applyTheme($, configForPreset(m.id, fresh, cur.reactive), fresh, true))
                 .catch(() => {})
             }),
           )}
         </Box>
         <Box flexDirection="row" flexWrap="wrap" gap={1}>
-          {BUILTIN_PRESETS.slice(5, 10).map(p =>
-            btn(`pane-p-${p.id}`, cfg.preset === p.id ? `✓ ${p.shortLabel}` : p.shortLabel, () => {
-              Promise.all([read($, configAtom), read($, customThemesAtom)])
-                .then(([cur, fresh]) => applyTheme($, configForPreset(p.id, fresh, cur.reactive), fresh, true))
-                .catch(() => {})
-            }),
-          )}
+          {btn('pane-prev', '← Prev', () => {
+            update($, modPageAtom, () => (page > 0 ? page - 1 : totalPages - 1))
+              .then(() => $.ui.invalidate('ui.render'))
+              .catch(() => {})
+          })}
+          <Text dimColor>{`Mods ${page + 1}/${totalPages} (${catalog.length})`}</Text>
+          {btn('pane-next', 'Next →', () => {
+            update($, modPageAtom, () => (page + 1) % totalPages)
+              .then(() => $.ui.invalidate('ui.render'))
+              .catch(() => {})
+          })}
         </Box>
         <Box flexDirection="row" flexWrap="wrap" gap={1}>
           {btn('pane-zone', `Zone:${cfg.glowZone}`, () => {
@@ -1711,13 +1836,20 @@ export const register: Register = on => {
       )
       .slice(0, 3)
       .map(t => t.status)
-    const { Svg } = $.ui.resolve(e)
-    return (
+    const { Svg, Shader } = $.ui.resolve(e) as any
+    const useTapShader = Shader !== undefined && cfg.companion !== 'none' && cfg.speed !== 'still'
+    const svgEl = (
       <Svg
-        source={sceneFor(now, cfg, customThemes, cfg.companion !== 'none' ? tapState : undefined, activeStatuses, customBuddies)}
+        source={sceneFor(now, cfg, customThemes, cfg.companion !== 'none' ? tapState : undefined, activeStatuses, customBuddies, useTapShader)}
         alt={altFor(now, cfg, customThemes)}
         isInteractive
       />
     )
+    // Wrap with interactive GPU tap shader when a Buddy is active so clicking the Buddy directly
+    // bounces it, triggers paw-slap ripples + sparks, and increments the LED counter at 30fps!
+    if (useTapShader) {
+      return <Shader module="./scene/buddy-tap-shader.ts">{svgEl}</Shader>
+    }
+    return svgEl
   })
 }

@@ -39,6 +39,8 @@ export interface SceneContext {
   customBuddy?: CustomBuddyDef
   /** Live active sidebar task statuses (up to 3 stacked PowerTools-style glowing cards) */
   activeTasks?: readonly ('running' | 'waiting' | 'error')[]
+  /** When true, embeds a 14-bit monochrome count bar inside the counter pill for buddy-tap-shader.ts */
+  shaderSync?: boolean
 }
 
 export interface Part {
