@@ -13,7 +13,7 @@
     <strong>English</strong> | <a href="README_ZH.md">简体中文</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Version-v3.7.1-6366f1?style=flat-square" alt="v3.7.1" />
+    <img src="https://img.shields.io/badge/Version-v3.7.2-6366f1?style=flat-square" alt="v3.7.2" />
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Memory-Low--Memory%20Default-14b8a6?style=flat-square" alt="Low-Memory Default" />
@@ -150,11 +150,11 @@ Click **`[🐾 Buddies]`** on the Quick Dock (or run `/aurora buddies`) to open 
 
 When Claude executes tools or spawns parallel subagents (`agent.spawn`), Claude Aurora illuminates active work using the signature **PowerTools aurora gradient** (`#29E09E` emerald → `#26BDFA` cyan → `#7561FA` violet → `#DB70FA` orchid), shifting automatically to **champagne amber** when awaiting approval (`AskUserQuestion` / permission prompt) and **crimson** on tool failure:
 
-1. **Translucent Existing-Sidebar Underglow (`Backdrop` + 30fps Shader Sync)**: Only while tasks are actually running, waiting, or errored (never when idle, and never creating a fake duplicate sidebar or fake text!), casts pure translucent emerald→cyan→violet→orchid aurora underglow directly behind Claude Desktop's **existing left sidebar** (`x: 12..252`) plus a whisper-thin 2.5px vertical activity light on the existing chat divider.
-2. **Native `$.ui.status(...)` Live Status Bar**: Pins `● <workspace> · N sub · N steps · <tool>` directly beneath your existing chat prompt while tasks run, and clears automatically (`$.ui.status(undefined)`) the moment work completes or `Tasks` is toggled off.
-3. **Inline `Placed` Chat Task Strip**: Mirrors active main &amp; subagent status right inside your existing chat Quick Dock (and `/aurora sidebar` toggles this glow cleanly without opening a separate side pane).
+1. **Frameless Ambient Horizon &amp; Left-Edge Aurora Glow (`Backdrop` + 30fps Shader Sync)**: Zero fake hardcoded rectangles — neither a fake chat-box border nor a fake sidebar card. `Glow` casts a soft frameless ambient horizon aura + bottom-edge light sweep along the true viewport edge (`y = 995`), and `Tasks` adds a pure frameless left-edge aurora sweep ONLY while tasks are actively running, waiting, or errored.
+2. **Real Native UI Styling (`$.theme.set`)**: Colors Claude Desktop's genuine DOM focus glow (`focus-shadow`), borders, chat message tint (`bg-user-message`), and frosted-glass surfaces directly via official theme tokens — always pixel-aligned at any window size.
+3. **Native `$.ui.status(...)` &amp; Inline `Placed` Chat Task Strip**: Pins `● <workspace> · N sub · N steps · <tool>` directly beneath your real chat prompt while tasks run, mirrors progress right inside the chat Quick Dock, and clears automatically when done.
 
-> **Honest Note on Claude Desktop's Official Sandbox Boundaries**: Tools like `agy-powertools` in Antigravity attach to Electron via Chrome DevTools Protocol (`connectCdp`) to inject CSS directly into `.agy-sidebar-row` DOM nodes. **Claude Desktop (`2.1.325 – 2.1.335+`)** runs plugins inside an official **sandboxed out-of-process VM** with zero DOM/CSS selector access to Electron's left session-list rail (no `SidebarItem` slot exists in `ui.render`). Instead of fragile binary patching or fake duplicate sidebar cards, Claude Aurora uses **pure translucent underglow behind the existing left sidebar** + **official `$.ui.status(...)`** + **inline `Placed` chat task strips** for a 100% official, zero-warning, update-proof experience.
+> **Honest Note on Claude Desktop's Official Sandbox Boundaries**: Tools like `agy-powertools` in Antigravity attach to Electron via Chrome DevTools Protocol (`connectCdp`) to inject CSS directly into DOM nodes. **Claude Desktop (`2.1.325 – 2.1.335+`)** runs plugins inside an official **sandboxed out-of-process VM** with zero DOM/CSS selector access and zero bounding-box coordinates for either the chat input box or left sidebar rows. Because any hardcoded SVG rectangle drawn on `Backdrop` drifts when resizing or typing multiline prompts, `v3.7.2` intentionally draws **zero fake UI rectangles** — relying strictly on **frameless edge/horizon lighting + native `theme.set` tokens + official `$.ui.status(...)` + inline `Placed` chat strips**.
 
 ---
 

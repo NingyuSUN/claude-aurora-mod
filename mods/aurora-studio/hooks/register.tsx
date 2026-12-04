@@ -1573,7 +1573,7 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
         {btn('fx-background', bgOn ? '● Bg' : '○ Bg', () => {
           toggleEffect('background').catch(() => {})
         })}
-        {btn('fx-composer', chatOn ? '● Chat' : '○ Chat', () => {
+        {btn('fx-composer', chatOn ? '● Glow' : '○ Glow', () => {
           toggleEffect('composer').catch(() => {})
         })}
         {btn('fx-sidebar', sideOn ? '● Tasks' : '○ Tasks', () => {

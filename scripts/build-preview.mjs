@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Builds the zero-install interactive Claude Aurora Studio v3.7.1 (`preview.html`)
+ * Builds the zero-install interactive Claude Aurora Studio v3.7.2 (`preview.html`)
  * by bundling the exact TypeScript scene engine, presets, per-effect toggles,
  * and WCAG colour audit from `mods/aurora-studio/hooks/` via esbuild, plus
  * preloading the update-safe custom theme & Buddy examples from `examples/`.
@@ -78,7 +78,7 @@ const html = `<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Claude Aurora Studio v3.7.1 — Quick Dock, Per-Effect Toggles, Clickable Buddies &amp; PowerTools Glow</title>
+  <title>Claude Aurora Studio v3.7.2 — Quick Dock, Per-Effect Toggles, Clickable Buddies &amp; PowerTools Glow</title>
   <style>
     :root {
       --surface0: #070a12; --surface1: #0d121f; --surface2: #121828;
@@ -856,7 +856,7 @@ const html = `<!doctype html>
       <div class="title-pill" id="title-pill">
         <svg class="emblem" aria-label="Claude Aurora"><use href="#aurora-emblem"/></svg>
         <span class="tp-brand">Claude Aurora</span>
-        <span class="tp-ver">v3.7.1</span>
+        <span class="tp-ver">v3.7.2</span>
         <span class="tp-sep" aria-hidden="true"></span>
         <span class="live-dot"></span>
         <span id="brand-name" class="tp-preset">Apple Liquid Glass</span>
@@ -935,7 +935,7 @@ const html = `<!doctype html>
                 <span class="ai-badge" id="zone-badge">Zone: composer-tasks</span>
               </div>
               <div class="ai-copy">
-                <strong>Claude Aurora v3.7.1</strong> gives you an always-ready <strong>Quick Dock</strong> right above your prompt: toggle <strong>Bg</strong>, <strong>Chat</strong>, <strong>Sidebar</strong>, and <strong>Buddy</strong> independently, browse 100+ themes in <strong>Mod Library</strong>, pick built-in or update-safe custom companions in <strong>Buddy Gallery</strong>, and click your Buddy directly to unlock <strong>10 / 100 / 200 / 500</strong> celebration tiers!
+                <strong>Claude Aurora v3.7.2</strong> gives you an always-ready <strong>Quick Dock</strong> right above your prompt: toggle <strong>Bg</strong>, <strong>Chat</strong>, <strong>Sidebar</strong>, and <strong>Buddy</strong> independently, browse 100+ themes in <strong>Mod Library</strong>, pick built-in or update-safe custom companions in <strong>Buddy Gallery</strong>, and click your Buddy directly to unlock <strong>10 / 100 / 200 / 500</strong> celebration tiers!
               </div>
               <div class="status-strip-inline">
                 <span class="ss-chip ok"><svg class="ic sm"><use href="#i-check"/></svg>0px Blur Low-Memory Default</span>
@@ -1593,7 +1593,7 @@ ${bundledEngine}
         '</div>' +
         '<div class="placed-row">' +
         '<button class="placed-btn ' + (fxBg ? 'is-on' : 'is-off') + '" id="fx-background">' + (fxBg ? '● Bg' : '○ Bg') + '</button>' +
-        '<button class="placed-btn ' + (fxChat ? 'is-on' : 'is-off') + '" id="fx-composer">' + (fxChat ? '● Chat' : '○ Chat') + '</button>' +
+        '<button class="placed-btn ' + (fxChat ? 'is-on' : 'is-off') + '" id="fx-composer">' + (fxChat ? '● Glow' : '○ Glow') + '</button>' +
         '<button class="placed-btn ' + (fxSide ? 'is-on' : 'is-off') + '" id="fx-sidebar">' + (fxSide ? '● Tasks' : '○ Tasks') + '</button>' +
         '<button class="placed-btn ' + (fxBuddy ? 'is-on' : 'is-off') + '" id="fx-buddy">' +
           (fxBuddy ? '● Buddy:' + escapeHtml(bName) : '○ Buddy') + '</button>' +
@@ -2418,4 +2418,4 @@ if (bad.length) {
 
 const out = resolve(ROOT, 'preview.html')
 writeFileSync(out, html, 'utf8')
-console.log(`Generated Claude Aurora Studio v3.7.1 at ${out} (${html.length} bytes)`)
+console.log(`Generated Claude Aurora Studio v3.7.2 at ${out} (${html.length} bytes)`)

@@ -1446,31 +1446,32 @@ test('v3.6.0 independent per-effect toggles (Bg/Chat/Tasks/Buddy), clean Home ->
   const fxBuddy = (await ui.find({ key: 'fx-buddy' })) as any
   expect(fxBg && fxChat && fxSidebar && fxBuddy).toBeTruthy()
 
-  // 2. Idle state NEVER spawns a fake sidebar card or dummy task text
+  // 2. Idle state NEVER spawns a fake sidebar card or fake hardcoded composer rectangle
   const idleSvg = await h.svg()
   expect(idleSvg).not.toContain('sidebar-running-seam-0')
-  expect(idleSvg).not.toContain('sidebar-glow-slot-0')
+  expect(idleSvg).not.toContain('task-edge-glow')
   expect(idleSvg).not.toContain('Active Session')
+  expect(idleSvg).not.toContain('translate(310 848)')
+  expect(idleSvg).toContain('id="ambient-horizon-glow"')
 
-  // Once a real turn starts, translucent underglow appears behind the existing left sidebar + chat divider,
-  // and toggling Tasks (fx-sidebar) OFF hides it cleanly without ever creating a separate sidebar!
+  // Once a real turn starts, frameless left-edge task glow appears (with zero fake sidebar/chat boxes),
+  // and toggling Tasks (fx-sidebar) OFF hides it cleanly!
   const invBefore = h.invalidations.length
   await $.turn.start({ turnId: 't-360' } as any)
   expect(h.invalidations.length).toBeGreaterThan(invBefore)
 
-  expect(await h.svg()).toContain('id="sidebar-glow-slot-0"')
-  expect(await h.svg()).toContain('id="chat-task-edge-0"')
+  expect(await h.svg()).toContain('id="task-edge-glow"')
   await (ui as any).press(fxSidebar)
   expect(h.store.get('theme-config-v1').effects?.sidebar).toBe(false)
-  expect(await h.svg()).not.toContain('id="sidebar-glow-slot-0"')
+  expect(await h.svg()).not.toContain('id="task-edge-glow"')
   await (ui as any).press(await ui.find({ key: 'fx-sidebar' }))
-  expect(await h.svg()).toContain('id="sidebar-glow-slot-0"')
+  expect(await h.svg()).toContain('id="task-edge-glow"')
 
-  // 3. Toggling Chat OFF removes composer glow while keeping existing-sidebar/task glow active
+  // 3. Toggling Glow (fx-composer) OFF removes bottom ambient horizon glow while keeping left-edge task glow active
   await (ui as any).press(await ui.find({ key: 'fx-composer' }))
   const chatOffSvg = await h.svg()
   expect(chatOffSvg).not.toContain('class="cmp-top"')
-  expect(chatOffSvg).toContain('id="sidebar-glow-slot-0"')
+  expect(chatOffSvg).toContain('id="task-edge-glow"')
 
   // 4. Toggling Bg OFF strips atmosphere artwork cleanly
   await (ui as any).press(await ui.find({ key: 'fx-background' }))
@@ -1489,7 +1490,7 @@ test('v3.6.0 independent per-effect toggles (Bg/Chat/Tasks/Buddy), clean Home ->
   expect(h.store.get('theme-config-v1').effects?.sidebar).toBe(false)
   await $.command.run({ command: 'aurora', args: 'sidebar on' } as any)
   expect(h.store.get('theme-config-v1').effects?.sidebar).not.toBe(false)
-  expect(await h.svg()).toContain('id="sidebar-glow-slot-0"')
+  expect(await h.svg()).toContain('id="task-edge-glow"')
 
   // 7. Clicking ⚙ Style & Motion opens detailed settings (Style, Beam, Speed, Glass, Reactive)
   await (ui as any).press(await ui.find({ key: 'studio-tab-settings' }))
@@ -1653,7 +1654,7 @@ test('v3.7.0 Buddy Tap Milestones (`10`, `100`, `200`, `500`, `1000+`): tier bad
   }
 })
 
-test('v3.7.1 Existing-Sidebar Underglow (zero fake sidebar cards) & live `$.ui.status(...)` lifecycle', async ($, on) => {
+test('v3.7.2 Frameless Ambient Horizon + Left-Edge Task Glow (zero fake boxes) & live `$.ui.status(...)` lifecycle', async ($, on) => {
   const h = activationSession($, on)
   const statuses: (string | undefined)[] = []
   on('ui.status', (_$: any, e: any) => {
@@ -1667,11 +1668,13 @@ test('v3.7.1 Existing-Sidebar Underglow (zero fake sidebar cards) & live `$.ui.s
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/Users/dev/githubupdate' })
   expect(h.atoms.get('projectName')).toBe('githubupdate')
 
-  // 0. Before any task starts, no fake sidebar glow slot exists
-  expect(await h.svg()).not.toContain('id="sidebar-glow-slot-0"')
+  // 0. Before any task starts, no fake sidebar/task glow exists and no hardcoded fake composer rectangle exists
+  const idleSvg = await h.svg()
+  expect(idleSvg).not.toContain('id="task-edge-glow"')
+  expect(idleSvg).not.toContain('translate(310 848)')
 
-  // 1. turn.start + agent.spawn + tool.call updates `$.ui.status(...)` and casts pure translucent PowerTools
-  //    aurora underglow behind the EXISTING left sidebar + divider pulse — with ZERO fake floating sidebar cards or text
+  // 1. turn.start + agent.spawn + tool.call updates `$.ui.status(...)` and activates frameless left-edge aurora sweep
+  //    with ZERO fake floating sidebar cards, ZERO fake chat boxes, and ZERO fake <text> labels
   await $.turn.start({ turnId: 't-sb', prompt: 'sync repo' } as any)
   await ($.agent as any).spawn({ description: 'Verify <xml> & "quotes"' })
   await h.tool()
@@ -1679,19 +1682,19 @@ test('v3.7.1 Existing-Sidebar Underglow (zero fake sidebar cards) & live `$.ui.s
   expect(statuses.some(s => typeof s === 'string' && s.includes('githubupdate') && s.includes('1 sub') && s.includes('1 steps'))).toBe(true)
 
   const svg = await h.svg()
-  assertValidDesktopSvg(svg, 'powertools-existing-sidebar-glow')
-  expect(svg).toContain('id="sidebar-glow-slot-0"')
-  expect(svg).toContain('id="sidebar-glow-slot-1"')
-  expect(svg).toContain('id="chat-task-edge-0"')
-  // Never injects fake duplicate sidebar cards or fake <text> labels onto the chat canvas
+  assertValidDesktopSvg(svg, 'frameless-ambient-task-glow')
+  expect(svg).toContain('id="ambient-horizon-glow"')
+  expect(svg).toContain('id="task-edge-glow"')
+  expect(svg).toContain('class="tsk-sweep-1"')
   expect(svg).not.toContain('sidebar-running-seam-0')
+  expect(svg).not.toContain('translate(310 848)')
   expect(svg).not.toContain('Active Session')
   // PowerTools signature emerald -> cyan -> violet -> orchid stops
   expect(svg).toContain('#29e09e')
   expect(svg).toContain('#26bdfa')
   expect(svg).toContain('#7561fa')
 
-  // 2. Completing subagent & main turn clears `$.ui.status(undefined)` and turns off the idle underglow cleanly
+  // 2. Completing subagent & main turn clears `$.ui.status(undefined)` cleanly
   await $.turn.complete({ agentId: 'sub-run-1', turnId: 't-sub', answer: 'ok', durationMs: 2, isAborted: false, usage: null } as any)
   await h.complete()
   expect(statuses[statuses.length - 1]).toBeUndefined()

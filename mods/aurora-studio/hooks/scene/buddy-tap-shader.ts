@@ -260,18 +260,16 @@ const view = picture(p => {
 
   let col = vec3(scene.sample(svgToUv(sampleSv)).rgb)
 
-  // Live PowerTools aurora sweep underneath the EXISTING left sidebar rail (x: 12..252, zero fake sidebar card)
-  if (sidebarRunning > 0.5 && sv.x > 10 && sv.x < 254 && sv.y > 88 && sv.y < 156) {
-    const sweepX = 12 + mod(time * 96, 240)
-    const dx = (sv.x - sweepX) / 68
-    const dy = (148 - sv.y) / 26
-    const upOnly = step(0, dy) * step(dy, 1.45)
-    const glow = exp(-(dx * dx * 1.55 + dy * dy * 2.2)) * upOnly
-    const line = (1 - smoothstep(0.8, 3.2 + pxSvg, abs(sv.y - 148))) * exp(-(dx * dx * 1.35))
-    const tRun = clamp((sv.x - 12) / 240, 0, 1)
+  // Live PowerTools aurora sweep strictly along the true left window edge (x < 12) while tasks run (zero fake box!)
+  if (sidebarRunning > 0.5 && sv.x < 28) {
+    const sweepY = mod(time * 220, 1000)
+    const dy = (sv.y - sweepY) / 140
+    const edgeGlow = exp(-(dy * dy * 1.4)) * (1 - smoothstep(0, 26, sv.x))
+    const edgeLine = (1 - smoothstep(0.8, 3.4 + pxSvg, sv.x)) * exp(-(dy * dy * 1.1))
+    const tRun = clamp(sv.y / 1000, 0, 1)
     const midCol = vec3(mix(vec3(0.16, 0.88, 0.62), vec3(0.15, 0.74, 0.98), clamp(tRun * 2, 0, 1)))
     const auroraCol = vec3(mix(midCol, vec3(0.52, 0.38, 0.98), clamp(tRun * 2 - 1, 0, 1)))
-    col = vec3(col + auroraCol * (glow * 0.45 + line * 0.9))
+    col = vec3(col + auroraCol * (edgeGlow * 0.36 + edgeLine * 0.85))
   }
 
   // Subtle hover halo + Persistent Tier 2+ Cyan-Violet / Rainbow Prism Aura around the Buddy

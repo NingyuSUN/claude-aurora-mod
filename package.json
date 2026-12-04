@@ -1,6 +1,6 @@
 {
   "name": "claude-aurora-mod",
-  "version": "3.7.1",
+  "version": "3.7.2",
   "private": true,
   "type": "module",
   "description": "Targeted dialog and running-task glow for Claude Desktop, with a multi-style Theme Studio.",

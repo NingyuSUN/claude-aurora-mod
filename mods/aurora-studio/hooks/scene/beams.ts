@@ -233,108 +233,6 @@ function runnerLength(style: BeamStyle, base: number): number {
   }
 }
 
-function cornerRadius(style: BeamStyle, base: number): number {
-  switch (style) {
-    case 'pixel':
-    case 'swiss':
-      return 0
-    case 'industrial':
-    case 'phosphor':
-      return Math.min(base, 5)
-    case 'cyber':
-      return Math.min(base, 9)
-    case 'frost':
-      return Math.min(base, 14)
-    default:
-      return base
-  }
-}
-
-// ── Style-specific static ornaments on a w × h box (local coords) ──
-function ornaments(style: BeamStyle, w: number, h: number, c: BeamColors, isLight: boolean): string {
-  const o = isLight ? 0.7 : 0.55
-  switch (style) {
-    case 'swiss':
-      // Architectural crop marks extending past the box + square registration stops
-      return (
-        `<g shape-rendering="crispEdges" fill="none" stroke="${c.ink}" stroke-opacity="${isLight ? 0.55 : 0.4}" stroke-width="1">` +
-        `<path d="M-18,0 L-6,0 M0,-18 L0,-6 M${w + 6},0 L${w + 18},0 M${w},-18 L${w},-6 M-18,${h} L-6,${h} M0,${h + 6} L0,${h + 18} M${w + 6},${h} L${w + 18},${h} M${w},${h + 6} L${w},${h + 18}"/>` +
-        `</g>` +
-        `<rect x="-2.5" y="-2.5" width="5" height="5" fill="${c.halo2}"/>` +
-        `<rect x="${w - 2.5}" y="${h - 2.5}" width="5" height="5" fill="${c.halo1}"/>`
-      )
-    case 'industrial': {
-      let t = ''
-      for (let x = 20; x < w - 10; x += 20) {
-        const major = x % 100 === 0
-        t += `M${x},-4 L${x},${major ? -11 : -7} `
-      }
-      return (
-        `<path d="${t.trim()}" fill="none" stroke="${c.ink}" stroke-opacity="0.26" stroke-width="1"/>` +
-        [
-          [8, 8],
-          [w - 8, 8],
-          [8, h - 8],
-          [w - 8, h - 8],
-        ]
-          .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="none" stroke="${c.ink}" stroke-opacity="0.35" stroke-width="1"/>`)
-          .join('')
-      )
-    }
-    case 'phosphor': {
-      let t = ''
-      for (let x = 0; x <= w; x += w / 10) t += `M${n1(x)},0 L${n1(x)},5 M${n1(x)},${h} L${n1(x)},${h - 5} `
-      for (let y = 0; y <= h; y += h / 4) t += `M0,${n1(y)} L5,${n1(y)} M${w},${n1(y)} L${w - 5},${n1(y)} `
-      return `<path d="${t.trim()}" fill="none" stroke="${c.halo1}" stroke-opacity="0.45" stroke-width="1"/>`
-    }
-    case 'cyber':
-      return [
-        [0, 0],
-        [w, 0],
-        [w, h],
-        [0, h],
-      ]
-        .map(([x, y]) => `<polygon points="${x},${y! - 5} ${x! + 5},${y} ${x},${y! + 5} ${x! - 5},${y}" fill="${c.bright}" opacity="0.85"/>`)
-        .join('')
-    case 'frost':
-      return (
-        `<rect x="18" y="1.5" width="${w - 36}" height="1" fill="url(#spec-h)" opacity="0.7"/>` +
-        [
-          [0, 0],
-          [w, 0],
-          [w, h],
-          [0, h],
-        ]
-          .map(([x, y]) => `<polygon points="${x},${y! - 6} ${x! + 3.5},${y} ${x},${y! + 6} ${x! - 3.5},${y}" fill="${c.bright}" opacity="0.8"/>`)
-          .join('')
-      )
-    case 'pixel':
-      return (
-        `<g shape-rendering="crispEdges" fill="${c.bright}" opacity="0.85">` +
-        `<rect x="-3" y="-3" width="6" height="6"/><rect x="${w - 3}" y="-3" width="6" height="6"/>` +
-        `<rect x="-3" y="${h - 3}" width="6" height="6"/><rect x="${w - 3}" y="${h - 3}" width="6" height="6"/>` +
-        `</g>`
-      )
-    default:
-      // Liquid / aurora / pulse / minimal — soft calibration corner ticks + glass rim highlight
-      return (
-        (style === 'liquid' ? `<rect x="24" y="1.2" width="${w - 48}" height="1" rx="0.5" fill="url(#spec-h)" opacity="0.6"/>` : '') +
-        `<path d="M0,18 L0,4 Q0,0 4,0 L22,0 M${w - 22},0 L${w - 4},0 Q${w},0 ${w},4 L${w},18 M${w},${h - 18} L${w},${h - 4} Q${w},${h} ${w - 4},${h} L${w - 22},${h} M22,${h} L4,${h} Q0,${h} 0,${h - 4} L0,${h - 18}" fill="none" stroke="${c.bright}" stroke-opacity="${o}" stroke-width="1.6" stroke-linecap="round"/>`
-      )
-  }
-}
-
-// Crimson corner warning brackets just outside a w × h box
-function alertBrackets(cls: string, w: number, h: number, color: string, len: number, off: number): string {
-  const a = -off
-  const bx = w + off
-  const by = h + off
-  return (
-    `<path class="${cls}" d="M${a},${a + len} L${a},${a} L${a + len},${a} M${bx - len},${a} L${bx},${a} L${bx},${a + len} M${bx},${by - len} L${bx},${by} L${bx - len},${by} M${a + len},${by} L${a},${by} L${a},${by - len}" ` +
-    `fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="square"/>`
-  )
-}
-
 export function beams(
   ctx: SceneContext,
   style: BeamStyle,
@@ -455,130 +353,92 @@ export function beams(
       (isErr ? `@keyframes e-alert{0%{opacity:1}45%{opacity:0.18}100%{opacity:1}}` : '')
   }
 
-  // ── ZONE A: Focused Dialog / Composer Box ──
-  // Hugs the lower-centre Claude Desktop composer (x: 310..1190, y: 848..948)
+  // ── ZONE A: Frameless Bottom-Horizon Ambient Glow (NO fake hardcoded chat/composer rectangle!) ──
+  // Claude Desktop's Backdrop does not receive DOM bounding boxes for the composer, so drawing a hardcoded
+  // rectangle at (310, 848) always drifts across real UI on resize or multiline prompts. Instead, cast a pure
+  // frameless upward ambient aura + sleek light runner strictly along the true viewport bottom edge (y = 994).
   if (hasComposer) {
-    const cx = 310
-    const cy = 848
-    const cw = 880
-    const ch = 100
-    const r = cornerRadius(style, 18)
-    const L = runnerLength(style, 280)
-    const Lb = Math.round(L * 0.85)
-    const sweep = isErr ? 1.8 : isTool ? 2.4 : isWait ? 3.4 : 4.6
+    const span = 1480
+    const L = runnerLength(style, 340)
+    const Lb = Math.round(L * 0.8)
+    const sweep = isErr ? 1.8 : isTool ? 2.4 : isWait ? 3.4 : 4.8
 
     if (!still) {
       css +=
-        `@keyframes cmp-top{0%{transform:translate(${-L}px,0px);opacity:0}14%{opacity:1}86%{opacity:1}100%{transform:translate(${cw}px,0px);opacity:0}}` +
-        `@keyframes cmp-bot{0%{transform:translate(${cw}px,0px);opacity:0}14%{opacity:1}86%{opacity:1}100%{transform:translate(${-Lb}px,0px);opacity:0}}` +
+        `@keyframes cmp-top{0%{transform:translate(${-L}px,0px);opacity:0}12%{opacity:0.92}88%{opacity:0.92}100%{transform:translate(${span}px,0px);opacity:0}}` +
+        `@keyframes cmp-bot{0%{transform:translate(${span}px,0px);opacity:0}12%{opacity:0.7}88%{opacity:0.7}100%{transform:translate(${-Lb}px,0px);opacity:0}}` +
         `.cmp-top{animation:cmp-top ${dur(sweep, s)} ${ease} infinite}` +
-        `.cmp-bot{animation:cmp-bot ${dur(sweep, s)} ${ease} ${delay(sweep * 0.5)} infinite}` +
-        `.cmp-aura{animation:g-breathe ${dur(alertState ? 1.6 : 4.2, s)} ease-in-out infinite}`
+        `.cmp-bot{animation:cmp-bot ${dur(sweep * 1.15, s)} ${ease} ${delay(sweep * 0.5)} infinite}` +
+        `.cmp-aura{animation:g-breathe ${dur(alertState ? 1.6 : 4.4, s)} ease-in-out infinite}`
       animated.push('.cmp-top', '.cmp-bot', '.cmp-aura')
-      stillCss += '.cmp-top,.cmp-bot{opacity:0.7}.cmp-aura{opacity:0.65}'
+      stillCss += '.cmp-top,.cmp-bot{opacity:0.55}.cmp-aura{opacity:0.65}'
     }
-    const restX = still ? Math.round((cw - L) / 2) : 0
+    const restX = still ? Math.round((span - L) / 2) : 0
 
-    let state = ''
+    let stateWash = ''
     if (isWait) {
       if (!still) {
-        css +=
-          `.cmp-ring1{animation:w-ring ${dur(1.9, s)} ease-out infinite}` +
-          `.cmp-ring2{animation:w-ring ${dur(1.9, s)} ease-out ${delay(0.5)} infinite}` +
-          `.cmp-beacon{animation:g-breathe ${dur(1.2, s)} ease-in-out infinite}`
-        animated.push('.cmp-ring1', '.cmp-ring2', '.cmp-beacon')
-        stillCss += '.cmp-ring1{opacity:0.8}.cmp-ring2{opacity:0.4}.cmp-beacon{opacity:1}'
+        css += `.cmp-beacon{animation:g-breathe ${dur(1.4, s)} ease-in-out infinite}`
+        animated.push('.cmp-beacon')
+        stillCss += '.cmp-beacon{opacity:0.85}'
       }
-      state +=
-        `<rect class="cmp-ring1" x="-6" y="-6" width="${cw + 12}" height="${ch + 12}" rx="${r ? r + 6 : 0}" fill="none" stroke="${p.waitMain}" stroke-width="1.8"/>` +
-        `<rect class="cmp-ring2" x="-14" y="-14" width="${cw + 28}" height="${ch + 28}" rx="${r ? r + 14 : 0}" fill="none" stroke="${p.waitHot}" stroke-width="1.2"/>` +
-        `<g transform="translate(${cw - 34} 0)"><g class="cmp-beacon">` +
-        `<circle r="13" fill="${p.waitMain}" opacity="0.3"/><circle r="5" fill="${p.waitHot}"/><circle r="2" fill="${p.waitMain}"/>` +
-        `</g></g>`
+      stateWash =
+        `<ellipse class="cmp-beacon" cx="800" cy="996" rx="540" ry="96" fill="${p.waitMain}" opacity="${isLight ? 0.14 : 0.22}"/>`
     } else if (isErr) {
       if (!still) {
-        css += `.cmp-alert{animation:e-alert ${dur(0.8, s)} ease-in-out infinite}`
+        css += `.cmp-alert{animation:e-alert ${dur(0.9, s)} ease-in-out infinite}`
         animated.push('.cmp-alert')
-        stillCss += '.cmp-alert{opacity:1}'
+        stillCss += '.cmp-alert{opacity:0.85}'
       }
-      state +=
-        alertBrackets('cmp-alert', cw, ch, p.errMain, 22, 8) +
-        `<g transform="translate(-30 ${ch / 2})"><g class="cmp-alert">` +
-        `<path d="M0,-10 L9,6 L-9,6 Z" fill="none" stroke="${p.errMain}" stroke-width="2" stroke-linejoin="round"/>` +
-        `<rect x="-1" y="-4" width="2" height="5.5" fill="${p.errHot}"/><rect x="-1" y="3" width="2" height="1.8" fill="${p.errHot}"/>` +
-        `</g></g>`
+      stateWash =
+        `<ellipse class="cmp-alert" cx="800" cy="996" rx="560" ry="92" fill="${p.errMain}" opacity="${isLight ? 0.14 : 0.24}"/>`
     }
 
     svg +=
-      `<g transform="translate(${cx} ${cy})">` +
-      `<ellipse class="cmp-aura" cx="${cw / 2}" cy="${ch / 2}" rx="${cw * 0.56}" ry="88" fill="url(#comp-aura)"/>` +
-      `<rect x="0" y="0" width="${cw}" height="${ch}" rx="${r}" fill="none" stroke="${c.track}" stroke-opacity="${alertState ? 0.55 : style === 'swiss' ? 0.6 : isLight ? 0.34 : 0.28}" stroke-width="${style === 'swiss' ? 1 : 1.4}"${style === 'pixel' || style === 'swiss' ? ' shape-rendering="crispEdges"' : ''}/>` +
-      ornaments(style, cw, ch, c, isLight) +
-      state +
-      `<g transform="translate(${restX} 0)"><g class="cmp-top">${runner(style, L, c, isTool, isLight)}</g></g>` +
-      `<g transform="translate(${restX} ${ch})"><g class="cmp-bot"><g transform="translate(${Lb} 0) rotate(180)">${runner(style, Lb, c, isTool, isLight)}</g></g></g>` +
+      `<g id="ambient-horizon-glow">` +
+      `<ellipse class="cmp-aura" cx="800" cy="996" rx="760" ry="132" fill="url(#comp-aura)"/>` +
+      stateWash +
+      `<g transform="translate(60 995)"><g transform="translate(${restX} 0)"><g class="cmp-top">${runner(style, L, c, isTool, isLight)}</g></g></g>` +
+      `<g transform="translate(60 998)"><g transform="translate(${restX} 0)"><g class="cmp-bot"><g transform="translate(${Lb} 0) rotate(180)">${runner(style, Lb, c, isTool, isLight)}</g></g></g></g>` +
       `</g>`
   }
 
-  // ── ZONE B: Pure Translucent Underglow behind the EXISTING Left Sidebar + Subtle Existing-Chat Edge Pulse ──
-  // Renders ZERO fake sidebar chrome and ZERO fake text. Only casts pure PowerTools aurora light
-  // (#29e09e -> #26bdfa -> #7561fa -> #db70fa) underneath Claude Desktop's existing frosted-glass left sidebar
-  // rows (x: 12..252) plus a whisper-thin 2.5px vertical activity light along the existing chat divider (x=260).
+  // ── ZONE B: Frameless Left-Edge Running-Task Ambient Aura (NO fake sidebar cards or guessed row boxes!) ──
+  // Only illuminates while real tasks/turns are actively running, waiting, or errored. Pairs with native
+  // `$.ui.status(...)` and the inline `Placed` task strip inside the existing chat.
   if (hasTasks) {
-    const tw = 240
-    const th = 58
-    const gap = 14
-    const L = runnerLength(style, 136)
-    const taskDur = isErr ? 1.5 : isTool ? 1.8 : isWait ? 2.4 : 2.8
-    const slots = taskSlots
+    const primary = taskSlots[0]!
+    const slotWait = primary === 'waiting'
+    const slotErr = primary === 'error'
+    const taskDur = slotErr ? 1.6 : isTool ? 2.0 : slotWait ? 2.6 : 3.2
+    const edgeL = runnerLength(style, 260)
+    const bloomId = slotErr ? 'task-bloom-err' : slotWait ? 'task-bloom-wait' : 'task-bloom-run'
+    const barId = slotErr ? 'pt-bar-err' : slotWait ? 'pt-bar-wait' : 'pt-bar-run'
 
     if (!still) {
       css +=
-        `@keyframes tsk-sweep{0%{transform:translate(${-Math.round(L * 0.65)}px,0px);opacity:0}16%{opacity:1}84%{opacity:1}100%{transform:translate(${tw - Math.round(L * 0.35)}px,0px);opacity:0}}` +
+        `@keyframes tsk-sweep{0%{transform:translate(0px,${-Math.round(edgeL * 0.6)}px);opacity:0}15%{opacity:0.92}85%{opacity:0.92}100%{transform:translate(0px,1040px);opacity:0}}` +
         `.tsk-sweep{animation:tsk-sweep ${dur(taskDur, s)} ${ease} infinite}` +
-        (slots.length > 1 ? `.tsk-sweep-1{animation:tsk-sweep ${dur(taskDur * 1.12, s)} ${ease} ${delay(0.85)} infinite}` : '') +
-        (slots.length > 2 ? `.tsk-sweep-2{animation:tsk-sweep ${dur(taskDur * 1.24, s)} ${ease} ${delay(1.7)} infinite}` : '') +
-        `.tsk-pulse{animation:g-breathe ${dur(taskDur * 0.85, s)} ${style === 'pixel' ? 'steps(1)' : 'ease-in-out'} infinite}`
+        (taskSlots.length > 1 ? `.tsk-sweep-1{animation:tsk-sweep ${dur(taskDur * 1.15, s)} ${ease} ${delay(0.9)} infinite}` : '') +
+        `.tsk-pulse{animation:g-breathe ${dur(taskDur * 0.9, s)} ${style === 'pixel' ? 'steps(1)' : 'ease-in-out'} infinite}`
       animated.push('.tsk-sweep', '.tsk-pulse')
-      if (slots.length > 1) animated.push('.tsk-sweep-1')
-      if (slots.length > 2) animated.push('.tsk-sweep-2')
-      stillCss += '.tsk-sweep,.tsk-sweep-1,.tsk-sweep-2,.tsk-pulse{opacity:0.78}'
+      if (taskSlots.length > 1) animated.push('.tsk-sweep-1')
+      stillCss += '.tsk-sweep,.tsk-sweep-1,.tsk-pulse{opacity:0.72}'
     }
-    const restX = still ? Math.round((tw - L) / 2) : 0
+    const restY = still ? 320 : 0
     const pulseAttr = still ? '' : ' class="tsk-pulse"'
 
-    for (let idx = 0; idx < slots.length; idx++) {
-      const slotStatus = slots[idx]!
-      const slotWait = slotStatus === 'waiting'
-      const slotErr = slotStatus === 'error'
-      const sy = 90 + idx * (th + gap)
-      const sweepCls = idx === 0 ? 'tsk-sweep' : idx === 1 ? 'tsk-sweep-1' : 'tsk-sweep-2'
-      const bloomId = slotErr ? 'task-bloom-err' : slotWait ? 'task-bloom-wait' : 'task-bloom-run'
-      const barId = slotErr ? 'pt-bar-err' : slotWait ? 'pt-bar-wait' : 'pt-bar-run'
-      const edgeCol = slotErr ? p.errHot : slotWait ? p.waitHot : '#26bdfa'
+    const secondRunner =
+      taskSlots.length > 1
+        ? `<g transform="translate(3 ${restY})"><g class="tsk-sweep-1"><g transform="rotate(90)"><rect x="0" y="-2" width="${Math.round(edgeL * 0.78)}" height="3" rx="1.5" fill="url(#${barId})" opacity="0.82"/></g></g></g>`
+        : ''
 
-      const halfSpan = Math.round(tw * 0.48)
-      const sweepRx = Math.round(L * 0.5)
-
-      // Pure light-only underglow aligned underneath the EXISTING left sidebar row (no card box, no fake text)
-      const underglowMarkup =
-        `<path${pulseAttr} d="M${tw / 2 - halfSpan},${th} A${halfSpan},38 0 0,1 ${tw / 2 + halfSpan},${th} Z" fill="url(#${bloomId})" opacity="0.95"/>` +
-        `<rect x="0" y="${th - 3.2}" width="${tw}" height="3.2" rx="1.6" fill="url(#${barId})" opacity="0.72"/>` +
-        `<g transform="translate(${restX} ${th})"><g class="${sweepCls}">` +
-        `<path d="M0,0 A${sweepRx},36 0 0,1 ${L},0 Z" fill="url(#${bloomId})"/>` +
-        `<rect x="0" y="-3.2" width="${L}" height="3.4" rx="1.7" fill="url(#${barId})"/>` +
-        `<rect x="${Math.round(L * 0.22)}" y="-1.4" width="${Math.round(L * 0.56)}" height="1.2" rx="0.6" fill="url(#spec-h)" opacity="0.94"/>` +
-        `</g></g>`
-
-      // Whisper-thin 2.5px vertical activity light on the existing sidebar/chat divider (never creates a second sidebar)
-      const dividerPulse =
-        `<g id="chat-task-edge-${idx}" transform="translate(260 ${sy})">` +
-        `<ellipse${pulseAttr} cx="10" cy="${th / 2}" rx="22" ry="${Math.round(th * 0.62)}" fill="url(#${bloomId})" opacity="0.55"/>` +
-        `<rect${pulseAttr} x="0" y="6" width="2.5" height="${th - 12}" rx="1.25" fill="${edgeCol}" opacity="0.92"/>` +
-        `</g>`
-
-      svg += `<g id="sidebar-glow-slot-${idx}" transform="translate(12 ${sy})">${underglowMarkup}</g>${dividerPulse}`
-    }
+    svg +=
+      `<g id="task-edge-glow">` +
+      `<ellipse${pulseAttr} cx="0" cy="480" rx="140" ry="380" fill="url(#${bloomId})" opacity="${isLight ? 0.42 : 0.62}"/>` +
+      `<g transform="translate(3 ${restY})"><g class="tsk-sweep"><g transform="rotate(90)"><rect x="0" y="-2.2" width="${edgeL}" height="3.6" rx="1.8" fill="url(#${barId})"/></g></g></g>` +
+      secondRunner +
+      `</g>`
   }
 
   // ── ZONE C: Optional Full-Window Perimeter Beam (`frame` or `all`) ──
