@@ -1,4 +1,4 @@
-# Claude Aurora Mod (`aurora-studio` v3.7.0)
+# Claude Aurora Mod (`aurora-studio` v3.7.1)
 
 Native Desktop **1-Click Quick Dock**, **Independent `Bg / Chat / Sidebar / Buddy` Per-Effect Toggles**, **Clickable 30fps GPU Buddies with `10 / 100 / 200 / 500` Milestone Celebrations**, **PowerTools-Style Running Task Glow + `$.ui.status(...)`**, **Update-Safe User Folders** (`~/.claude/aurora-themes/` & `~/.claude/aurora-buddies/`), and **10 WCAG-AA Curated Design Styles** for **Claude Desktop (Code tab)** — built 100% on official Claude Code Function Hooks, `Backdrop`, and `Shader` APIs, **low-memory by default** (`59/59` tests passing, `0` strict validation warnings).
 
@@ -13,7 +13,7 @@ Full step-by-step visual tutorials: **[English (`README.md`)](../../README.md)**
   - 1-click picker (`[🐾 Buddies]` or `/aurora buddies`) for built-in companions (`Bongo Cat`, `Pikachu`, `Umbreon`, `Gengar`, `Eevee`, `None`) and standalone update-safe user Buddies (`~/.claude/aurora-buddies/*.json`, e.g. `★ Doubao`, `★ DeepSeek`).
   - Direct mouse-click GPU shader (`hooks/scene/buddy-tap-shader.ts`, 30fps, runs on any GPU) with squash-and-stretch bounce, paw-slap ripples, pure-vector 7-segment LED counter, and **2.4s celebration bursts + persistent unlocks** at **`10` (Tier 1 Golden Spark)**, **`100` (Tier 2 Neon Prism)**, **`200` (Tier 3 Solar Crown — floating golden crown)**, and **`500` / `1000+` (Tier 4 Celestial Supernova — rainbow crown, twin orbiting comets & prismatic pill glow)**.
 - **PowerTools-Style Running Task Glow + Official `$.ui.status(...)` Sync**:
-  - Renders 1–3 stacked PowerTools running cards along the visible inner-left sidebar seam (`#29E09E` emerald → `#26BDFA` cyan → `#7561FA` violet → `#DB70FA` orchid bottom-edge sweep + upward plume, workspace title, `N sub` badge, 2×2 pulsing dots, `N steps`) and syncs Claude Desktop's official `$.ui.status(...)` live status line beneath the prompt (respecting Claude Desktop's out-of-process VM sandbox with zero unofficial Electron DOM patching).
+  - Casts pure translucent PowerTools aurora underglow (`#29E09E` emerald → `#26BDFA` cyan → `#7561FA` violet → `#DB70FA` orchid) behind Claude Desktop's **existing left sidebar** only while tasks are active (never creating a fake duplicate sidebar or idle dummy cards), paired with Claude Desktop's official `$.ui.status(...)` live status line and inline `Placed` chat task strip.
 - **Paginated `◫ Mod Library`, Visual `✦ Create` Mode & Update-Safe Chat-to-Mod / Chat-to-Buddy**:
   - Filter `All / Built-in / ★ My Mods / Dark / Light` at 6 items per page, remix colors visually via `[✦ Create]`, or describe any theme or 2-pose clickable Buddy in chat for instant WCAG-AA-audited hot-apply via `.activate.json`.
   - User creations live outside `~/.claude/plugins/cache/` in **`~/.claude/aurora-themes/`** and **`~/.claude/aurora-buddies/`** (+ `$.store`), surviving every `claude plugin update`.

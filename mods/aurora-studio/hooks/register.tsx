@@ -1576,7 +1576,7 @@ async function renderStudioCard($: any, e: any, isPlacedSurface: boolean) {
         {btn('fx-composer', chatOn ? '● Chat' : '○ Chat', () => {
           toggleEffect('composer').catch(() => {})
         })}
-        {btn('fx-sidebar', sideOn ? '● Sidebar' : '○ Sidebar', () => {
+        {btn('fx-sidebar', sideOn ? '● Tasks' : '○ Tasks', () => {
           toggleEffect('sidebar').catch(() => {})
         })}
         {btn('fx-buddy', buddyOn ? `● Buddy:${buddyDisplayName(cfg.companion, customBuddyLabel, customBuddies)}` : '○ Buddy', () => {
@@ -1827,7 +1827,7 @@ export const register: Register = on => {
       return { text: 'Claude Aurora turned ON!' }
     }
 
-    if (rawArgs === 'pane' || rawArgs === 'panel' || rawArgs === 'sidebar') {
+    if (rawArgs === 'pane' || rawArgs === 'panel') {
       try {
         const opened = await $.ui.open({ id: STUDIO_PANE_ID, title: 'Claude Aurora Studio', closeOnEscape: true })
         if (opened?.isPlaced !== false) {
@@ -1840,6 +1840,22 @@ export const register: Register = on => {
         await $.ui.invalidate('ui.render')
       } catch {}
       return { text: 'Opened Claude Aurora Studio card.' }
+    }
+
+    if (rawArgs === 'sidebar' || rawArgs === 'tasks' || /^sidebar\s+(on|off|true|false|1|0)$/i.test(rawArgs) || /^tasks\s+(on|off|true|false|1|0)$/i.test(rawArgs)) {
+      const arg = rawArgs.split(/\s+/)[1]?.toLowerCase() ?? ''
+      const nextOn =
+        arg === 'off' || arg === 'false' || arg === '0'
+          ? false
+          : arg === 'on' || arg === 'true' || arg === '1'
+            ? true
+            : !isEffectOn(currentCfg, 'sidebar')
+      await applyTheme($, withEffectToggle(currentCfg, 'sidebar', nextOn), customThemes, true)
+      return {
+        text: nextOn
+          ? 'Enabled running-task glow in existing chat status bar & left sidebar.'
+          : 'Disabled running-task glow in existing chat status bar & left sidebar.',
+      }
     }
 
     if (rawArgs === 'mods' || rawArgs === 'themes' || rawArgs === 'library' || rawArgs === 'presets') {
@@ -2316,12 +2332,10 @@ export const register: Register = on => {
       (t): t is TrackedTask & { status: 'running' | 'waiting' | 'error' } =>
         t.status === 'running' || t.status === 'waiting' || t.status === 'error',
     )
-    const activeStatuses = activeItems.slice(0, 3).map(t => t.status)
+    const activeStatuses = activeItems.length > 0 ? activeItems.slice(0, 3).map(t => t.status) : undefined
     const subRunningCount = activeItems.filter(t => t.kind === 'agent' && (t.status === 'running' || t.status === 'waiting')).length
     const totalStepCount = allTasks.reduce((sum, t) => sum + (t.tools || 0), 0)
-    const fallbackStatus: 'running' | 'waiting' | 'error' =
-      now.mode === 'error' ? 'error' : now.mode === 'waiting' ? 'waiting' : 'running'
-    const taskCards: SidebarTaskCard[] =
+    const taskCards: SidebarTaskCard[] | undefined =
       activeItems.length > 0
         ? activeItems.slice(0, 3).map(t => ({
             status: t.status,
@@ -2330,15 +2344,7 @@ export const register: Register = on => {
             steps: t.kind === 'main' ? totalStepCount : t.tools,
             project: t.tool ? `${projectName} · ${t.tool}` : projectName,
           }))
-        : [
-            {
-              status: fallbackStatus,
-              title: projectName,
-              subCount: 0,
-              steps: totalStepCount,
-              project: projectName,
-            },
-          ]
+        : undefined
     const { Svg, Shader } = $.ui.resolve(e) as any
     const buddyActive = isEffectOn(cfg, 'buddy') && cfg.companion !== 'none'
     const useTapShader = Shader !== undefined && buddyActive && cfg.speed !== 'still'

@@ -123,7 +123,8 @@ test('backdrop draws working and waiting scenes under 128KB without scripts', as
   expect(working).not.toContain(WAITING_MARKER)
   expect(waiting).toContain(WAITING_MARKER)
   expect(working).toContain('class="cmp-top"')
-  expect(working).toContain('class="tsk-sweep"')
+  expect(working).not.toContain('class="tsk-sweep"')
+  expect(waiting).toContain('class="tsk-sweep"')
   expect(working).not.toContain('class="b-top"')
 })
 

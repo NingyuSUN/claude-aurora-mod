@@ -13,7 +13,7 @@
     <a href="README.md">English</a> | <strong>简体中文</strong>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Version-v3.7.0-6366f1?style=flat-square" alt="v3.7.0" />
+    <img src="https://img.shields.io/badge/Version-v3.7.1-6366f1?style=flat-square" alt="v3.7.1" />
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Memory-默认低内存模式-14b8a6?style=flat-square" alt="默认低内存模式" />
@@ -150,11 +150,11 @@ claude --plugin-dir ./claude-aurora-mod/mods/aurora-studio
 
 当 Claude 正在执行工具或派生并行子任务（`agent.spawn`）时，Claude Aurora 会使用与 `agy-powertools` 完全同源的**四色极光渐变（`#29E09E` 翡翠绿 → `#26BDFA` 电光青 → `#7561FA` 极光紫 → `#DB70FA` 兰花紫）**实时点亮活跃任务，等待人工审批（`AskUserQuestion` / 权限确认）时自动切为**香槟琥珀呼吸光**，报错时切为**绯红警示**：
 
-1. **内侧边栏接缝处像素级 PowerTools 运行卡片（`Backdrop` + 30fps 着色器同步）**：沿着左侧边栏内侧可见边缘（`x = 266`）动态渲染 1–3 张活跃任务卡片，包含工作区/任务标题、**`N sub`** 青色子任务胶囊、2×2 四点呼吸指示灯、目录与工具名、**`N steps`** 步数统计，以及底部滑行极光扫边 + 向上柔和漫射光羽（即使开启 GPU 伙伴着色器也保持 30fps 丝滑流动！）。
-2. **官方原生 `$.ui.status(...)` 输入框底部实时状态栏**：任务运行期间在输入框正下方原生状态位实时固定展示 `● <工作区> · N sub · N steps · <当前工具>`；回合结束空闲或关闭 `Sidebar` 开关时自动调用 `$.ui.status(undefined)` 干净隐藏。
-3. **`Placed` 快捷栏顶部任务条**：在快捷栏上方同步汇总当前主对话与并行子 Agent 进度。
+1. **现有左侧边栏底部纯透光极光（`Backdrop` + 30fps 着色器同步）**：仅在真实任务运行、等待或报错时亮起（空闲不显示、绝不新建假侧边栏、绝不画假文字），在 Claude Desktop **现有左侧边栏（`x: 12..252`）正下方**投射纯透光翡翠绿→电光青→极光紫底边流光与向上光羽，并在现有聊天分隔线处加一条 2.5px 细微活动光带。
+2. **官方原生 `$.ui.status(...)` 现有聊天底部状态栏**：任务运行期间在现有输入框正下方原生状态位实时固定展示 `● <工作区> · N sub · N steps · <当前工具>`；回合结束空闲或关闭 `Tasks` 开关时自动调用 `$.ui.status(undefined)` 干净隐藏。
+3. **现有聊天内 `Placed` 任务状态条**：直接在现有对话快捷栏上方同步汇总当前主对话与并行子 Agent 进度（输入 `/aurora sidebar` 仅切换该特效开关，不再弹出独立侧边面板）。
 
-> **关于 Claude Desktop 左侧会话栏的诚实技术说明**：在 Antigravity 中，`agy-powertools` 是通过 Chrome DevTools Protocol（`connectCdp`）直接连入 Electron 页面并修改 `.agy-sidebar-row` DOM 节点来实现原生会话行发光的。而 **Claude Desktop（`2.1.325 – 2.1.335+`）** 采用严格的**进程外沙箱插件架构**，插件没有任何 Electron 外层 DOM / CSS 选择器权限，左侧会话列表（`x < ~260`）由客户端不透明背景层绘制且未开放 `SidebarItem` 插槽。为了绝不篡改客户端二进制文件、保证每次官方升级 100% 稳定兼容，Claude Aurora 采用**侧边栏内侧接缝 PowerTools 发光卡片 + 官方 `$.ui.status(...)` 底部状态栏 + `Placed` 顶部状态条**三重原生联动方案，通过严格 `--strict` 零错误零告警校验！
+> **关于 Claude Desktop 左侧会话栏的诚实技术说明**：在 Antigravity 中，`agy-powertools` 是通过 Chrome DevTools Protocol（`connectCdp`）直接连入 Electron 页面并修改 `.agy-sidebar-row` DOM 节点来实现原生会话行发光的。而 **Claude Desktop（`2.1.325 – 2.1.335+`）** 采用严格的**进程外沙箱插件架构**，插件没有任何 Electron 外层 DOM / CSS 选择器权限，也未开放 `SidebarItem` 插槽。为了绝不篡改客户端、绝不强行伪造第二个假侧边栏，Claude Aurora 采用**现有左侧边栏底部纯透光流光 + 官方 `$.ui.status(...)` 底部状态栏 + 对话内 `Placed` 顶部任务条**三重原生联动方案，通过严格 `--strict` 零错误零告警校验！
 
 ---
 

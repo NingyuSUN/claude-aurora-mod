@@ -13,7 +13,7 @@
     <strong>English</strong> | <a href="README_ZH.md">简体中文</a>
   </p>
   <p>
-    <img src="https://img.shields.io/badge/Version-v3.7.0-6366f1?style=flat-square" alt="v3.7.0" />
+    <img src="https://img.shields.io/badge/Version-v3.7.1-6366f1?style=flat-square" alt="v3.7.1" />
     <img src="https://img.shields.io/badge/Claude%20Desktop-2.1.325%E2%80%932.1.335%2B-60a5fa?style=flat-square" alt="Claude Desktop 2.1.325–2.1.335+" />
     <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows%20%7C%20Linux-818cf8?style=flat-square" alt="Platform" />
     <img src="https://img.shields.io/badge/Memory-Low--Memory%20Default-14b8a6?style=flat-square" alt="Low-Memory Default" />
@@ -150,11 +150,11 @@ Click **`[🐾 Buddies]`** on the Quick Dock (or run `/aurora buddies`) to open 
 
 When Claude executes tools or spawns parallel subagents (`agent.spawn`), Claude Aurora illuminates active work using the signature **PowerTools aurora gradient** (`#29E09E` emerald → `#26BDFA` cyan → `#7561FA` violet → `#DB70FA` orchid), shifting automatically to **champagne amber** when awaiting approval (`AskUserQuestion` / permission prompt) and **crimson** on tool failure:
 
-1. **PowerTools Running Cards along the Sidebar Seam (`Backdrop` + 30fps Shader Sync)**: Renders 1–3 stacked live task cards right beside the inner-left sidebar seam (`x = 266`) displaying the workspace/task title, **`N sub`** cyan badge, 2×2 pulsing 4-dot indicator, folder/tool label, **`N steps`** counter, and a silky bottom-edge aurora sweep with an upward-only volumetric plume — kept animating smoothly at 30fps even while the GPU Buddy shader is active.
-2. **Native `$.ui.status(...)` Live Status Bar**: Pins `● <workspace> · N sub · N steps · <tool>` directly beneath your prompt while tasks run, and clears automatically (`$.ui.status(undefined)`) the moment work completes or `Sidebar` is toggled off.
-3. **Live `Placed` Task Strip**: Mirrors active main &amp; subagent status right above your Quick Dock.
+1. **Translucent Existing-Sidebar Underglow (`Backdrop` + 30fps Shader Sync)**: Only while tasks are actually running, waiting, or errored (never when idle, and never creating a fake duplicate sidebar or fake text!), casts pure translucent emerald→cyan→violet→orchid aurora underglow directly behind Claude Desktop's **existing left sidebar** (`x: 12..252`) plus a whisper-thin 2.5px vertical activity light on the existing chat divider.
+2. **Native `$.ui.status(...)` Live Status Bar**: Pins `● <workspace> · N sub · N steps · <tool>` directly beneath your existing chat prompt while tasks run, and clears automatically (`$.ui.status(undefined)`) the moment work completes or `Tasks` is toggled off.
+3. **Inline `Placed` Chat Task Strip**: Mirrors active main &amp; subagent status right inside your existing chat Quick Dock (and `/aurora sidebar` toggles this glow cleanly without opening a separate side pane).
 
-> **Honest Note on Claude Desktop's Official Sandbox Boundaries**: Tools like `agy-powertools` in Antigravity attach to Electron via Chrome DevTools Protocol (`connectCdp`) to inject CSS directly into `.agy-sidebar-row` DOM nodes. **Claude Desktop (`2.1.325 – 2.1.335+`)** runs plugins inside an official **sandboxed out-of-process VM** with zero DOM/CSS selector access to Electron's opaque left session-list rail (`x < ~260`, and no `SidebarItem` slot exists in `ui.render`). Instead of fragile binary patching that breaks on client updates, Claude Aurora combines **inner-left sidebar-seam PowerTools cards** + **official `$.ui.status(...)`** + **`Placed` task strips** for a 100% official, zero-warning, update-proof experience.
+> **Honest Note on Claude Desktop's Official Sandbox Boundaries**: Tools like `agy-powertools` in Antigravity attach to Electron via Chrome DevTools Protocol (`connectCdp`) to inject CSS directly into `.agy-sidebar-row` DOM nodes. **Claude Desktop (`2.1.325 – 2.1.335+`)** runs plugins inside an official **sandboxed out-of-process VM** with zero DOM/CSS selector access to Electron's left session-list rail (no `SidebarItem` slot exists in `ui.render`). Instead of fragile binary patching or fake duplicate sidebar cards, Claude Aurora uses **pure translucent underglow behind the existing left sidebar** + **official `$.ui.status(...)`** + **inline `Placed` chat task strips** for a 100% official, zero-warning, update-proof experience.
 
 ---
 

@@ -260,15 +260,15 @@ const view = picture(p => {
 
   let col = vec3(scene.sample(svgToUv(sampleSv)).rgb)
 
-  // Live PowerTools sidebar running-task aurora sweep (emerald -> cyan -> violet bottom-edge sweep + upward bloom)
-  if (sidebarRunning > 0.5 && sv.x > 260 && sv.x < 516 && sv.y > 90 && sv.y < 160) {
-    const sweepX = 266 + mod(time * 96, 244)
+  // Live PowerTools aurora sweep underneath the EXISTING left sidebar rail (x: 12..252, zero fake sidebar card)
+  if (sidebarRunning > 0.5 && sv.x > 10 && sv.x < 254 && sv.y > 88 && sv.y < 156) {
+    const sweepX = 12 + mod(time * 96, 240)
     const dx = (sv.x - sweepX) / 68
-    const dy = (154 - sv.y) / 26
+    const dy = (148 - sv.y) / 26
     const upOnly = step(0, dy) * step(dy, 1.45)
     const glow = exp(-(dx * dx * 1.55 + dy * dy * 2.2)) * upOnly
-    const line = (1 - smoothstep(0.8, 3.2 + pxSvg, abs(sv.y - 154))) * exp(-(dx * dx * 1.35))
-    const tRun = clamp((sv.x - 266) / 244, 0, 1)
+    const line = (1 - smoothstep(0.8, 3.2 + pxSvg, abs(sv.y - 148))) * exp(-(dx * dx * 1.35))
+    const tRun = clamp((sv.x - 12) / 240, 0, 1)
     const midCol = vec3(mix(vec3(0.16, 0.88, 0.62), vec3(0.15, 0.74, 0.98), clamp(tRun * 2, 0, 1)))
     const auroraCol = vec3(mix(midCol, vec3(0.52, 0.38, 0.98), clamp(tRun * 2 - 1, 0, 1)))
     col = vec3(col + auroraCol * (glow * 0.45 + line * 0.9))

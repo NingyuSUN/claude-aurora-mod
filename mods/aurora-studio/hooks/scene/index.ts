@@ -79,6 +79,13 @@ export function buildScene(burstOrOptions?: number | BuildSceneOptions): string 
   const effectiveCards = opts.taskCards && opts.taskCards.length > 0
     ? (config.reactive ? opts.taskCards : opts.taskCards.map(c => ({ ...c, status: 'running' as const })))
     : undefined
+  const hasActiveTaskActivity = Boolean(
+    (effectiveTasks && effectiveTasks.length > 0) ||
+      (effectiveCards && effectiveCards.length > 0) ||
+      mode === 'tool' ||
+      mode === 'waiting' ||
+      mode === 'error',
+  )
   const ctx: SceneContext = {
     mode,
     palette,
@@ -88,7 +95,7 @@ export function buildScene(burstOrOptions?: number | BuildSceneOptions): string 
     ...(effectiveTasks ? { activeTasks: effectiveTasks } : {}),
     ...(effectiveCards ? { taskCards: effectiveCards } : {}),
     ...(opts.shaderSync ? { shaderSync: true } : {}),
-    ...(opts.shaderSync && sidebarGlowActive ? { shaderSidebarActive: true } : {}),
+    ...(opts.shaderSync && sidebarGlowActive && hasActiveTaskActivity ? { shaderSidebarActive: true } : {}),
   }
 
   const skyPart = fxBackground ? sky(ctx, config.atmosphere) : EMPTY_PART
