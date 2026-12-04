@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="356" viewBox="0 0 960 356" role="img" aria-labelledby="cam-title cam-desc" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, 'DejaVu Sans', Helvetica Neue, Arial, sans-serif">
+  <title id="cam-title">Claude Aurora Mod v3.7.2: Official Sandbox Studio for Claude Desktop</title>
+  <desc id="cam-desc">Hero banner for Claude Aurora Mod v3.7.2. Left rail lists four core pillars: 1-Click Quick Dock, 4 Independent Switches, 30fps GPU Click Buddies, and Frameless Edge Glow across macOS, Windows, and Linux. Right canvas shows the four-stage official sandbox architecture from Placed UI Card to Backdrop Edge Glow, 30fps GPU Shader Buddy Pass, and Update-Safe User Store, above four verified metrics: 0px default GPU blur, 10 WCAG-AA styles, 4 milestone tiers at 10/100/200/500 taps, and 59/59 strict CI checks.</desc>
+  <defs>
+    <clipPath id="cam-clip">
+      <rect x="1" y="1" width="958" height="354" rx="14"/>
+    </clipPath>
+  </defs>
+
+  <!-- Outer Dark Glass Card & Left Rail -->
+  <rect x="1" y="1" width="958" height="354" rx="14" fill="#0B1020" stroke="#1E293B" stroke-width="1.5"/>
+  <rect x="0" y="0" width="256" height="356" fill="#111827" clip-path="url(#cam-clip)"/>
+  <line x1="256" y1="2" x2="256" y2="354" stroke="#1E293B" stroke-width="1.5"/>
+  <rect x="1" y="1" width="958" height="354" rx="14" fill="none" stroke="#1E293B" stroke-width="1.5"/>
+
+  <!-- Signature 4-Color Aurora Top Bar (Left Rail) -->
+  <rect x="24" y="24" width="49" height="4" rx="2" fill="#29E09E"/>
+  <rect x="77" y="24" width="49" height="4" rx="2" fill="#26BDFA"/>
+  <rect x="130" y="24" width="49" height="4" rx="2" fill="#7561FA"/>
+  <rect x="183" y="24" width="49" height="4" rx="2" fill="#DB70FA"/>
+
+  <!-- Brand Lockup -->
+  <text x="24" y="62" font-size="25" font-weight="700" text-anchor="start" fill="#F8FAFC">Claude Aurora</text>
+  <text x="24" y="91" font-size="25" font-weight="700" text-anchor="start" fill="#26BDFA">Mod v3.7.2</text>
+  <text x="24" y="116" font-size="14" font-weight="500" text-anchor="start" fill="#94A3B8">Official Sandbox Studio</text>
+  <text x="24" y="136" font-size="14" font-weight="500" text-anchor="start" fill="#94A3B8">for Claude Desktop</text>
+
+  <!-- Left Rail Capabilities -->
+  <line x1="24" y1="154" x2="232" y2="154" stroke="#1E293B" stroke-width="1"/>
+  <circle cx="30" cy="173" r="4" fill="#29E09E"/>
+  <text x="42" y="178" font-size="14" font-weight="600" text-anchor="start" fill="#F8FAFC">1-Click Quick Dock</text>
+
+  <line x1="24" y1="192" x2="232" y2="192" stroke="#1E293B" stroke-width="1"/>
+  <circle cx="30" cy="211" r="4" fill="#26BDFA"/>
+  <text x="42" y="216" font-size="14" font-weight="600" text-anchor="start" fill="#F8FAFC">4 Independent Switches</text>
+
+  <line x1="24" y1="230" x2="232" y2="230" stroke="#1E293B" stroke-width="1"/>
+  <circle cx="30" cy="249" r="4" fill="#7561FA"/>
+  <text x="42" y="254" font-size="14" font-weight="600" text-anchor="start" fill="#F8FAFC">30fps GPU Click Buddies</text>
+
+  <line x1="24" y1="268" x2="232" y2="268" stroke="#1E293B" stroke-width="1"/>
+  <circle cx="30" cy="287" r="4" fill="#DB70FA"/>
+  <text x="42" y="292" font-size="14" font-weight="600" text-anchor="start" fill="#F8FAFC">Frameless Edge Glow</text>
+
+  <line x1="24" y1="306" x2="232" y2="306" stroke="#1E293B" stroke-width="1"/>
+  <text x="24" y="334" font-size="13" font-weight="600" text-anchor="start" fill="#29E09E">macOS · Windows · Linux</text>
+
+  <!-- Right Canvas Headline -->
+  <text x="284" y="50" font-size="22" font-weight="700" text-anchor="start" fill="#F8FAFC">Official Hooks, Backdrop &amp; 30fps Shader Studio</text>
+  <text x="284" y="79" font-size="22" font-weight="700" text-anchor="start" fill="#29E09E">Zero Electron DOM patches. Update-safe by design.</text>
+
+  <!-- Segmented Aurora Rule -->
+  <rect x="284" y="96" width="157" height="2" rx="1" fill="#29E09E"/>
+  <rect x="446" y="96" width="157" height="2" rx="1" fill="#26BDFA"/>
+  <rect x="608" y="96" width="157" height="2" rx="1" fill="#7561FA"/>
+  <rect x="770" y="96" width="160" height="2" rx="1" fill="#DB70FA"/>
+
+  <!-- 4-Stage Official Sandbox Architecture Cards -->
+  <!-- Stage 1 -->
+  <rect x="284" y="114" width="140" height="96" rx="10" fill="#111827" stroke="#29E09E" stroke-width="1.4"/>
+  <text x="354" y="138" font-size="13" font-weight="700" text-anchor="middle" fill="#29E09E">1 · QUICK DOCK</text>
+  <text x="354" y="163" font-size="15" font-weight="700" text-anchor="middle" fill="#F8FAFC">Placed UI Card</text>
+  <text x="354" y="186" font-size="13" font-weight="500" text-anchor="middle" fill="#94A3B8">4 effect switches</text>
+
+  <!-- Chevron 1 to 2 -->
+  <path d="M428 162 H448" fill="none" stroke="#26BDFA" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M442 157 L448 162 L442 167" fill="none" stroke="#26BDFA" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Stage 2 -->
+  <rect x="452" y="114" width="140" height="96" rx="10" fill="#111827" stroke="#26BDFA" stroke-width="1.4"/>
+  <text x="522" y="138" font-size="13" font-weight="700" text-anchor="middle" fill="#26BDFA">2 · BACKDROP</text>
+  <text x="522" y="163" font-size="15" font-weight="700" text-anchor="middle" fill="#F8FAFC">Edge Aura Glow</text>
+  <text x="522" y="186" font-size="13" font-weight="500" text-anchor="middle" fill="#94A3B8">0 fake rects · status</text>
+
+  <!-- Chevron 2 to 3 -->
+  <path d="M596 162 H616" fill="none" stroke="#7561FA" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M610 157 L616 162 L610 167" fill="none" stroke="#7561FA" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Stage 3 -->
+  <rect x="620" y="114" width="140" height="96" rx="10" fill="#111827" stroke="#7561FA" stroke-width="1.4"/>
+  <text x="690" y="138" font-size="13" font-weight="700" text-anchor="middle" fill="#7561FA">3 · GPU SHADER</text>
+  <text x="690" y="163" font-size="15" font-weight="700" text-anchor="middle" fill="#F8FAFC">30fps Buddy Pass</text>
+  <text x="690" y="186" font-size="13" font-weight="500" text-anchor="middle" fill="#94A3B8">10-500 tap tiers</text>
+
+  <!-- Chevron 3 to 4 -->
+  <path d="M764 162 H784" fill="none" stroke="#DB70FA" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M778 157 L784 162 L778 167" fill="none" stroke="#DB70FA" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Stage 4 -->
+  <rect x="788" y="114" width="142" height="96" rx="10" fill="#111827" stroke="#DB70FA" stroke-width="1.4"/>
+  <text x="859" y="138" font-size="13" font-weight="700" text-anchor="middle" fill="#DB70FA">4 · USER STORE</text>
+  <text x="859" y="163" font-size="15" font-weight="700" text-anchor="middle" fill="#F8FAFC">Hot-Apply Mods</text>
+  <text x="859" y="186" font-size="13" font-weight="500" text-anchor="middle" fill="#94A3B8">Update-safe JSON</text>
+
+  <!-- Metrics Divider -->
+  <line x1="284" y1="228" x2="930" y2="228" stroke="#1E293B" stroke-width="1"/>
+
+  <!-- Verified KPI Row -->
+  <rect x="284" y="242" width="152" height="94" rx="8" fill="#111827" stroke="#29E09E" stroke-width="1.2"/>
+  <text x="298" y="282" font-size="31" font-weight="700" text-anchor="start" fill="#29E09E">0px</text>
+  <text x="298" y="306" font-size="14" font-weight="600" text-anchor="start" fill="#F8FAFC">Default GPU blur</text>
+  <text x="298" y="325" font-size="13" font-weight="500" text-anchor="start" fill="#94A3B8">low-VRAM calm mode</text>
+
+  <text x="456" y="282" font-size="31" font-weight="700" text-anchor="start" fill="#26BDFA">10</text>
+  <text x="456" y="306" font-size="14" font-weight="600" text-anchor="start" fill="#F8FAFC">WCAG-AA styles</text>
+  <text x="456" y="325" font-size="13" font-weight="500" text-anchor="start" fill="#94A3B8">dark &amp; light palettes</text>
+
+  <text x="616" y="282" font-size="31" font-weight="700" text-anchor="start" fill="#7561FA">4 Tiers</text>
+  <text x="616" y="306" font-size="14" font-weight="600" text-anchor="start" fill="#F8FAFC">10 / 100 / 200 / 500</text>
+  <text x="616" y="325" font-size="13" font-weight="500" text-anchor="start" fill="#94A3B8">GPU Buddy unlocks</text>
+
+  <text x="782" y="282" font-size="31" font-weight="700" text-anchor="start" fill="#DB70FA">59/59</text>
+  <text x="782" y="306" font-size="14" font-weight="600" text-anchor="start" fill="#F8FAFC">Strict CI checks</text>
+  <text x="782" y="325" font-size="13" font-weight="500" text-anchor="start" fill="#94A3B8">SVG whitelist sandbox</text>
+</svg>
